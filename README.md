@@ -10,7 +10,6 @@ Your local library, beautifully played: no accounts, no ads, no tracking.
 [![Downloads](https://img.shields.io/github/downloads/Zykrave/Yorune/total?style=flat-square&color=2B47E8)](https://github.com/Zykrave/Yorune/releases)
 ![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
-[![License](https://img.shields.io/github/license/Zykrave/Yorune?style=flat-square)](LICENSE)
 
 [**Download**](#-download) · [Features](#-features) · [Build from source](#-build-from-source) · [Report a bug](https://github.com/Zykrave/Yorune/issues)
 
@@ -161,6 +160,21 @@ Add your screenshots to a /screenshots folder and uncomment this table.
 | Modify audio settings | Equalizer and audio effects |
 
 Yorune never uploads your files or listening data anywhere.
+
+---
+
+## 🍴 Forking & credits
+
+Yorune is open source, and forks are welcome. If you fork Yorune or reuse its code, you must follow these rules:
+
+1. **Credit the original author.** Your app's **About** section must show this credit where users can see it:
+   > Based on **Yorune** by **Zykrave** ([github.com/Zykrave/Yorune](https://github.com/Zykrave/Yorune))
+2. **Use your own name and logo.** You may not use the **Yorune** name, the **Zykrave** name or the **Yorune logo and icons** as your app's name, branding or icon.
+3. **Don't imply endorsement.** Don't present your fork as the official Yorune or as made or approved by Zykrave.
+4. **Keep the notices.** Keep the `LICENSE` and `NOTICE` files and the copyright notices in the source code.
+5. **Change the app ID.** Use your own `applicationId` instead of `com.zykrave.yorune` so your app doesn't conflict with the original.
+
+The [LICENSE](LICENSE) and [NOTICE](NOTICE) files set the full terms.
 
 ---
 
