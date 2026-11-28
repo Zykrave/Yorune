@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Semantic Cream Light palette tokens -->
+    <color name="yorune_window_bg">#F2EBDD</color>
+    <color name="yorune_text">#1A1714</color>
+    <color name="yorune_muted">#6E665B</color>
+    <color name="yorune_hairline">#DDD3C2</color>
+    <color name="yorune_accent">#D1243B</color>
+    <color name="yorune_on_accent">#FFFFFF</color>
+
+    <!-- Explicit per-theme tokens for AppWidget drawables (exact Cream Ink spec) -->
+    <color name="yorune_light_bg">#F2EBDD</color>
+    <color name="yorune_light_card">#FBF8F1</color>
+    <color name="yorune_light_hairline">#DDD3C2</color>
+    <color name="yorune_dark_bg">#171512</color>
+    <color name="yorune_dark_card">#26221D</color>
+    <color name="yorune_dark_hairline">#34302A</color>
+    <color name="yorune_amoled_bg">#000000</color>
+    <color name="yorune_amoled_card">#14120F</color>
+    <color name="yorune_amoled_hairline">#26231E</color>
+
+    <!-- Launcher & splash backgrounds (Light: cream) -->
+    <color name="ic_launcher_background">#F2EBDD</color>
+    <color name="yorune_splash_bg">#F2EBDD</color>
+</resources>

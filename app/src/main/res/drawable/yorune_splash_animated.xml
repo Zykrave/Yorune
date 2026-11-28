@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/yorune_splash_logo">
+
+    <target
+        android:name="petal_left"
+        android:animation="@animator/splash_petal_left_slide" />
+
+    <target
+        android:name="petal_left_path"
+        android:animation="@animator/splash_petal_left_fade" />
+
+    <target
+        android:name="petal_right"
+        android:animation="@animator/splash_petal_right_slide" />
+
+    <target
+        android:name="petal_right_back_path"
+        android:animation="@animator/splash_petal_right_fade" />
+
+    <target
+        android:name="petal_right_front_path"
+        android:animation="@animator/splash_petal_right_fade" />
+</animated-vector>

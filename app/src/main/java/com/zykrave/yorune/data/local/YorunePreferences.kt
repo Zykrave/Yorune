@@ -1,0 +1,457 @@
+package com.zykrave.yorune.data.local
+
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.zykrave.yorune.ui.theme.AccentPreset
+import com.zykrave.yorune.ui.theme.FontChoice
+import com.zykrave.yorune.ui.theme.ThemeMode
+import com.zykrave.yorune.widget.WidgetStateStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+private val Context.yoruneDataStore: DataStore<Preferences> by preferencesDataStore(name = "yorune_settings")
+
+enum class PerformanceMode(val label: String) {
+    AUTOMATIC("Automatic"),
+    LOW("Low (Low-RAM)"),
+    BALANCED("Balanced"),
+    HIGH("High Quality")
+}
+
+
+enum class PlayerLayoutStyle(val label: String) {
+    CREAM_BALANCED("Cream Ink Balanced"),
+    ARTWORK_FOCUS("Artwork Focus"),
+    COMPACT_STUDIO("Compact Studio"),
+    LYRICS_FIRST("Lyrics First")
+}
+
+enum class LyricsDisplayMode(val label: String) {
+    SEPARATE_VIEW("Separate View"),
+    BELOW_ARTWORK("Below Artwork"),
+    FULL_SCREEN("Full Screen")
+}
+
+enum class NavTab(val route: String, val label: String) {
+    HOME("home", "Home"),
+    MUSIC("music", "Music"),
+    VIDEOS("videos", "Videos"),
+    PLAYLISTS("playlists", "Playlists")
+}
+
+enum class HomeSection(val id: String, val title: String) {
+    DAILY_SUMMARY("daily_summary", "Daily Listening Summary"),
+    RECENTLY_PLAYED("recently_played", "Recently Played"),
+    CONTINUE_WATCHING("continue_watching", "Continue Watching"),
+    FAVORITES("favorites", "Favorites"),
+    RECENTLY_ADDED("recently_added", "Recently Added"),
+    RECENTLY_WATCHED("recently_watched", "Recently Watched"),
+    FOLDERS("folders", "Folders"),
+    VIDEOS("videos", "Videos"),
+    PLAYLISTS("playlists", "Playlists"),
+    MOST_PLAYED("most_played", "Most Played"),
+    LISTENING_STATS("listening_stats", "Listening Statistics")
+}
+
+enum class VideoGestureAction(val label: String) {
+    SEEK_BACKWARD("Seek Backward 10s"),
+    SEEK_FORWARD("Seek Forward 10s"),
+    PLAY_PAUSE("Play / Pause"),
+    BRIGHTNESS("Adjust Brightness"),
+    VOLUME("Adjust Volume"),
+    SEEK_SCRUB("Horizontal Seek"),
+    SPEED_BOOST("2x Speed Hold"),
+    PINCH_ZOOM("Pinch to Zoom"),
+    TOGGLE_CONTROLS("Show / Hide Controls"),
+    NONE("Disabled")
+}
+
+enum class VideoSortOption(val label: String) {
+    NAME_ASC("Name"),
+    DATE_DESC("Date Added"),
+    SIZE_DESC("Size"),
+    DURATION_DESC("Duration")
+}
+
+enum class ChapterSkipMode(val label: String) {
+    SHOW_BUTTON("Show button"),
+    AUTO_SKIP("Auto skip"),
+    OFF("Off")
+}
+
+@Immutable
+data class YoruneSettings(
+    // Appearance & Theme
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val accentPreset: AccentPreset = AccentPreset.CRIMSON,
+    val lightAccentPreset: AccentPreset = AccentPreset.CRIMSON,
+    val darkAccentPreset: AccentPreset = AccentPreset.CRIMSON,
+    val usePerThemeAccent: Boolean = false,
+    val dynamicArtworkColors: Boolean = false,
+    val fontChoice: FontChoice = FontChoice.MANROPE,
+    val cornerScale: Float = 1.0f,
+    val animationSpeed: Float = 1.0f,
+    val reducedMotion: Boolean = false,
+    val launcherIconStyle: String = "DARK", // DARK or CREAM
+    val customBackgroundUri: String = "",
+
+    // Navigation & Home
+    val navOrderCsv: String = NavTab.entries.joinToString(",") { it.route },
+    val hiddenNavCsv: String = "",
+    val homeOrderCsv: String = HomeSection.entries.joinToString(",") { it.id },
+    val hiddenHomeCsv: String = "",
+    val homeCompactGrid: Boolean = false,
+    val miniPlayerMusicOnly: Boolean = true,
+    val miniPlayerLiquidFill: Boolean = true,
+    val hideNavBarOnScroll: Boolean = true,
+
+    // Music Playback & Now Playing
+    val zeroVolumeAutoPause: Boolean = true,
+    val pauseOnHeadphoneDisconnect: Boolean = true,
+    val autoResumeOnBluetoothReconnect: Boolean = false,
+    val stopPlaybackOnAppClose: Boolean = true,
+    val persistentQueue: Boolean = true,
+    val crossfadeEnabled: Boolean = true,
+    val crossfadeSeconds: Int = 3,
+    val volumeNormalization: Boolean = false,
+    val defaultPlaybackSpeed: Float = 1.0f,
+    val activeProfileId: Long = 0L,
+    val playerLayout: PlayerLayoutStyle = PlayerLayoutStyle.CREAM_BALANCED,
+    val artworkRotation: Boolean = false,
+    val artworkParallax: Boolean = true,
+    val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
+    val lastTrackUri: String = "",
+    val lastTrackPositionMs: Long = 0L,
+
+    // Video Playback, Orientation & Gestures
+    val videoAutoOrientation: Boolean = true,
+    val videoGyroRotation: Boolean = true,
+    val videoDefaultHwDecode: Boolean = true,
+    val videoAutoPlayNext: Boolean = true,
+    val videoSkipOpening: ChapterSkipMode = ChapterSkipMode.SHOW_BUTTON,
+    val videoSkipEnding: ChapterSkipMode = ChapterSkipMode.SHOW_BUTTON,
+    val videoSkipPreview: ChapterSkipMode = ChapterSkipMode.SHOW_BUTTON,
+    val videoDoubleTapLeft: VideoGestureAction = VideoGestureAction.SEEK_BACKWARD,
+    val videoDoubleTapRight: VideoGestureAction = VideoGestureAction.SEEK_FORWARD,
+    val videoLeftVerticalSwipe: VideoGestureAction = VideoGestureAction.BRIGHTNESS,
+    val videoRightVerticalSwipe: VideoGestureAction = VideoGestureAction.VOLUME,
+    val videoHorizontalSwipe: VideoGestureAction = VideoGestureAction.SEEK_SCRUB,
+    val videoLongPress: VideoGestureAction = VideoGestureAction.SPEED_BOOST,
+    val videoPinchZoom: Boolean = true,
+    val videoHiddenControlsCsv: String = "",
+    val subtitleFontSizeSp: Int = 18,
+    val subtitleColorHex: String = "#FFFFFF",
+    val subtitleBgOpacity: Float = 0.55f,
+    val videoSortOption: VideoSortOption = VideoSortOption.NAME_ASC,
+    val videoLibraryGridView: Boolean = true,
+
+    // Performance & Accessibility
+    val performanceMode: PerformanceMode = PerformanceMode.AUTOMATIC,
+    val lowRamMode: Boolean = false,
+    val hapticFeedback: Boolean = true,
+
+    // GitHub Release Updater
+    val githubRepoSlug: String = "",
+    val autoCheckUpdates: Boolean = true,
+    val lastDismissedReleaseTag: String = "",
+    val lastDismissedReleaseAt: Long = 0L,
+
+    // Misc
+    val languageCode: String = "en",
+    val splashEnabled: Boolean = true
+) {
+    fun activeAccentFor(isDark: Boolean): AccentPreset =
+        if (!usePerThemeAccent) accentPreset
+        else if (isDark) darkAccentPreset else lightAccentPreset
+
+    val orderedNavTabs: List<NavTab>
+        get() {
+            val parsed = navOrderCsv.split(",")
+                .mapNotNull { r -> NavTab.entries.find { it.route == r.trim() } }
+            return (parsed + NavTab.entries).distinct()
+        }
+
+    val orderedHomeSections: List<HomeSection>
+        get() {
+            val hidden = hiddenHomeCsv.split(",").filter { it.isNotBlank() }.toSet()
+            val parsed = homeOrderCsv.split(",").mapNotNull { id -> HomeSection.entries.find { it.id == id } }
+            return (parsed + HomeSection.entries).distinct().filterNot { it.id in hidden }
+        }
+
+    val hiddenHomeSet: Set<String>
+        get() = hiddenHomeCsv.split(",").filter { it.isNotBlank() }.toSet()
+
+    val hiddenVideoControls: Set<String>
+        get() = videoHiddenControlsCsv.split(",").filter { it.isNotBlank() }.toSet()
+}
+
+class YorunePreferencesRepository(private val context: Context) {
+    private val updateMutex = Mutex()
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT_PRESET = stringPreferencesKey("accent_preset")
+        val LIGHT_ACCENT = stringPreferencesKey("light_accent")
+        val DARK_ACCENT = stringPreferencesKey("dark_accent")
+        val PER_THEME_ACCENT = booleanPreferencesKey("per_theme_accent")
+        val DYNAMIC_ARTWORK = booleanPreferencesKey("dynamic_artwork")
+        val FONT_CHOICE = stringPreferencesKey("font_choice")
+        val CORNER_SCALE = floatPreferencesKey("corner_scale")
+        val ANIM_SPEED = floatPreferencesKey("anim_speed")
+        val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val LAUNCHER_ICON = stringPreferencesKey("launcher_icon")
+        val CUSTOM_BG_URI = stringPreferencesKey("custom_bg_uri")
+
+        val NAV_ORDER = stringPreferencesKey("nav_order")
+        val HIDDEN_NAV = stringPreferencesKey("hidden_nav")
+        val HOME_ORDER = stringPreferencesKey("home_order")
+        val HIDDEN_HOME = stringPreferencesKey("hidden_home")
+        val HOME_COMPACT = booleanPreferencesKey("home_compact")
+        val MINI_MUSIC_ONLY = booleanPreferencesKey("mini_music_only")
+        val MINI_LIQUID = booleanPreferencesKey("mini_liquid")
+        val HIDE_NAV_ON_SCROLL = booleanPreferencesKey("hide_nav_on_scroll")
+
+        val ZERO_VOLUME = booleanPreferencesKey("zero_volume")
+        val HEADPHONE_PAUSE = booleanPreferencesKey("headphone_pause")
+        val BT_AUTO_RESUME = booleanPreferencesKey("bt_auto_resume")
+        val STOP_ON_CLOSE = booleanPreferencesKey("stop_on_close")
+        val PERSISTENT_QUEUE = booleanPreferencesKey("persistent_queue")
+        val CROSSFADE_ENABLED = booleanPreferencesKey("crossfade_enabled")
+        val CROSSFADE_SEC = intPreferencesKey("crossfade_sec")
+        val NORMALIZE_VOL = booleanPreferencesKey("normalize_vol")
+        val DEFAULT_SPEED = floatPreferencesKey("default_speed")
+        val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
+        val PLAYER_LAYOUT = stringPreferencesKey("player_layout")
+        val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
+        val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
+        val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
+        val LAST_TRACK_URI = stringPreferencesKey("last_track_uri")
+        val LAST_TRACK_POS = longPreferencesKey("last_track_pos")
+
+        val VIDEO_AUTO_ORIENT = booleanPreferencesKey("video_auto_orient")
+        val VIDEO_GYRO = booleanPreferencesKey("video_gyro")
+        val VIDEO_HW_DECODE = booleanPreferencesKey("video_hw_decode")
+        val VIDEO_AUTO_PLAY_NEXT = booleanPreferencesKey("video_auto_play_next")
+        val VIDEO_SKIP_OPENING = stringPreferencesKey("video_skip_opening")
+        val VIDEO_SKIP_ENDING = stringPreferencesKey("video_skip_ending")
+        val VIDEO_SKIP_PREVIEW = stringPreferencesKey("video_skip_preview")
+        val VIDEO_DT_LEFT = stringPreferencesKey("video_dt_left")
+        val VIDEO_DT_RIGHT = stringPreferencesKey("video_dt_right")
+        val VIDEO_L_SWIPE = stringPreferencesKey("video_l_swipe")
+        val VIDEO_R_SWIPE = stringPreferencesKey("video_r_swipe")
+        val VIDEO_H_SWIPE = stringPreferencesKey("video_h_swipe")
+        val VIDEO_LONG_PRESS = stringPreferencesKey("video_long_press")
+        val VIDEO_PINCH = booleanPreferencesKey("video_pinch")
+        val VIDEO_HIDDEN_CTRLS = stringPreferencesKey("video_hidden_ctrls")
+        val SUB_FONT_SP = intPreferencesKey("sub_font_sp")
+        val SUB_COLOR = stringPreferencesKey("sub_color")
+        val SUB_BG_ALPHA = floatPreferencesKey("sub_bg_alpha")
+        val VIDEO_SORT_OPTION = stringPreferencesKey("video_sort_option")
+        val VIDEO_GRID_VIEW = booleanPreferencesKey("video_grid_view")
+
+        val PERF_MODE = stringPreferencesKey("perf_mode")
+        val LOW_RAM = booleanPreferencesKey("low_ram")
+        val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback")
+
+        val GITHUB_REPO = stringPreferencesKey("github_repo")
+        val AUTO_UPDATE = booleanPreferencesKey("auto_update")
+        val DISMISSED_TAG = stringPreferencesKey("dismissed_tag")
+        val DISMISSED_AT = longPreferencesKey("dismissed_at")
+
+        val LANG_CODE = stringPreferencesKey("lang_code")
+        val SPLASH_ENABLED = booleanPreferencesKey("splash_enabled")
+    }
+
+    val settingsFlow: Flow<YoruneSettings> = context.yoruneDataStore.data.map { p ->
+        YoruneSettings(
+            themeMode = parseEnum(p[Keys.THEME_MODE], ThemeMode.LIGHT),
+            accentPreset = parseEnum(p[Keys.ACCENT_PRESET], AccentPreset.CRIMSON),
+            lightAccentPreset = parseEnum(p[Keys.LIGHT_ACCENT], AccentPreset.CRIMSON),
+            darkAccentPreset = parseEnum(p[Keys.DARK_ACCENT], AccentPreset.CRIMSON),
+            usePerThemeAccent = p[Keys.PER_THEME_ACCENT] ?: false,
+            dynamicArtworkColors = p[Keys.DYNAMIC_ARTWORK] ?: false,
+            fontChoice = parseEnum(p[Keys.FONT_CHOICE], FontChoice.MANROPE),
+            cornerScale = p[Keys.CORNER_SCALE] ?: 1.0f,
+            animationSpeed = p[Keys.ANIM_SPEED] ?: 1.0f,
+            reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
+            launcherIconStyle = p[Keys.LAUNCHER_ICON] ?: "DARK",
+            customBackgroundUri = p[Keys.CUSTOM_BG_URI] ?: "",
+            navOrderCsv = p[Keys.NAV_ORDER] ?: NavTab.entries.joinToString(",") { it.route },
+            hiddenNavCsv = p[Keys.HIDDEN_NAV] ?: "",
+            homeOrderCsv = p[Keys.HOME_ORDER] ?: HomeSection.entries.joinToString(",") { it.id },
+            hiddenHomeCsv = p[Keys.HIDDEN_HOME] ?: "",
+            homeCompactGrid = p[Keys.HOME_COMPACT] ?: false,
+            miniPlayerMusicOnly = p[Keys.MINI_MUSIC_ONLY] ?: true,
+            miniPlayerLiquidFill = p[Keys.MINI_LIQUID] ?: true,
+            hideNavBarOnScroll = p[Keys.HIDE_NAV_ON_SCROLL] ?: true,
+            zeroVolumeAutoPause = p[Keys.ZERO_VOLUME] ?: true,
+            pauseOnHeadphoneDisconnect = p[Keys.HEADPHONE_PAUSE] ?: true,
+            autoResumeOnBluetoothReconnect = p[Keys.BT_AUTO_RESUME] ?: false,
+            stopPlaybackOnAppClose = p[Keys.STOP_ON_CLOSE] ?: true,
+            persistentQueue = p[Keys.PERSISTENT_QUEUE] ?: true,
+            crossfadeEnabled = p[Keys.CROSSFADE_ENABLED] ?: true,
+            crossfadeSeconds = p[Keys.CROSSFADE_SEC] ?: 3,
+            volumeNormalization = p[Keys.NORMALIZE_VOL] ?: false,
+            defaultPlaybackSpeed = p[Keys.DEFAULT_SPEED] ?: 1.0f,
+            activeProfileId = p[Keys.ACTIVE_PROFILE_ID] ?: 0L,
+            playerLayout = parseEnum(p[Keys.PLAYER_LAYOUT], PlayerLayoutStyle.CREAM_BALANCED),
+            artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
+            artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
+            lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
+            lastTrackUri = p[Keys.LAST_TRACK_URI] ?: "",
+            lastTrackPositionMs = p[Keys.LAST_TRACK_POS] ?: 0L,
+            videoAutoOrientation = p[Keys.VIDEO_AUTO_ORIENT] ?: true,
+            videoGyroRotation = p[Keys.VIDEO_GYRO] ?: true,
+            videoDefaultHwDecode = p[Keys.VIDEO_HW_DECODE] ?: true,
+            videoAutoPlayNext = p[Keys.VIDEO_AUTO_PLAY_NEXT] ?: true,
+            videoSkipOpening = parseEnum(p[Keys.VIDEO_SKIP_OPENING], ChapterSkipMode.SHOW_BUTTON),
+            videoSkipEnding = parseEnum(p[Keys.VIDEO_SKIP_ENDING], ChapterSkipMode.SHOW_BUTTON),
+            videoSkipPreview = parseEnum(p[Keys.VIDEO_SKIP_PREVIEW], ChapterSkipMode.SHOW_BUTTON),
+            videoDoubleTapLeft = parseEnum(p[Keys.VIDEO_DT_LEFT], VideoGestureAction.SEEK_BACKWARD),
+            videoDoubleTapRight = parseEnum(p[Keys.VIDEO_DT_RIGHT], VideoGestureAction.SEEK_FORWARD),
+            videoLeftVerticalSwipe = parseEnum(p[Keys.VIDEO_L_SWIPE], VideoGestureAction.BRIGHTNESS),
+            videoRightVerticalSwipe = parseEnum(p[Keys.VIDEO_R_SWIPE], VideoGestureAction.VOLUME),
+            videoHorizontalSwipe = parseEnum(p[Keys.VIDEO_H_SWIPE], VideoGestureAction.SEEK_SCRUB),
+            videoLongPress = parseEnum(p[Keys.VIDEO_LONG_PRESS], VideoGestureAction.SPEED_BOOST),
+            videoPinchZoom = p[Keys.VIDEO_PINCH] ?: true,
+            videoHiddenControlsCsv = p[Keys.VIDEO_HIDDEN_CTRLS] ?: "",
+            subtitleFontSizeSp = p[Keys.SUB_FONT_SP] ?: 18,
+            subtitleColorHex = p[Keys.SUB_COLOR] ?: "#FFFFFF",
+            subtitleBgOpacity = p[Keys.SUB_BG_ALPHA] ?: 0.55f,
+            videoSortOption = parseEnum(p[Keys.VIDEO_SORT_OPTION], VideoSortOption.NAME_ASC),
+            videoLibraryGridView = p[Keys.VIDEO_GRID_VIEW] ?: true,
+            performanceMode = parseEnum(p[Keys.PERF_MODE], PerformanceMode.AUTOMATIC),
+            lowRamMode = p[Keys.LOW_RAM] ?: false,
+            hapticFeedback = p[Keys.HAPTIC_FEEDBACK] ?: true,
+            githubRepoSlug = p[Keys.GITHUB_REPO] ?: "",
+            autoCheckUpdates = p[Keys.AUTO_UPDATE] ?: true,
+            lastDismissedReleaseTag = p[Keys.DISMISSED_TAG] ?: "",
+            lastDismissedReleaseAt = p[Keys.DISMISSED_AT] ?: 0L,
+            languageCode = p[Keys.LANG_CODE] ?: "en",
+            splashEnabled = p[Keys.SPLASH_ENABLED] ?: true
+        )
+    }
+
+    suspend fun snapshot(): YoruneSettings = settingsFlow.first()
+
+    suspend fun update(transform: (YoruneSettings) -> YoruneSettings) {
+        updateMutex.withLock {
+            val next = transform(snapshot())
+            saveAll(next)
+        }
+    }
+
+    suspend fun saveAll(s: YoruneSettings) {
+        context.yoruneDataStore.edit { p ->
+            p[Keys.THEME_MODE] = s.themeMode.name
+            p[Keys.ACCENT_PRESET] = s.accentPreset.name
+            p[Keys.LIGHT_ACCENT] = s.lightAccentPreset.name
+            p[Keys.DARK_ACCENT] = s.darkAccentPreset.name
+            p[Keys.PER_THEME_ACCENT] = s.usePerThemeAccent
+            p[Keys.DYNAMIC_ARTWORK] = s.dynamicArtworkColors
+            p[Keys.FONT_CHOICE] = s.fontChoice.name
+            p[Keys.CORNER_SCALE] = s.cornerScale
+            p[Keys.ANIM_SPEED] = s.animationSpeed
+            p[Keys.REDUCED_MOTION] = s.reducedMotion
+            p[Keys.LAUNCHER_ICON] = s.launcherIconStyle
+            p[Keys.CUSTOM_BG_URI] = s.customBackgroundUri
+            p[Keys.NAV_ORDER] = s.navOrderCsv
+            p[Keys.HIDDEN_NAV] = s.hiddenNavCsv
+            p[Keys.HOME_ORDER] = s.homeOrderCsv
+            p[Keys.HIDDEN_HOME] = s.hiddenHomeCsv
+            p[Keys.HOME_COMPACT] = s.homeCompactGrid
+            p[Keys.MINI_MUSIC_ONLY] = s.miniPlayerMusicOnly
+            p[Keys.MINI_LIQUID] = s.miniPlayerLiquidFill
+            p[Keys.HIDE_NAV_ON_SCROLL] = s.hideNavBarOnScroll
+            p[Keys.ZERO_VOLUME] = s.zeroVolumeAutoPause
+            p[Keys.HEADPHONE_PAUSE] = s.pauseOnHeadphoneDisconnect
+            p[Keys.BT_AUTO_RESUME] = s.autoResumeOnBluetoothReconnect
+            p[Keys.STOP_ON_CLOSE] = s.stopPlaybackOnAppClose
+            p[Keys.PERSISTENT_QUEUE] = s.persistentQueue
+            p[Keys.CROSSFADE_ENABLED] = s.crossfadeEnabled
+            p[Keys.CROSSFADE_SEC] = s.crossfadeSeconds
+            p[Keys.NORMALIZE_VOL] = s.volumeNormalization
+            p[Keys.DEFAULT_SPEED] = s.defaultPlaybackSpeed
+            p[Keys.ACTIVE_PROFILE_ID] = s.activeProfileId
+            p[Keys.PLAYER_LAYOUT] = s.playerLayout.name
+            p[Keys.ARTWORK_ROTATION] = s.artworkRotation
+            p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
+            p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
+            p[Keys.LAST_TRACK_URI] = s.lastTrackUri
+            p[Keys.LAST_TRACK_POS] = s.lastTrackPositionMs
+            p[Keys.VIDEO_AUTO_ORIENT] = s.videoAutoOrientation
+            p[Keys.VIDEO_GYRO] = s.videoGyroRotation
+            p[Keys.VIDEO_HW_DECODE] = s.videoDefaultHwDecode
+            p[Keys.VIDEO_AUTO_PLAY_NEXT] = s.videoAutoPlayNext
+            p[Keys.VIDEO_SKIP_OPENING] = s.videoSkipOpening.name
+            p[Keys.VIDEO_SKIP_ENDING] = s.videoSkipEnding.name
+            p[Keys.VIDEO_SKIP_PREVIEW] = s.videoSkipPreview.name
+            p[Keys.VIDEO_DT_LEFT] = s.videoDoubleTapLeft.name
+            p[Keys.VIDEO_DT_RIGHT] = s.videoDoubleTapRight.name
+            p[Keys.VIDEO_L_SWIPE] = s.videoLeftVerticalSwipe.name
+            p[Keys.VIDEO_R_SWIPE] = s.videoRightVerticalSwipe.name
+            p[Keys.VIDEO_H_SWIPE] = s.videoHorizontalSwipe.name
+            p[Keys.VIDEO_LONG_PRESS] = s.videoLongPress.name
+            p[Keys.VIDEO_PINCH] = s.videoPinchZoom
+            p[Keys.VIDEO_HIDDEN_CTRLS] = s.videoHiddenControlsCsv
+            p[Keys.SUB_FONT_SP] = s.subtitleFontSizeSp
+            p[Keys.SUB_COLOR] = s.subtitleColorHex
+            p[Keys.SUB_BG_ALPHA] = s.subtitleBgOpacity
+            p[Keys.VIDEO_SORT_OPTION] = s.videoSortOption.name
+            p[Keys.VIDEO_GRID_VIEW] = s.videoLibraryGridView
+            p[Keys.PERF_MODE] = s.performanceMode.name
+            p[Keys.LOW_RAM] = s.lowRamMode
+            p[Keys.HAPTIC_FEEDBACK] = s.hapticFeedback
+            p[Keys.GITHUB_REPO] = s.githubRepoSlug
+            p[Keys.AUTO_UPDATE] = s.autoCheckUpdates
+            p[Keys.DISMISSED_TAG] = s.lastDismissedReleaseTag
+            p[Keys.DISMISSED_AT] = s.lastDismissedReleaseAt
+            p[Keys.LANG_CODE] = s.languageCode
+            p[Keys.SPLASH_ENABLED] = s.splashEnabled
+        }
+        WidgetStateStore.saveThemeFromSettings(context, s)
+    }
+
+    suspend fun resetAppearance() {
+        update { s ->
+            s.copy(
+                themeMode = ThemeMode.LIGHT,
+                accentPreset = AccentPreset.CRIMSON,
+                lightAccentPreset = AccentPreset.CRIMSON,
+                darkAccentPreset = AccentPreset.CRIMSON,
+                usePerThemeAccent = false,
+                dynamicArtworkColors = false,
+                fontChoice = FontChoice.MANROPE,
+                cornerScale = 1.0f,
+                animationSpeed = 1.0f,
+                reducedMotion = false,
+                launcherIconStyle = "DARK",
+                splashEnabled = true,
+                customBackgroundUri = "",
+                playerLayout = PlayerLayoutStyle.CREAM_BALANCED,
+                artworkRotation = false,
+                artworkParallax = true
+            )
+        }
+    }
+
+    suspend fun resetAll() {
+        saveAll(YoruneSettings())
+    }
+
+    private inline fun <reified T : Enum<T>> parseEnum(raw: String?, fallback: T): T {
+        if (raw.isNullOrBlank()) return fallback
+        return runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
+    }
+}

@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Yorune</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_music">Music</string>
+    <string name="nav_videos">Videos</string>
+    <string name="nav_playlists">Playlists</string>
+    <string name="settings_hide_nav_bar_title">Hide navigation bar when scrolling</string>
+    <string name="settings_hide_nav_bar_desc">Automatically hides the floating bar while scrolling down</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_yorune_logo">Yorune logo</string>
+    <string name="cd_search">Search library</string>
+    <string name="cd_settings">Open settings</string>
+    <string name="cd_nav_home">Home tab</string>
+    <string name="cd_nav_music">Music tab</string>
+    <string name="cd_nav_videos">Videos tab</string>
+    <string name="cd_nav_playlists">Playlists tab</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_previous">Previous track</string>
+    <string name="cd_next">Next track</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_album_art">Album artwork</string>
+    <string name="cd_video_thumbnail">Video thumbnail</string>
+    <string name="cd_continue_last_video">Continue last video</string>
+    <string name="cd_folder_options">Folder options</string>
+    <string name="cd_sort_videos">Sort videos</string>
+    <string name="cd_player_drag_handle">Drag down to minimize player</string>
+    <string name="mini_player_cd_format">Now playing %1$s by %2$s. Double tap to expand.</string>
+    <string name="mini_player_action_previous">Previous song</string>
+    <string name="mini_player_action_next">Next song</string>
+    <string name="mini_player_action_close">Close player and stop playback</string>
+    <string name="snackbar_playback_stopped">Playback stopped</string>
+    <string name="snackbar_action_undo">Undo</string>
+
+    <!-- Widgets -->
+    <string name="widget_music_label">Yorune Music</string>
+    <string name="widget_music_description">Control your music</string>
+    <string name="widget_video_label">Yorune Video</string>
+    <string name="widget_video_description">Continue watching</string>
+    <string name="widget_no_track">Nothing playing</string>
+    <string name="widget_tap_to_open">Tap to open Yorune</string>
+    <string name="widget_no_video">No recent video</string>
+    <string name="widget_no_video_subtitle">Videos you watch will appear here</string>
+    <string name="widget_resume">Resume</string>
+    <string name="widget_open_videos">Open Videos</string>
+    <string name="widget_preview_music_title">Midnight Rain</string>
+    <string name="widget_preview_music_artist">Haruka Nakamura</string>
+    <string name="widget_preview_video_title">Quiet Town EP 04</string>
+    <string name="widget_preview_video_meta">12:30 left</string>
+    <string name="cd_widget_music_root">Yorune Music widget</string>
+    <string name="cd_widget_video_root">Yorune Video widget</string>
+    <string name="cd_widget_progress">Playback progress</string>
+    <string name="cd_widget_resume_video">Resume video</string>
+    <string name="cd_widget_open_videos">Open Videos library</string>
+    <string name="cd_widget_open_app">Open Yorune</string>
+
+    <!-- Video Player & Picture-in-Picture -->
+    <string name="pip_action_previous">Previous video</string>
+    <string name="pip_action_play">Play</string>
+    <string name="pip_action_pause">Pause</string>
+    <string name="pip_action_next">Next video</string>
+    <string name="cd_video_exit">Exit video</string>
+    <string name="cd_video_unlock">Unlock screen</string>
+    <string name="cd_video_lock">Lock screen</string>
+    <string name="cd_video_audio_track">Audio track</string>
+    <string name="cd_video_subtitles">Subtitles</string>
+    <string name="cd_video_audio_only">Audio only mode</string>
+    <string name="cd_video_rotate">Rotate screen</string>
+    <string name="cd_video_speed">Playback speed</string>
+    <string name="cd_video_repeat">Repeat video</string>
+    <string name="cd_video_ab_repeat">A-B repeat</string>
+    <string name="cd_video_screenshot">Screenshot</string>
+    <string name="cd_video_zoom">Zoom</string>
+    <string name="cd_video_pip">Picture in Picture</string>
+    <string name="cd_video_aspect">Aspect ratio</string>
+    <string name="cd_video_chapters">Chapters</string>
+    <string name="cd_current_chapter">Current chapter: %1$s. Open chapters</string>
+    <string name="cd_previous_chapter">Previous chapter</string>
+    <string name="cd_next_chapter">Next chapter</string>
+    <string name="cd_close_chapters">Close chapters</string>
+    <string name="cd_chapter_thumbnail">Chapter %1$d thumbnail</string>
+    <string name="chapters_title">Chapters</string>
+    <string name="chapters_now_playing">Now playing</string>
+    <string name="video_skip_opening">Skip Opening</string>
+    <string name="video_skip_ending">Skip Ending</string>
+    <string name="video_skip_preview">Skip Preview</string>
+    <string name="video_skip_next_episode">Next Episode</string>
+    <string name="video_skipped_opening">Skipped opening</string>
+    <string name="video_skipped_ending">Skipped ending</string>
+    <string name="video_skipped_preview">Skipped preview</string>
+    <string name="settings_skip_section_title">Skip Opening &amp; Ending</string>
+    <string name="settings_skip_section_subtitle">Detect opening, ending, and preview chapters automatically</string>
+    <string name="settings_skip_opening">Skip opening</string>
+    <string name="settings_skip_ending">Skip ending</string>
+    <string name="settings_skip_preview">Skip preview</string>
+</resources>

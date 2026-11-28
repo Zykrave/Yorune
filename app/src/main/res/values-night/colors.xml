@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Semantic Charcoal Dark palette tokens (warm, never cold gray) -->
+    <color name="yorune_window_bg">#171512</color>
+    <color name="yorune_text">#F2EBDD</color>
+    <color name="yorune_muted">#A39A8B</color>
+    <color name="yorune_hairline">#34302A</color>
+    <color name="yorune_accent">#FF8A96</color>
+    <color name="yorune_on_accent">#171512</color>
+
+    <!-- Launcher & splash backgrounds (Dark: near-black) -->
+    <color name="ic_launcher_background">#171512</color>
+    <color name="yorune_splash_bg">#171512</color>
+</resources>

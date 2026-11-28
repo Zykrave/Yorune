@@ -1,0 +1,274 @@
+package com.zykrave.yorune.playback
+
+import android.content.Context
+import android.net.Uri
+import android.view.SurfaceView
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import java.lang.ref.WeakReference
+
+/**
+ * ViewModel-scoped holder that owns the single video ExoPlayer instance and playback session state.
+ * Keeping ExoPlayer here (never inside a Compose remember block) guarantees that device rotation
+ * or configuration changes never restart, rebuffer, reset position, or flash black.
+ */
+@OptIn(UnstableApi::class)
+class VideoPlayerHolder(
+    private val appContext: Context
+) {
+    private var _player: ExoPlayer? = null
+    private var boundSurfaceRef: WeakReference<SurfaceView>? = null
+
+    val player: ExoPlayer?
+        get() = _player
+
+    var preferHwDecode: Boolean = true
+    var activeDecoderIsHw: Boolean = true
+    var activeLoadedUri: String? = null
+    var activeLoadedSubUri: Uri? = null
+    private var lastOpenedUri: String? = null
+    var autoFallbackForUri: String? = null
+    var pendingDecoderSwitchPosMs: Long? = null
+    var pendingDecoderSwitchPlayWhenReady: Boolean? = null
+
+    var actualVideoWidth: Int = 0
+    var actualVideoHeight: Int = 0
+    var actualAspectRatio: Float = 0f
+
+    var playbackSpeed: Float = 1.0f
+    var repeatLoop: Boolean = false
+    var audioOnlyMode: Boolean = false
+    var zoomScale: Float = 1.0f
+    var aspectModeOrdinal: Int = 0
+    var rotationLocked: Boolean = false
+
+    val orientationState = VideoOrientationSessionState()
+
+    /**
+     * Returns the existing ExoPlayer if already initialized with [preferHw], otherwise builds
+     * a fresh instance (e.g., on first entry or when toggling HW/SW decoder preference).
+     */
+    fun getOrCreatePlayer(preferHw: Boolean): ExoPlayer {
+        val existing = _player
+        if (existing != null && preferHwDecode == preferHw) {
+            return existing
+        }
+
+        if (existing != null) {
+            clearBoundSurface(existing)
+            existing.stop()
+            existing.release()
+            _player = null
+            activeLoadedUri = null
+            activeLoadedSubUri = null
+        }
+
+        preferHwDecode = preferHw
+        val built = buildExoPlayer(preferHw)
+        _player = built
+        return built
+    }
+
+    /**
+     * Switches between HW and SW decoders while preserving the current playback position and
+     * play/pause state so the video resumes smoothly on the newly created player.
+     */
+    fun switchDecoder(preferHw: Boolean, isAutoFallbackForUri: String? = null): ExoPlayer {
+        val current = _player
+        if (current != null) {
+            pendingDecoderSwitchPosMs = current.currentPosition.coerceAtLeast(0L)
+            pendingDecoderSwitchPlayWhenReady = current.playWhenReady
+        }
+        autoFallbackForUri = isAutoFallbackForUri
+        activeDecoderIsHw = preferHw
+        return getOrCreatePlayer(preferHw)
+    }
+
+    /**
+     * Loads [videoUri] (and optional [externalSubUri]) only if not already loaded on the active
+     * ExoPlayer instance. Returns true when a media load occurred, or false when the exact same
+     * video is already loaded (e.g., after screen rotation) so playback is never interrupted.
+     */
+    fun loadMediaIfNeeded(
+        videoUri: String,
+        externalSubUri: Uri?,
+        defaultStartPositionMs: Long,
+        repeatLoop: Boolean,
+        playbackSpeed: Float,
+        onNewVideoStarted: () -> Unit = {}
+    ): Boolean {
+        val activePlayer = _player ?: return false
+
+        val isAlreadyLoaded = activeLoadedUri == videoUri &&
+            activeLoadedSubUri == externalSubUri &&
+            activePlayer.mediaItemCount > 0
+        if (isAlreadyLoaded) {
+            return false
+        }
+
+        val isSameVideoSubReload = activeLoadedUri == videoUri && activeLoadedSubUri != externalSubUri
+        val isNewVideo = lastOpenedUri != videoUri
+
+        val startAt = when {
+            pendingDecoderSwitchPosMs != null -> {
+                val pos = pendingDecoderSwitchPosMs!!
+                pendingDecoderSwitchPosMs = null
+                pos
+            }
+            isSameVideoSubReload -> activePlayer.currentPosition.coerceAtLeast(0L)
+            else -> defaultStartPositionMs.coerceAtLeast(0L)
+        }
+        val shouldPlay = pendingDecoderSwitchPlayWhenReady?.also {
+            pendingDecoderSwitchPlayWhenReady = null
+        } ?: if (isSameVideoSubReload) activePlayer.playWhenReady else true
+
+        if (isNewVideo) {
+            lastOpenedUri = videoUri
+            actualVideoWidth = 0
+            actualVideoHeight = 0
+            actualAspectRatio = 0f
+            onNewVideoStarted()
+        }
+
+        activeLoadedUri = videoUri
+        activeLoadedSubUri = externalSubUri
+        this.repeatLoop = repeatLoop
+        this.playbackSpeed = playbackSpeed
+
+        activePlayer.setMediaItem(buildVideoMediaItem(videoUri, externalSubUri), startAt)
+        activePlayer.repeatMode = if (repeatLoop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        activePlayer.playbackParameters = PlaybackParameters(playbackSpeed)
+        activePlayer.prepare()
+        activePlayer.playWhenReady = shouldPlay
+        return true
+    }
+
+    /**
+     * Attaches [surfaceView] to the current ExoPlayer only when the SurfaceView reference
+     * actually changed, avoiding redundant re-binding and black flashes during recompositions.
+     */
+    fun attachSurfaceView(surfaceView: SurfaceView) {
+        val activePlayer = _player ?: return
+        if (boundSurfaceRef?.get() === surfaceView) return
+        boundSurfaceRef = WeakReference(surfaceView)
+        activePlayer.setVideoSurfaceView(surfaceView)
+    }
+
+    fun detachSurfaceView(surfaceView: SurfaceView?) {
+        val activePlayer = _player
+        if (surfaceView != null && boundSurfaceRef?.get() === surfaceView) {
+            if (activePlayer != null) {
+                runCatching { activePlayer.clearVideoSurfaceView(surfaceView) }
+            }
+            boundSurfaceRef = null
+        }
+    }
+
+    /**
+     * Releases the ExoPlayer and resets all video session state when exiting the video player
+     * or when the owning ViewModel is cleared.
+     */
+    fun releaseSession() {
+        val existing = _player
+        if (existing != null) {
+            clearBoundSurface(existing)
+            runCatching { existing.stop() }
+            runCatching { existing.release() }
+        }
+        _player = null
+        boundSurfaceRef = null
+        activeLoadedUri = null
+        activeLoadedSubUri = null
+        lastOpenedUri = null
+        autoFallbackForUri = null
+        pendingDecoderSwitchPosMs = null
+        pendingDecoderSwitchPlayWhenReady = null
+        actualVideoWidth = 0
+        actualVideoHeight = 0
+        actualAspectRatio = 0f
+        playbackSpeed = 1.0f
+        repeatLoop = false
+        audioOnlyMode = false
+        zoomScale = 1.0f
+        aspectModeOrdinal = 0
+        rotationLocked = false
+        orientationState.reset()
+        VideoPlaybackResourceGate.setVideoPlaying(false)
+    }
+
+    private fun clearBoundSurface(targetPlayer: ExoPlayer) {
+        val surface = boundSurfaceRef?.get()
+        if (surface != null) {
+            runCatching { targetPlayer.clearVideoSurfaceView(surface) }
+        }
+        boundSurfaceRef = null
+    }
+
+    private fun buildExoPlayer(preferHw: Boolean): ExoPlayer {
+        val renderersFactory = DefaultRenderersFactory(appContext).apply {
+            setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
+            setEnableDecoderFallback(true)
+            if (!preferHw) {
+                setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                    val all = MediaCodecSelector.DEFAULT.getDecoderInfos(
+                        mimeType,
+                        requiresSecureDecoder,
+                        requiresTunnelingDecoder
+                    )
+                    all.sortedBy { info -> if (info.softwareOnly || !info.hardwareAccelerated) 0 else 1 }
+                }
+            }
+        }
+
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000,
+                45_000,
+                1_500,
+                2_500
+            )
+            .build()
+
+        val audioAttrs = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        return ExoPlayer.Builder(appContext, renderersFactory)
+            .setLoadControl(loadControl)
+            .setAudioAttributes(audioAttrs, true)
+            .setHandleAudioBecomingNoisy(true)
+            .build()
+    }
+
+    companion object {
+        fun buildVideoMediaItem(videoUriStr: String, subUri: Uri?): MediaItem {
+            val builder = MediaItem.Builder().setUri(Uri.parse(videoUriStr))
+            if (subUri != null) {
+                val path = subUri.toString().lowercase()
+                val mime = when {
+                    path.endsWith(".vtt") -> MimeTypes.TEXT_VTT
+                    path.endsWith(".ass") || path.endsWith(".ssa") -> MimeTypes.TEXT_SSA
+                    else -> MimeTypes.APPLICATION_SUBRIP
+                }
+                val subConfig = MediaItem.SubtitleConfiguration.Builder(subUri)
+                    .setMimeType(mime)
+                    .setLanguage("und")
+                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                    .build()
+                builder.setSubtitleConfigurations(listOf(subConfig))
+            }
+            return builder.build()
+        }
+    }
+}

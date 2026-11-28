@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+    <!-- Rounded midnight indigo editorial album art canvas -->
+    <path
+        android:fillColor="#1B2238"
+        android:pathData="M18,0 L142,0 A18,18 0 0,1 160,18 L160,142 A18,18 0 0,1 142,160 L18,160 A18,18 0 0,1 0,142 L0,18 A18,18 0 0,1 18,0 Z" />
+    <!-- Subtle warm terracotta horizon glow -->
+    <path
+        android:fillColor="#C44D44"
+        android:pathData="M0,104 Q52,82 104,98 Q134,106 160,92 L160,142 A18,18 0 0,1 142,160 L18,160 A18,18 0 0,1 0,142 Z" />
+    <!-- Deep plum-slate foreground ridge -->
+    <path
+        android:fillColor="#261D2A"
+        android:pathData="M0,126 Q48,112 96,124 Q130,132 160,118 L160,142 A18,18 0 0,1 142,160 L18,160 A18,18 0 0,1 0,142 Z" />
+    <!-- Warm amber crescent moon -->
+    <path
+        android:fillColor="#F4C97A"
+        android:pathData="M114,34 A20,20 0 1,0 132,62 A16,16 0 1,1 114,34 Z" />
+    <!-- Editorial rain streaks & stars -->
+    <path
+        android:fillColor="#E9DFCD"
+        android:pathData="M34,32 A2.2,2.2 0 1,0 38.4,32 A2.2,2.2 0 1,0 34,32 Z M58,24 A1.6,1.6 0 1,0 61.2,24 A1.6,1.6 0 1,0 58,24 Z M76,46 A1.8,1.8 0 1,0 79.6,46 A1.8,1.8 0 1,0 76,46 Z" />
+    <path
+        android:strokeColor="#66F2EBDD"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M28,58 L22,76 M50,52 L44,72 M70,64 L65,80 M92,68 L87,84 M136,72 L131,86" />
+</vector>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Yorune" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/yorune_window_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Yorune.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/yorune_splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/yorune_splash_animated</item>
+        <item name="windowSplashScreenAnimationDuration">700</item>
+        <item name="postSplashScreenTheme">@style/Theme.Yorune</item>
+    </style>
+</resources>

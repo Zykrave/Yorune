@@ -1,0 +1,484 @@
+package com.zykrave.yorune.ui.theme
+
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.zykrave.yorune.ui.common.MediaArtworkBox
+import kotlin.math.roundToInt
+
+/**
+ * Centralized Cream Ink motion choreography:
+ * - Spring transitions (~0.85 damping) for screens, sheets, and shared-element bounds.
+ * - 200-300 ms fade tweens scaled by the user's animation-speed setting.
+ * - Simple fades only when Reduced Motion is enabled.
+ */
+object CreamInkMotion {
+    const val SPRING_DAMPING: Float = 0.85f
+    const val DEFAULT_FADE_MS: Int = 240
+    const val PARALLAX_FACTOR: Float = 0.5f
+
+    fun clampedSpeed(animationSpeed: Float): Float = animationSpeed.coerceIn(0.25f, 2.0f)
+
+    fun scaledDurationMs(baseMs: Int, animationSpeed: Float): Int {
+        val speed = clampedSpeed(animationSpeed)
+        return (baseMs / speed).roundToInt().coerceIn(90, 600)
+    }
+
+    fun <T> screenSpring(animationSpeed: Float, visibilityThreshold: T? = null): SpringSpec<T> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = SPRING_DAMPING,
+            stiffness = Spring.StiffnessMediumLow * speed * speed,
+            visibilityThreshold = visibilityThreshold
+        )
+    }
+
+    fun <T> sheetSpring(animationSpeed: Float, visibilityThreshold: T? = null): SpringSpec<T> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = SPRING_DAMPING,
+            stiffness = Spring.StiffnessMediumLow * speed * speed,
+            visibilityThreshold = visibilityThreshold
+        )
+    }
+
+    fun <T> movementSpring(animationSpeed: Float, visibilityThreshold: T? = null): SpringSpec<T> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = SPRING_DAMPING,
+            stiffness = Spring.StiffnessMedium * speed * speed,
+            visibilityThreshold = visibilityThreshold
+        )
+    }
+
+    fun <T> fadeTween(animationSpeed: Float, baseMs: Int = DEFAULT_FADE_MS): TweenSpec<T> {
+        return tween(durationMillis = scaledDurationMs(baseMs, animationSpeed))
+    }
+
+    fun overlayEnter(
+        animationSpeed: Float,
+        reducedMotion: Boolean,
+        slideUpFraction: Float = 0.04f
+    ): EnterTransition {
+        val fade = fadeIn(animationSpec = fadeTween(animationSpeed, baseMs = 240))
+        if (reducedMotion || slideUpFraction <= 0f) return fade
+        return fade + slideInVertically(
+            animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+            initialOffsetY = { (it * slideUpFraction).roundToInt() }
+        )
+    }
+
+    fun overlayExit(
+        animationSpeed: Float,
+        reducedMotion: Boolean,
+        slideDownFraction: Float = 0.03f
+    ): ExitTransition {
+        val fade = fadeOut(animationSpec = fadeTween(animationSpeed, baseMs = 200))
+        if (reducedMotion || slideDownFraction <= 0f) return fade
+        return fade + slideOutVertically(
+            animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+            targetOffsetY = { (it * slideDownFraction).roundToInt() }
+        )
+    }
+
+    fun tabTransform(animationSpeed: Float): ContentTransform {
+        return fadeIn(animationSpec = fadeTween(animationSpeed, baseMs = 200)) togetherWith
+            fadeOut(animationSpec = fadeTween(animationSpeed, baseMs = 180))
+    }
+
+    @OptIn(ExperimentalSharedTransitionApi::class)
+    fun boundsTransform(animationSpeed: Float, reducedMotion: Boolean): BoundsTransform {
+        return BoundsTransform { _: Rect, _: Rect ->
+            if (reducedMotion) {
+                fadeTween(animationSpeed, baseMs = 220)
+            } else {
+                screenSpring(animationSpeed, visibilityThreshold = Rect.VisibilityThreshold)
+            }
+        }
+    }
+
+    fun drillInTransform(
+        isForward: Boolean,
+        animationSpeed: Float,
+        reducedMotion: Boolean
+    ): ContentTransform {
+        val enterFade = fadeIn(animationSpec = fadeTween(animationSpeed, baseMs = 240))
+        val exitFade = fadeOut(animationSpec = fadeTween(animationSpeed, baseMs = 200))
+        if (reducedMotion) {
+            return enterFade togetherWith exitFade
+        }
+        val sign = if (isForward) 1 else -1
+        return (enterFade + slideInHorizontally(
+            animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+            initialOffsetX = { (it * 0.09f * sign).roundToInt() }
+        )) togetherWith (exitFade + slideOutHorizontally(
+            animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+            targetOffsetX = { (-it * 0.05f * sign).roundToInt() }
+        ))
+    }
+}
+
+/**
+ * Fires a light tactile haptic tick only when the user's Accessibility > Haptic feedback setting is ON.
+ */
+fun performCreamInkLightHaptic(view: View, enabled: Boolean) {
+    if (!enabled) return
+    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+}
+
+@Composable
+fun rememberCreamInkHaptic(): () -> Unit {
+    val view = LocalView.current
+    val enabled by rememberUpdatedState(LocalYoruneExtras.current.hapticFeedback)
+    return remember(view) {
+        { performCreamInkLightHaptic(view, enabled) }
+    }
+}
+
+@Composable
+fun CreamInkLargeNumeral(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    maxLines: Int = 1,
+    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.displayMedium
+) {
+    val effectiveStyle = if (text.contains('<')) {
+        style.copy(
+            fontWeight = FontWeight.Medium,
+            fontSize = 34.sp,
+            lineHeight = 40.sp,
+            letterSpacing = (-0.4).sp
+        )
+    } else {
+        style
+    }
+    Text(
+        text = text,
+        style = effectiveStyle,
+        color = color,
+        maxLines = maxLines,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+    )
+}
+
+@Composable
+fun CreamInkVerticalEdgeLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalYoruneColors.current.mutedText.copy(alpha = 0.72f)
+) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 2.6.sp,
+            fontWeight = FontWeight.Medium
+        ),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier
+            .clearAndSetSemantics {}
+            .layout { measurable, constraints ->
+                // Swap width/height constraints so the rotated text measures cleanly at the screen edge
+                val swapped = constraints.copy(
+                    minWidth = constraints.minHeight,
+                    maxWidth = constraints.maxHeight,
+                    minHeight = constraints.minWidth,
+                    maxHeight = constraints.maxWidth
+                )
+                val placeable = measurable.measure(swapped)
+                layout(placeable.height, placeable.width) {
+                    placeable.placeWithLayer(
+                        x = (placeable.height - placeable.width) / 2,
+                        y = (placeable.width - placeable.height) / 2
+                    ) {
+                        rotationZ = 90f
+                    }
+                }
+            }
+    )
+}
+
+@Composable
+fun CreamInkSparkleMark(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
+    size: Dp = 12.dp
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clearAndSetSemantics {}
+            .drawWithCache {
+                val w = this.size.width
+                val h = this.size.height
+                val cx = w * 0.5f
+                val cy = h * 0.5f
+                val inner = minOf(w, h) * 0.14f
+                val path = Path().apply {
+                    moveTo(cx, 0f)
+                    quadraticTo(cx + inner * 0.45f, cy - inner * 0.45f, w, cy)
+                    quadraticTo(cx + inner * 0.45f, cy + inner * 0.45f, cx, h)
+                    quadraticTo(cx - inner * 0.45f, cy + inner * 0.45f, 0f, cy)
+                    quadraticTo(cx - inner * 0.45f, cy - inner * 0.45f, cx, 0f)
+                    close()
+                }
+                onDrawBehind {
+                    drawPath(path = path, color = color, style = Fill)
+                }
+            }
+    )
+}
+
+/**
+ * Fine halftone screentone dot pattern cached as a repeating tile ImageShader.
+ * Disabled in Low performance mode.
+ */
+@Composable
+fun CreamInkScreentoneOverlay(
+    modifier: Modifier = Modifier,
+    dotColor: Color = Color.White,
+    alpha: Float = 0.07f
+) {
+    val extras = LocalYoruneExtras.current
+    if (extras.isLowPerformance || !extras.enableComplexAnimations) return
+
+    val clampedAlpha = alpha.coerceIn(0.06f, 0.08f)
+    val density = LocalDensity.current
+    val spacingPx = with(density) { 6.dp.toPx() }.roundToInt().coerceAtLeast(6)
+    val radiusPx = with(density) { 0.95.dp.toPx() }.coerceAtLeast(0.8f)
+
+    val tileBitmap = remember(spacingPx, radiusPx, dotColor, clampedAlpha) {
+        val tileSize = spacingPx * 2
+        val bmp = ImageBitmap(tileSize, tileSize)
+        val canvas = Canvas(bmp)
+        val paint = Paint().apply {
+            color = dotColor.copy(alpha = clampedAlpha)
+            isAntiAlias = true
+        }
+        val half = spacingPx / 2f
+        // Staggered 45-degree manga halftone grid tiled seamlessly
+        canvas.drawCircle(Offset(half, half), radiusPx, paint)
+        canvas.drawCircle(Offset(half + spacingPx, half), radiusPx, paint)
+        canvas.drawCircle(Offset(spacingPx.toFloat(), half + spacingPx), radiusPx, paint)
+        canvas.drawCircle(Offset(0f, half + spacingPx), radiusPx, paint)
+        canvas.drawCircle(Offset(tileSize.toFloat(), half + spacingPx), radiusPx, paint)
+        bmp
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clearAndSetSemantics {}
+            .drawWithCache {
+                val brush = ShaderBrush(
+                    ImageShader(
+                        image = tileBitmap,
+                        tileModeX = TileMode.Repeated,
+                        tileModeY = TileMode.Repeated
+                    )
+                )
+                onDrawBehind {
+                    drawRect(brush = brush)
+                }
+            }
+    )
+}
+
+@Composable
+fun CreamInkHeroOverlayIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Color.White
+) {
+    val shape = RoundedCornerShape(LocalYoruneExtras.current.smallRadius)
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(48.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(shape)
+                .background(Color(0x7312100E)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Edge-to-edge wide hero artwork that extends directly under the status bar.
+ *
+ * - Sharp main artwork (never blurred); falls back to the tonal placeholder with music note icon.
+ * - Soft dark scrim at top and bottom (the ONLY gradient allowed in the app) keeping status bar
+ *   icons, overlaid controls, and hero titles readable on any artwork in Light, Dark, and AMOLED.
+ * - Half-speed scroll parallax (~0.5x) via [graphicsLayer] (zero recompositions), automatically
+ *   disabled when Reduced Motion is on or [parallaxEnabled] is false.
+ * - Optional cached screentone overlay (only for Statistics header art; disabled in Low perf mode).
+ */
+@Composable
+fun CreamInkImmersiveHeroArtwork(
+    artworkUri: String?,
+    contentDescription: String,
+    heroHeight: Dp,
+    modifier: Modifier = Modifier,
+    artworkModifier: Modifier = Modifier,
+    scrollOffsetPx: () -> Float = { 0f },
+    parallaxEnabled: Boolean = true,
+    showScreentone: Boolean = false,
+    statusBarActive: Boolean = true,
+    topScrimAlpha: Float = 0.62f,
+    bottomScrimAlpha: Float = 0.80f,
+    overlayContent: @Composable BoxScope.() -> Unit = {}
+) {
+    val extras = LocalYoruneExtras.current
+    val effectiveParallax = parallaxEnabled && !extras.reducedMotion && extras.enableComplexAnimations
+
+    CreamInkHeroStatusBarEffect(active = statusBarActive)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(heroHeight)
+            .clipToBounds()
+    ) {
+        // Sharp full-bleed hero artwork with ~0.5x scroll parallax via graphicsLayer (no recomposition)
+        MediaArtworkBox(
+            artworkUri = artworkUri,
+            contentDescription = contentDescription,
+            isVideo = false,
+            cornerRadius = 0.dp,
+            decodeSizePx = extras.maxArtworkPx,
+            placeholderIconSize = 56.dp,
+            modifier = artworkModifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    if (effectiveParallax) {
+                        val rawOffset = scrollOffsetPx().coerceAtLeast(0f)
+                        translationY = rawOffset * CreamInkMotion.PARALLAX_FACTOR
+                        // Slight overscan prevents any gap at top during spring bounce
+                        scaleX = 1.04f
+                        scaleY = 1.04f
+                    }
+                }
+        )
+
+        // Optional cached halftone screentone dots (Statistics header art only; off in Low perf mode)
+        if (showScreentone) {
+            CreamInkScreentoneOverlay(
+                modifier = Modifier.fillMaxSize(),
+                alpha = 0.07f
+            )
+        }
+
+        // Top soft dark scrim cached in drawWithCache (no per-recomposition gradient allocation)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(heroHeight * 0.44f)
+                .align(Alignment.TopCenter)
+                .drawWithCache {
+                    val brush = Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = topScrimAlpha),
+                        0.62f to Color.Black.copy(alpha = topScrimAlpha * 0.42f),
+                        1.0f to Color.Transparent
+                    )
+                    onDrawBehind { drawRect(brush = brush) }
+                }
+        )
+
+        // Bottom soft dark scrim cached in drawWithCache
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(heroHeight * 0.60f)
+                .align(Alignment.BottomCenter)
+                .drawWithCache {
+                    val brush = Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.42f to Color.Black.copy(alpha = bottomScrimAlpha * 0.52f),
+                        1.0f to Color.Black.copy(alpha = bottomScrimAlpha)
+                    )
+                    onDrawBehind { drawRect(brush = brush) }
+                }
+        )
+
+        overlayContent()
+    }
+}

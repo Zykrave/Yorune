@@ -1,0 +1,116 @@
+package com.zykrave.yorune.playback
+
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.zykrave.yorune.MainActivity
+import com.zykrave.yorune.R
+import com.zykrave.yorune.YoruneApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Background Media3 MediaSessionService handling lock-screen controls,
+ * media notification, Bluetooth/wired headphone disconnect auto-pause
+ * (handleAudioBecomingNoisy), audio focus, and configurable stop-on-close behavior.
+ */
+class YoruneMediaSessionService : MediaSessionService() {
+
+    private var mediaSession: MediaSession? = null
+    private var exoPlayer: ExoPlayer? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    companion object {
+        @Volatile
+        var activeAudioSessionId: Int = 0
+            private set
+
+        @Volatile
+        var currentServiceInstance: YoruneMediaSessionService? = null
+            private set
+    }
+
+    @OptIn(UnstableApi::class)
+    override fun onCreate() {
+        super.onCreate()
+        currentServiceInstance = this
+
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, /* handleAudioFocus= */ true)
+            .setHandleAudioBecomingNoisy(true) // Auto-pause on wired/BT headphone disconnect
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .build()
+
+        exoPlayer = player
+        activeAudioSessionId = player.audioSessionId
+
+        val openAppIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notificationProvider = DefaultMediaNotificationProvider.Builder(this)
+            .build()
+            .apply {
+                setSmallIcon(R.drawable.yorune_logo_black)
+            }
+        setMediaNotificationProvider(notificationProvider)
+
+        mediaSession = MediaSession.Builder(this, player)
+            .setSessionActivity(openAppIntent)
+            .build()
+
+        // Bind equalizer to the live audio session
+        (application as? YoruneApplication)?.equalizerController?.attachToAudioSession(player.audioSessionId)
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val app = application as? YoruneApplication
+        serviceScope.launch {
+            val stopOnClose = runCatching { app?.preferences?.snapshot()?.stopPlaybackOnAppClose ?: true }
+                .getOrDefault(true)
+            val player = mediaSession?.player
+            if (stopOnClose || player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+                player?.pause()
+                player?.stop()
+                stopSelf()
+            }
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
+    fun getExoPlayer(): ExoPlayer? = exoPlayer
+
+    override fun onDestroy() {
+        currentServiceInstance = null
+        mediaSession?.run {
+            player.release()
+            release()
+        }
+        mediaSession = null
+        exoPlayer = null
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+}

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Short left petal, visually centered inside the 192dp splash safe circle -->
+    <group android:name="petal_left">
+        <group
+            android:scaleX="0.128"
+            android:scaleY="0.128"
+            android:translateX="61.36"
+            android:translateY="67.84">
+            <path
+                android:name="petal_left_path"
+                android:fillAlpha="1.0"
+                android:pathData="M673,498C610,425 460,305 320,224C265,193 215,196 172,228C122,265 108,325 129,390C155,465 255,515 375,598C440,643 472,684 482,728L695,520Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="590"
+                        android:endY="575"
+                        android:startX="165"
+                        android:startY="235"
+                        android:type="linear">
+                        <item android:color="#FFFC526A" android:offset="0.0" />
+                        <item android:color="#FFF7245B" android:offset="0.45" />
+                        <item android:color="#FFC4064D" android:offset="0.82" />
+                        <item android:color="#FF9E003D" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
+
+    <!-- Long right petal (shaded back fold + bright front ribbon) -->
+    <group android:name="petal_right">
+        <group
+            android:scaleX="0.128"
+            android:scaleY="0.128"
+            android:translateX="61.36"
+            android:translateY="67.84">
+            <path
+                android:name="petal_right_back_path"
+                android:fillAlpha="1.0"
+                android:pathData="M983,628C930,685 775,825 655,962C618,1005 588,1057 554,1057C525,1057 492,1018 473,955L510,820L760,670Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="555"
+                        android:endY="1050"
+                        android:startX="740"
+                        android:startY="710"
+                        android:type="linear">
+                        <item android:color="#FF9B003B" android:offset="0.0" />
+                        <item android:color="#FFC2024C" android:offset="0.35" />
+                        <item android:color="#FFDA0254" android:offset="0.75" />
+                        <item android:color="#FFDF0356" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+
+            <path
+                android:name="petal_right_front_path"
+                android:fillAlpha="1.0"
+                android:pathData="M673,498C755,420 880,295 978,210C1032,163 1085,163 1126,194C1172,229 1184,295 1160,370C1132,458 1062,555 983,628C905,672 740,700 632,746C538,786 485,865 473,955C461,908 461,835 482,728C506,668 575,585 673,498Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:endX="1085"
+                        android:endY="330"
+                        android:startX="485"
+                        android:startY="790"
+                        android:type="linear">
+                        <item android:color="#FFFF536B" android:offset="0.0" />
+                        <item android:color="#FFFB365F" android:offset="0.42" />
+                        <item android:color="#FFF11E58" android:offset="0.78" />
+                        <item android:color="#FFE81657" android:offset="1.0" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+    </group>
+</vector>

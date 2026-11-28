@@ -1,0 +1,26 @@
+# Gradle & build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+
+# Local & environment configuration
+local.properties
+.env
+
+# IDE & OS files
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Packaged artifacts
+*.apk
+*.aab
+
+# Signing secrets & keystores (never commit)
+keystore.properties
+*.jks
+*.keystore

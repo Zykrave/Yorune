@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="220dp"
+    android:height="132dp"
+    android:viewportWidth="220"
+    android:viewportHeight="132">
+    <!-- Twilight sky canvas -->
+    <path
+        android:fillColor="#2A2640"
+        android:pathData="M16,0 L204,0 A16,16 0 0,1 220,16 L220,116 A16,16 0 0,1 204,132 L16,132 A16,16 0 0,1 0,116 L0,16 A16,16 0 0,1 16,0 Z" />
+    <!-- Warm dusk sunset band -->
+    <path
+        android:fillColor="#D97A54"
+        android:pathData="M0,56 Q68,44 134,54 Q178,60 220,48 L220,90 L0,90 Z" />
+    <!-- Warm golden horizon sun glow -->
+    <path
+        android:fillColor="#F5C77E"
+        android:pathData="M134,62 A18,18 0 1,0 170,62 A18,18 0 1,0 134,62 Z" />
+    <!-- Distant indigo hills -->
+    <path
+        android:fillColor="#3A2D46"
+        android:pathData="M0,84 Q56,64 114,78 Q166,90 220,70 L220,116 A16,16 0 0,1 204,132 L16,132 A16,16 0 0,1 0,116 Z" />
+    <!-- Quiet town rooftops silhouette -->
+    <path
+        android:fillColor="#1A171E"
+        android:pathData="M0,100 L18,100 L18,86 L36,78 L54,86 L54,102 L74,102 L74,84 L96,84 L96,98 L128,98 L128,88 L146,80 L164,88 L164,102 L192,102 L192,90 L220,90 L220,116 A16,16 0 0,1 204,132 L16,132 A16,16 0 0,1 0,116 Z" />
+    <!-- Warm glowing house windows -->
+    <path
+        android:fillColor="#F6D58E"
+        android:pathData="M28,92 h5 v6 h-5 z M38,92 h5 v6 h-5 z M82,91 h6 v5 h-6 z M140,92 h6 v6 h-6 z M150,92 h6 v6 h-6 z M200,98 h6 v5 h-6 z" />
+</vector>
