@@ -1,82 +1,181 @@
-# Yorune — Local Music & Video Player for Android
+<div align="center">
 
-**Yorune** is an offline-first, privacy-respecting native Android music and video player built with Kotlin, Jetpack Compose, the **Cream Ink** design system, and **AndroidX Media3 (ExoPlayer + MediaSessionService)** for unified local music and video playback.
+# Yorune
 
-- **100% Local & Offline-First**: No user accounts, no cloud sync, no ads, no analytics, and no tracking.
-- **Cream Ink Design**: Warm ivory parchment Light mode (`#F2EBDD`), Espresso Dark mode (`#171512`), true AMOLED Black (`#000000`), selectable accents (defaulting to Warm Ink Crimson `#D1243B` alongside Indigo, Teal, Cobalt, Ochre, Sage, and Charcoal), optional artwork-derived dynamic color, Manrope & Plus Jakarta Sans typography, and the signature tapered brush stroke.
-- **Brand Identity**: Custom Yorune emblem across the animated splash screen, Home header, About section, widgets, and adaptive launcher icon.
+**A calm, offline-first music and video player for Android.**
+
+Your local library, beautifully played: no accounts, no ads, no tracking.
+
+[![Latest release](https://img.shields.io/github/v/release/Zykrave/Yorune?style=flat-square&label=release&color=D1243B)](https://github.com/Zykrave/Yorune/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Zykrave/Yorune/total?style=flat-square&color=2B47E8)](https://github.com/Zykrave/Yorune/releases)
+![Android 10+](https://img.shields.io/badge/Android-10%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
+[![License](https://img.shields.io/github/license/Zykrave/Yorune?style=flat-square)](LICENSE)
+
+[**Download**](#-download) · [Features](#-features) · [Build from source](#-build-from-source) · [Report a bug](https://github.com/Zykrave/Yorune/issues)
+
+</div>
 
 ---
 
-## Architecture Overview
+## 📥 Download
 
-| Layer | Components |
+<div align="center">
+
+### [⬇ Download the latest APK](https://github.com/Zykrave/Yorune/releases/latest)
+
+</div>
+
+| | |
 | --- | --- |
-| **UI & Theme** | Jetpack Compose + Material 3 adapted to Cream Ink (`Color.kt`, `Type.kt`, `Theme.kt`, `CreamInkSignature.kt`), adaptive Compact Bottom Navigation & Expanded Tablet `NavigationRail`, Home, Music Library, Playlists, Video Library, Immersive Video Player, Unified Search, Stats & Achievements, SAF File Manager, Settings. |
-| **Playback (Audio)** | AndroidX Media3 (`ExoPlayer` + `MediaSessionService`) with lock-screen/notification controls, headset/Bluetooth disconnect pause, AudioFocus ducking, queue management, crossfade, gapless playback, sleep timer, Playback Profiles, 10-band EQ (`DynamicsProcessing` on API 28+ with graceful 5-band `Equalizer` fallback), bass boost, loudness normalization, real-time audio visualizer, and `ZeroVolumeMonitor`. |
-| **Playback (Video)** | AndroidX Media3 (`ExoPlayer` + `SurfaceView` + `SubtitleView`) inside an immersive dark overlay UI supporting MP4/MKV/WEBM/3GP/MOV/TS, `HW+` / `SW` decoder selector with automatic fallback, embedded chapters (MKV/EBML and MP4 QuickTime/Nero) with auto-skip for Opening/Ending/Preview, embedded audio & subtitle tracks, external `.srt`/`.ass`/`.vtt` subtitles with styling, customizable gestures (brightness, volume, seek, double-tap, 2x long-press, pinch-zoom), auto-orientation, A-B loop, frame screenshot, bookmarks, Picture-in-Picture, and audio-only background mode. |
-| **Data & Storage** | Room Database (tracks, videos, playlists, ordered cross-refs, lyrics, bookmarks, playback profiles, history, achievements, scan folders, search history) + DataStore Preferences + Scoped Storage (`MediaStore` + Storage Access Framework `OpenDocumentTree`). |
-| **Backup & Updater** | ZIP archive export/import with SHA-256 manifest integrity check, optional AES-256-GCM + PBKDF2-HMAC-SHA256 encryption, Merge/Replace modes, and optional GitHub Releases update notifier with 7-day dismiss cooldown. |
+| **Requires** | Android 10 (API 29) or newer |
+| **Size** | See the release page |
+| **Price** | Free |
+| **All versions** | [Releases page](https://github.com/Zykrave/Yorune/releases) |
+
+### How to install
+
+1. Open the [latest release](https://github.com/Zykrave/Yorune/releases/latest).
+2. Under **Assets**, download the `.apk` file.
+3. Open the downloaded file on your phone.
+4. If Android asks, allow **Install unknown apps** for your browser or file manager.
+5. Tap **Install**, then open Yorune and grant media access when asked.
+
+### Updating
+
+- Yorune can check GitHub Releases for new versions. You can turn this on or off in **Settings**.
+- Install a new APK over the old one. Your library, playlists and settings stay as they are.
+- Only install APKs from this repository's releases page. Android rejects updates that weren't signed with the same key.
 
 ---
 
-## Building & Running in Android Studio
+## ✨ Features
 
-### 1. Required Tools & Versions
-- **Android Studio**: Ladybug (2024.2.1) or newer (Meerkat / Narwhal recommended for AGP 9.x).
-- **JDK**: JDK 17 or JDK 21 (configured under *Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK*).
-- **Android SDK**:
-  - `compileSdk`: **36** (Android 16)
-  - `targetSdk`: **36**
-  - `minSdk`: **29** (Android 10+)
-- **Gradle**: Uses Kotlin DSL (`build.gradle.kts`) and Version Catalog (`gradle/libs.versions.toml`).
+### 🎵 Music
 
-### 2. Dependencies
-All libraries resolve from Google Maven (`google()`) and Maven Central (`mavenCentral()`):
-- Jetpack Compose BOM, Material 3, Material Icons Extended
-- AndroidX Room + KSP, DataStore Preferences, DocumentFile, Palette, Core SplashScreen
-- AndroidX Media3 (`media3-exoplayer`, `media3-session`, `media3-ui`, `media3-common`)
-- Coil + Coil Video (`io.coil-kt:coil-compose`, `io.coil-kt:coil-video`)
-- Retrofit + OkHttp + Moshi (for optional GitHub Releases update checks and backup serialization)
+- **Full library:** browse songs, albums, artists, folders and playlists
+- **Now Playing:** animated wave progress bar, tap the artwork to play or pause, double-tap the sides to skip 10 seconds
+- **Gesture mini-player:** swipe to change tracks, swipe up to expand, swipe down to close
+- **Sound control:** 10-band equalizer (5-band fallback on some devices), bass boost and loudness normalization
+- **Smooth playback:** gapless playback, crossfade, sleep timer and playback profiles
+- **Lyrics editor:** synced `.lrc` lyrics
+- **Music chapters:** jump between chapters inside long tracks
+- **Background playback:** lock-screen and notification controls, and auto-pause when headphones disconnect
+- **Zero-volume pause:** playback pauses when you turn the volume to zero and resumes when you turn it back up
 
-No API keys or backend services are required to build or run Yorune.
+### 🎬 Video
 
-### 3. Build Steps
-1. Open the project folder in **Android Studio** and allow Gradle Sync to complete.
-2. To build a debug APK from the command line:
-   ```bash
-   gradle :app:assembleDebug
-   ```
-3. To run all local JVM & Robolectric unit tests:
-   ```bash
-   gradle :app:testDebugUnitTest
-   ```
+- **Wide format support:** MP4, MKV, WEBM, 3GP, MOV and TS
+- **Folder browsing:** browse videos like a file manager, with one tap to resume your last video
+- **Chapters:** chapter marks on the progress bar, plus a chapter list you can tap to jump
+- **Skip Opening / Ending:** skip anime intros, outros and previews automatically
+- **Subtitles and tracks:** embedded audio and subtitle tracks, plus external `.srt`, `.ass` and `.vtt` files
+- **Gestures:** brightness on the left, volume on the right, seek, double-tap, hold for 2× speed and pinch to zoom
+- **Smart orientation:** landscape for horizontal videos, portrait for vertical ones
+- **Extras:** Picture-in-Picture, A-B loop, bookmarks, frame screenshots and audio-only background mode
+- **Decoder choice:** HW+ or SW decoding, with automatic fallback
 
-### 4. Output APK Location
-After `assembleDebug` succeeds, the installable APK is located at:
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
-For a release build (`gradle :app:assembleRelease`), the APK is output under:
-```
-app/build/outputs/apk/release/
-```
-See `keystore.properties.example` in the project root for local release signing configuration (never commit `keystore.properties` or `.jks`/`.keystore` files).
+### 🎨 Design
 
-### 5. Installing on a Physical Android Device
-1. Enable **Developer Options → USB Debugging** on your Android 10+ device, or transfer `app-debug.apk` directly to the device and install via the system package installer.
-2. Grant local audio/video media permissions when prompted on the Home screen, or tap **Add Folder (SAF)** to grant access to specific internal, SD card, or USB OTG folders.
+- **Cream Ink theme:** warm Cream Light, Charcoal Dark and pure-black AMOLED modes
+- **Accents:** several accent colors, plus optional colors taken from album artwork
+- **Floating navigation:** four tabs that hide while you scroll
+- **Home screen widgets:** music and video widgets that follow your theme and can be resized
+- **Themed icon:** a monochrome launcher icon for Android 13+ themed icons
 
-### 6. Troubleshooting
-- **Gradle JDK mismatch**: Ensure Gradle JDK is set to JDK 17 or JDK 21 in Android Studio settings.
-- **No media shown after launch**: Verify that `READ_MEDIA_AUDIO` / `READ_MEDIA_VIDEO` (Android 13+) or `READ_EXTERNAL_STORAGE` (Android 10–12) was granted, or add folders explicitly via **Add Folder (SAF)** and tap **Rescan**.
+### 🔒 Privacy and data
+
+- **100% offline:** no accounts, no ads, no analytics and no tracking
+- **Backup and restore:** ZIP backups with optional AES-256 encryption
+- **Stats:** local listening statistics and achievements that never leave your device
+- **Built-in file manager:** copy, move, rename and delete in folders you grant access to
 
 ---
 
-## Android Platform & Library Notes
+## 📸 Screenshots
 
-1. **Zero-Volume Auto-Pause/Resume**: Implemented via Android's `Settings.System` `ContentObserver` and media volume change broadcast while Yorune's UI or foreground `MediaSessionService` is active. Android does not allow monitoring system volume after the OS kills the process; no AccessibilityService or hidden APIs are used.
-2. **10-Band Equalizer Hardware Support**: Uses Android's `DynamicsProcessing` (10 bands) on API 28+ when supported by the device's audio HAL, falling back to Android's standard 5-band `Equalizer` (`android.media.audiofx.Equalizer`) on OEMs that restrict `DynamicsProcessing`.
-3. **Scoped Storage & File Operations**: In compliance with Android 10+ Scoped Storage (without `MANAGE_EXTERNAL_STORAGE`), copy/move/rename/delete operations in the built-in File Manager operate on folders explicitly granted by the user via Storage Access Framework (`OpenDocumentTree`). Setting a track as the system ringtone requires enabling **Modify system settings** (`WRITE_SETTINGS`) in Android Settings if restricted by the OS.
-4. **Stop Playback on App Close**: Handled via `MediaSessionService.onTaskRemoved()` and the **Exit Yorune** action in Settings. OEM force-stop terminates the process immediately at the OS level.
-5. **Audio Visualizer**: Uses `android.media.audiofx.Visualizer` when `RECORD_AUDIO` is granted and supported by the device audio session; otherwise renders a smooth playback-synced visual fallback without requiring microphone permission.
+<!--
+Add your screenshots to a /screenshots folder and uncomment this table.
+
+| Home | Now Playing | Video | Settings |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/home.png" width="200"> | <img src="screenshots/player.png" width="200"> | <img src="screenshots/video.png" width="200"> | <img src="screenshots/settings.png" width="200"> |
+-->
+
+*Coming soon.*
+
+---
+
+## 🛠 Build from source
+
+### Requirements
+
+| Tool | Version |
+| --- | --- |
+| Android Studio | Latest stable (AGP 9.x support) |
+| JDK | 17 or 21 |
+| Gradle | 9.3.1 |
+| Android SDK | compileSdk / targetSdk 36, minSdk 29 |
+
+### Steps
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Zykrave/Yorune.git
+   ```
+2. Open the folder in **Android Studio** and let Gradle sync finish.
+3. If Android Studio asks, set **Gradle JDK** to 17 or 21 and use Gradle **9.3.1**.
+4. Run the app on a device, or use **Build → Build APK(s)**.
+
+### Release signing
+
+1. Copy `keystore.properties.example` to `keystore.properties`.
+2. Put your keystore file (for example `release.jks`) in the project root.
+3. Fill in your store password, key alias and key password.
+4. Build the release variant. The signed APK goes to `app/build/outputs/apk/release/`.
+
+> `keystore.properties` and `*.jks` files are in `.gitignore`. Never commit them.
+
+---
+
+## 🧱 Tech stack
+
+| Area | Built with |
+| --- | --- |
+| Language & UI | Kotlin, Jetpack Compose, Material 3 |
+| Playback | AndroidX Media3 (ExoPlayer, MediaSessionService) |
+| Data | Room, DataStore, MediaStore, Storage Access Framework |
+| Images | Coil |
+| Networking (updates only) | Retrofit, OkHttp, Moshi |
+
+---
+
+## 📋 Permissions
+
+| Permission | Why |
+| --- | --- |
+| Media audio / video | Read your local music and videos |
+| Notifications | Show playback controls |
+| Foreground service | Keep music playing in the background |
+| Internet | Optional update check through GitHub Releases |
+| Modify audio settings | Equalizer and audio effects |
+
+Yorune never uploads your files or listening data anywhere.
+
+---
+
+## 🐞 Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/Zykrave/Yorune/issues). Include your device model, Android version and steps to reproduce.
+
+---
+
+<div align="center">
+
+Made with care by **[Zykrave](https://github.com/Zykrave)**
+
+[YouTube](https://youtube.com/@Zykrave) · [Instagram](https://instagram.com/zykrave) · [GitHub](https://github.com/Zykrave)
+
+If you like Yorune, consider giving it a ⭐
+
+</div>
