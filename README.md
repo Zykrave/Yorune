@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="app/src/main/res/drawable-nodpi/yorune_logo_color.png" width="84" alt="Yorune app icon" />
+
 # Yorune
 
 **A calm, offline-first music and video player for Android.**
@@ -93,15 +95,21 @@ Your local library, beautifully played: no accounts, no ads, no tracking.
 
 ## 📸 Screenshots
 
-<!--
-Add your screenshots to a /screenshots folder and uncomment this table.
+### Cream Light
 
-| Home | Now Playing | Video | Settings |
+| Home | Music | Videos | Appearance |
 | :---: | :---: | :---: | :---: |
-| <img src="screenshots/home.png" width="200"> | <img src="screenshots/player.png" width="200"> | <img src="screenshots/video.png" width="200"> | <img src="screenshots/settings.png" width="200"> |
--->
+| <img src="screenshots/home-light.jpg" width="200" alt="Home screen in Cream Light theme" /> | <img src="screenshots/music-empty-light.jpg" width="200" alt="Music tab in Cream Light theme" /> | <img src="screenshots/videos-empty-light.jpg" width="200" alt="Videos tab in Cream Light theme" /> | <img src="screenshots/appearance-light.jpg" width="200" alt="Appearance settings in Cream Light theme" /> |
 
-*Coming soon.*
+### AMOLED Black
+
+| Music Library | Video Folders | Video Grid |
+| :---: | :---: | :---: |
+| <img src="screenshots/music-library-amoled.jpg" width="200" alt="Music library in AMOLED Black theme" /> | <img src="screenshots/video-folders-amoled.jpg" width="200" alt="Video folders in AMOLED Black theme" /> | <img src="screenshots/video-grid-amoled.jpg" width="200" alt="Video grid in AMOLED Black theme" /> |
+
+| Appearance (AMOLED) | Settings | Equalizer |
+| :---: | :---: | :---: |
+| <img src="screenshots/appearance-amoled.jpg" width="200" alt="Appearance settings in AMOLED Black theme" /> | <img src="screenshots/settings-amoled.jpg" width="200" alt="Settings screen in AMOLED Black theme" /> | <img src="screenshots/equalizer-amoled.jpg" width="200" alt="10-band equalizer in AMOLED Black theme" /> |
 
 ---
 
