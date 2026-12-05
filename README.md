@@ -34,19 +34,40 @@ Your local library, beautifully played: no accounts, no ads, no tracking.
 | **Price** | Free |
 | **All versions** | [Releases page](https://github.com/Zykrave/Yorune/releases) |
 
-### How to install
+### 📲 How to Install
 
-1. Open the [latest release](https://github.com/Zykrave/Yorune/releases/latest).
-2. Under **Assets**, download the `.apk` file.
-3. Open the downloaded file on your phone.
-4. If Android asks, allow **Install unknown apps** for your browser or file manager.
-5. Tap **Install**, then open Yorune and grant media access when asked.
+1. **Download** the `.apk` file from the [latest release](https://github.com/Zykrave/Yorune/releases/latest) (under **Assets**).
+2. **Open** the downloaded file from your notifications or your Downloads folder.
+3. **Allow installs** if Android asks:
+   - Tap **Settings** → turn on **Allow from this source** → go back.
+4. **Tap Install.**
+5. **Open Yorune** and allow the permissions it asks for (music/video access and notifications).
 
-### Updating
+Done! 🎉
 
-- Yorune can check GitHub Releases for new versions. You can turn this on or off in **Settings**.
-- Install a new APK over the old one. Your library, playlists and settings stay as they are.
+### ⚠️ Seeing a warning? That's normal.
+
+Because Yorune isn't from the Play Store, Android may show warnings like:
+
+- **"Unknown app"** or **"This type of file can harm your device"** → tap **Download anyway** / **Install anyway**.
+- **Google Play Protect: "Unsafe app blocked"** or **"App not scanned"** → tap **More details** → **Install anyway**.
+  - If it offers to **scan the app**, you can let it scan, then install.
+
+These warnings appear for **any app installed outside the Play Store**, not because Yorune is harmful.  
+Yorune is **open source** — you can check every line of code in this repository.
+
+### 🔄 Updating
+
+- Yorune checks for updates automatically.
+- To update, just download the new APK and install it over the old one. **Your library and settings stay.**
 - Only install APKs from this repository's releases page. Android rejects updates that weren't signed with the same key.
+
+### ❓ Problems?
+
+- **"App not installed"** → uninstall any other copy of Yorune first, then try again.
+- **Songs or videos not showing** → go to **Settings → Apps → Yorune → Permissions** and allow **Music and audio** and **Photos and videos**.
+
+Still stuck? [Open an issue](https://github.com/Zykrave/Yorune/issues).
 
 ---
 
