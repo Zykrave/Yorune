@@ -23,7 +23,15 @@ Your local library, beautifully played: no accounts, no ads, no tracking.
 
 <div align="center">
 
-### [⬇ Download the latest APK](https://github.com/Zykrave/Yorune/releases/latest)
+<a href="https://rookieenough.github.io/Orion-Data/app/?id=yorune">
+  <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" height="50" alt="Get on Orion Store" />
+</a>
+&nbsp;&nbsp;
+<a href="https://github.com/Zykrave/Yorune/releases/latest">
+  <img src="https://img.shields.io/badge/Download_APK-GitHub_Releases-181717?style=for-the-badge&logo=github&logoColor=white" height="50" alt="Download APK on GitHub Releases" />
+</a>
+
+Check out Yorune on [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=yorune)!
 
 </div>
 
@@ -32,6 +40,7 @@ Your local library, beautifully played: no accounts, no ads, no tracking.
 | **Requires** | Android 10 (API 29) or newer |
 | **Size** | See the release page |
 | **Price** | Free |
+| **Orion Store** | [Yorune on Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=yorune) |
 | **All versions** | [Releases page](https://github.com/Zykrave/Yorune/releases) |
 
 ### 📲 How to Install
