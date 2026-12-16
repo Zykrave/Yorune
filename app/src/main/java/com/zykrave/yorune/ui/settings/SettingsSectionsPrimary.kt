@@ -1655,6 +1655,7 @@ fun LyricsSubScreen(
     val colors = LocalYoruneColors.current
     val lyricsFolderAvailable by viewModel.lyricsFolderAvailable.collectAsStateWithLifecycle()
     val lyricsFolderCount by viewModel.lyricsFolderCount.collectAsStateWithLifecycle()
+    val suggestedLyricsFolder by viewModel.suggestedLyricsFolder.collectAsStateWithLifecycle()
     val lyricsFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
@@ -1696,7 +1697,7 @@ fun LyricsSubScreen(
                 SettingsDivider()
                 val folderUriStr = settings.lyricsFolderUri
                 val folderSubtitle = when {
-                    folderUriStr.isNullOrBlank() -> "Not set"
+                    folderUriStr.isNullOrBlank() -> suggestedLyricsFolder?.let { "Not set - suggested: ${it.displayName}" } ?: "Not set"
                     !lyricsFolderAvailable -> "Folder not available"
                     lyricsFolderCount == 0 -> "No .lrc files found"
                     else -> DocumentFile.fromTreeUri(context, Uri.parse(folderUriStr))?.name
@@ -1706,7 +1707,7 @@ fun LyricsSubScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { lyricsFolderLauncher.launch(null) }
+                        .clickable { lyricsFolderLauncher.launch(suggestedLyricsFolder?.initialUri) }
                         .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)

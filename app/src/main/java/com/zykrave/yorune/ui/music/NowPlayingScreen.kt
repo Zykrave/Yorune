@@ -86,6 +86,7 @@ import com.zykrave.yorune.data.local.PerformanceMode
 import com.zykrave.yorune.data.local.PlayerLayoutStyle
 import com.zykrave.yorune.data.media.LyricLine
 import com.zykrave.yorune.data.media.LyricsParser
+import com.zykrave.yorune.data.media.SuggestedLyricsFolder
 import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.RepeatMode
 import com.zykrave.yorune.ui.common.CreamInkEmptyState
@@ -1038,12 +1039,20 @@ fun NowPlayingScreen(
 
     // Lyrics Viewer & Built-in LRC Timestamp Editor Sheet (isolated position collection)
     if (showLyricsSheet && liveTrack != null) {
+        val suggestedLyricsFolder by viewModel.suggestedLyricsFolder.collectAsStateWithLifecycle()
+        val showLyricsFolderPrompt = settings.autoDetectLyrics &&
+            settings.lyricsFolderUri.isNullOrBlank() &&
+            !settings.lyricsFolderPromptDismissed
         LyricsBottomSheet(
             liveTrack = liveTrack,
             lyricsEntity = lyricsEntity,
             parsedLyrics = parsedLyrics,
             positionMsFlow = viewModel.playbackPositionMs,
             accent = accent,
+            showFolderPrompt = showLyricsFolderPrompt,
+            suggestedLyricsFolder = suggestedLyricsFolder,
+            onChooseLyricsFolder = { uri -> viewModel.setLyricsFolder(uri) },
+            onDismissFolderPrompt = { viewModel.dismissLyricsFolderPrompt() },
             onSaveLyrics = { uri, raw, offset, source -> viewModel.saveLyrics(uri, raw, offset, source) },
             onShowMessage = { msg -> viewModel.showToast(msg) },
             onSeekTo = { ms -> viewModel.playback.seekTo(ms) },
@@ -1307,6 +1316,10 @@ private fun LyricsBottomSheet(
     parsedLyrics: List<LyricLine>,
     positionMsFlow: StateFlow<Long>,
     accent: Color,
+    showFolderPrompt: Boolean,
+    suggestedLyricsFolder: SuggestedLyricsFolder?,
+    onChooseLyricsFolder: (Uri) -> Unit,
+    onDismissFolderPrompt: () -> Unit,
     onSaveLyrics: (String, String, Long, String) -> Unit,
     onShowMessage: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
@@ -1346,6 +1359,12 @@ private fun LyricsBottomSheet(
                     onShowMessage(err.message ?: "Unable to import lyrics file")
                 }
             }
+        }
+    }
+
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+        if (treeUri != null) {
+            onChooseLyricsFolder(treeUri)
         }
     }
 
@@ -1473,6 +1492,59 @@ private fun LyricsBottomSheet(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        if (showFolderPrompt) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .creamInkCard(RoundedCornerShape(extras.cardRadius))
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Find lyrics automatically",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.onSurface
+                                )
+                                Text(
+                                    text = buildString {
+                                        append("Allow Yorune to look for .lrc files in your Music folder. You only need to do this once.")
+                                        if (suggestedLyricsFolder != null) {
+                                            append(" Suggested: ${suggestedLyricsFolder.displayName}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.mutedText
+                                )
+                                CreamInkAdaptiveButtonRow(
+                                    horizontalSpacing = 8.dp,
+                                    verticalSpacing = 8.dp,
+                                    primaryButton = {
+                                        Button(
+                                            onClick = { folderLauncher.launch(suggestedLyricsFolder?.initialUri) },
+                                            shape = RoundedCornerShape(999.dp),
+                                            colors = yoruneButtonColors(),
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        ) {
+                                            CreamInkButtonLabel("Choose folder")
+                                        }
+                                    },
+                                    secondaryButton = {
+                                        TextButton(
+                                            onClick = onDismissFolderPrompt,
+                                            colors = yoruneTextButtonColors(),
+                                            modifier = Modifier.heightIn(min = 44.dp)
+                                        ) {
+                                            CreamInkButtonLabel("Not now")
+                                        }
+                                    }
+                                )
+                                Text(
+                                    text = "If Android does not allow the folder, pick a subfolder.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.mutedText
+                                )
+                            }
+                        }
                         CreamInkEmptyState(
                             message = "No lyrics saved for this track yet.",
                             actionLabel = "Create Lyrics",

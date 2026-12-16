@@ -137,6 +137,7 @@ data class YoruneSettings(
     val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
     val autoDetectLyrics: Boolean = true,
     val lyricsFolderUri: String? = null,
+    val lyricsFolderPromptDismissed: Boolean = false,
     val lastTrackUri: String = "",
     val lastTrackPositionMs: Long = 0L,
 
@@ -250,6 +251,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
         val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
         val LYRICS_FOLDER_URI = stringPreferencesKey("lyrics_folder_uri")
+        val LYRICS_FOLDER_PROMPT_DISMISSED = booleanPreferencesKey("lyrics_folder_prompt_dismissed")
         val LAST_TRACK_URI = stringPreferencesKey("last_track_uri")
         val LAST_TRACK_POS = longPreferencesKey("last_track_pos")
 
@@ -328,6 +330,7 @@ class YorunePreferencesRepository(private val context: Context) {
             lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
             autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
             lyricsFolderUri = p[Keys.LYRICS_FOLDER_URI],
+            lyricsFolderPromptDismissed = p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] ?: false,
             lastTrackUri = p[Keys.LAST_TRACK_URI] ?: "",
             lastTrackPositionMs = p[Keys.LAST_TRACK_POS] ?: 0L,
             videoAutoOrientation = p[Keys.VIDEO_AUTO_ORIENT] ?: true,
@@ -412,6 +415,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
             p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
             if (s.lyricsFolderUri != null) p[Keys.LYRICS_FOLDER_URI] = s.lyricsFolderUri else p.remove(Keys.LYRICS_FOLDER_URI)
+            p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] = s.lyricsFolderPromptDismissed
             p[Keys.LAST_TRACK_URI] = s.lastTrackUri
             p[Keys.LAST_TRACK_POS] = s.lastTrackPositionMs
             p[Keys.VIDEO_AUTO_ORIENT] = s.videoAutoOrientation

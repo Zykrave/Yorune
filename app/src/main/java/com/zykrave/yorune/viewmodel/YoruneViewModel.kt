@@ -48,6 +48,8 @@ import com.zykrave.yorune.data.media.RestoreMode
 import com.zykrave.yorune.data.media.RestoreSummary
 import com.zykrave.yorune.data.media.ScanStatus
 import com.zykrave.yorune.data.media.SmartVideoThumbnailFetcher
+import com.zykrave.yorune.data.media.SuggestedLyricsFolder
+import com.zykrave.yorune.data.media.SuggestedLyricsFolderResolver
 import com.zykrave.yorune.data.media.UpdateCheckResult
 import com.zykrave.yorune.data.media.VideoChapter
 import com.zykrave.yorune.domain.AchievementEngine
@@ -611,9 +613,18 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     private val _lyricsFolderCount = MutableStateFlow(-1)
     val lyricsFolderCount: StateFlow<Int> = _lyricsFolderCount.asStateFlow()
 
+    val suggestedLyricsFolder: StateFlow<SuggestedLyricsFolder?> = allTracks
+        .map { tracks -> SuggestedLyricsFolderResolver.resolve(tracks) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
     private val lyricsFolderRevision = MutableStateFlow(0)
     private val attemptedEmbeddedLyricsUris = java.util.Collections.synchronizedSet(HashSet<String>())
     private var embeddedLyricsJob: Job? = null
+
+    fun dismissLyricsFolderPrompt() {
+        updateSettings { it.copy(lyricsFolderPromptDismissed = true) }
+    }
 
     fun setLyricsFolder(treeUri: Uri) {
         // TEMP DEBUG
@@ -656,7 +667,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
         attemptedEmbeddedLyricsUris.clear()
-        updateSettings { it.copy(lyricsFolderUri = null) }
+        updateSettings { it.copy(lyricsFolderUri = null, lyricsFolderPromptDismissed = false) }
         _lyricsFolderAvailable.value = true
         _lyricsFolderCount.value = -1
         viewModelScope.launch(Dispatchers.IO) {
