@@ -1,8 +1,12 @@
 package com.zykrave.yorune.ui.music
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +58,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,8 +120,12 @@ import com.zykrave.yorune.ui.theme.yoruneSliderColors
 import com.zykrave.yorune.ui.theme.yoruneSwitchColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1035,7 +1044,8 @@ fun NowPlayingScreen(
             parsedLyrics = parsedLyrics,
             positionMsFlow = viewModel.playbackPositionMs,
             accent = accent,
-            onSaveLyrics = { uri, raw, offset -> viewModel.saveLyrics(uri, raw, offset) },
+            onSaveLyrics = { uri, raw, offset, source -> viewModel.saveLyrics(uri, raw, offset, source) },
+            onShowMessage = { msg -> viewModel.showToast(msg) },
             onSeekTo = { ms -> viewModel.playback.seekTo(ms) },
             onDismiss = { showLyricsSheet = false }
         )
@@ -1297,17 +1307,49 @@ private fun LyricsBottomSheet(
     parsedLyrics: List<LyricLine>,
     positionMsFlow: StateFlow<Long>,
     accent: Color,
-    onSaveLyrics: (String, String, Long) -> Unit,
+    onSaveLyrics: (String, String, Long, String) -> Unit,
+    onShowMessage: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val positionMs by positionMsFlow.collectAsStateWithLifecycle()
     var isEditing by remember { mutableStateOf(false) }
     var draftLrc by remember(lyricsEntity?.rawLrc) { mutableStateOf(lyricsEntity?.rawLrc.orEmpty()) }
     var offsetMs by remember(lyricsEntity?.offsetMs) { mutableLongStateOf(lyricsEntity?.offsetMs ?: 0L) }
+    var pendingImportText by remember { mutableStateOf<String?>(null) }
     val activeLyricIndex = LyricsParser.activeLineIndex(parsedLyrics, positionMs, offsetMs)
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            val result = readImportedLyricsFile(context, uri)
+            withContext(Dispatchers.Main) {
+                result.onSuccess { text ->
+                    if (!lyricsEntity?.rawLrc.isNullOrBlank()) {
+                        pendingImportText = text
+                    } else {
+                        val existingOffset = lyricsEntity?.offsetMs ?: 0L
+                        onSaveLyrics(liveTrack.uri, text, existingOffset, "imported")
+                        draftLrc = text
+                    }
+                }.onFailure { err ->
+                    onShowMessage(err.message ?: "Unable to import lyrics file")
+                }
+            }
+        }
+    }
+
+    val triggerImport: () -> Unit = {
+        if (isEditing) {
+            onShowMessage("Close editor before importing lyrics")
+        } else {
+            importLauncher.launch(arrayOf("*/*"))
+        }
+    }
 
     val lyricsSheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
     ModalBottomSheet(
@@ -1334,6 +1376,9 @@ private fun LyricsBottomSheet(
                     Text(liveTrack.title, style = MaterialTheme.typography.labelMedium, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row {
+                    IconButton(onClick = triggerImport) {
+                        Icon(YoruneIcons.InsertDriveFile, contentDescription = "Import from file", tint = colors.onSurface)
+                    }
                     IconButton(onClick = { isEditing = !isEditing }) {
                         Icon(if (isEditing) YoruneIcons.Close else YoruneIcons.Edit, contentDescription = "Edit lyrics", tint = colors.onSurface)
                     }
@@ -1357,14 +1402,14 @@ private fun LyricsBottomSheet(
                     TextButton(
                         onClick = {
                             offsetMs -= 250L
-                            onSaveLyrics(liveTrack.uri, draftLrc, offsetMs)
+                            onSaveLyrics(liveTrack.uri, draftLrc, offsetMs, lyricsEntity?.source ?: "editor")
                         },
                         colors = yoruneTextButtonColors()
                     ) { CreamInkButtonLabel("-250ms") }
                     TextButton(
                         onClick = {
                             offsetMs += 250L
-                            onSaveLyrics(liveTrack.uri, draftLrc, offsetMs)
+                            onSaveLyrics(liveTrack.uri, draftLrc, offsetMs, lyricsEntity?.source ?: "editor")
                         },
                         colors = yoruneTextButtonColors()
                     ) { CreamInkButtonLabel("+250ms") }
@@ -1404,7 +1449,7 @@ private fun LyricsBottomSheet(
                     secondaryButton = {
                         Button(
                             onClick = {
-                                onSaveLyrics(liveTrack.uri, draftLrc, offsetMs)
+                                onSaveLyrics(liveTrack.uri, draftLrc, offsetMs, "editor")
                                 isEditing = false
                             },
                             shape = RoundedCornerShape(999.dp),
@@ -1417,11 +1462,28 @@ private fun LyricsBottomSheet(
                 )
             } else {
                 if (parsedLyrics.isEmpty()) {
-                    CreamInkEmptyState(
-                        message = "No lyrics saved for this track yet.",
-                        actionLabel = "Create Lyrics",
-                        onAction = { isEditing = true }
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CreamInkEmptyState(
+                            message = "No lyrics saved for this track yet.",
+                            actionLabel = "Create Lyrics",
+                            onAction = { isEditing = true }
+                        )
+                        OutlinedButton(
+                            onClick = triggerImport,
+                            shape = RoundedCornerShape(999.dp),
+                            colors = yoruneOutlinedButtonColors(),
+                            border = yoruneOutlinedButtonBorder(),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Icon(YoruneIcons.InsertDriveFile, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CreamInkButtonLabel("Import from file")
+                        }
+                    }
                 } else {
                     val lyricsListState = rememberLazyListState()
                     LazyColumn(
@@ -1452,6 +1514,98 @@ private fun LyricsBottomSheet(
             }
         }
     }
+
+    pendingImportText?.let { importedText ->
+        val dialogShape = RoundedCornerShape(extras.modalRadius)
+        AlertDialog(
+            onDismissRequest = { pendingImportText = null },
+            modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+            shape = dialogShape,
+            containerColor = colors.cardSurface,
+            titleContentColor = colors.onSurface,
+            textContentColor = colors.onSurface,
+            title = { Text("Replace existing lyrics?", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = { Text("This track already has saved lyrics. Replace them with the imported file?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val existingOffset = lyricsEntity?.offsetMs ?: 0L
+                        onSaveLyrics(liveTrack.uri, importedText, existingOffset, "imported")
+                        draftLrc = importedText
+                        pendingImportText = null
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = yoruneButtonColors()
+                ) {
+                    CreamInkButtonLabel("Replace")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingImportText = null },
+                    colors = yoruneTextButtonColors()
+                ) {
+                    CreamInkButtonLabel("Cancel")
+                }
+            }
+        )
+    }
+}
+
+private const val MAX_LYRICS_IMPORT_BYTES = 1_048_576
+
+private fun readImportedLyricsFile(context: Context, uri: Uri): Result<String> = runCatching {
+    val displayName = context.contentResolver.query(
+        uri,
+        arrayOf(OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null
+    )?.use { cursor ->
+        if (cursor.moveToFirst()) {
+            val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0) cursor.getString(idx) else null
+        } else {
+            null
+        }
+    } ?: uri.lastPathSegment.orEmpty()
+
+    val lowerName = displayName.lowercase()
+    require(lowerName.endsWith(".lrc") || lowerName.endsWith(".txt")) {
+        "Only .lrc or .txt files are supported"
+    }
+
+    val rawBytes = context.contentResolver.openInputStream(uri)?.use { input ->
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            require(total <= MAX_LYRICS_IMPORT_BYTES) {
+                "Lyrics file is too large (max 1 MB)"
+            }
+            out.write(buf, 0, n)
+        }
+        out.toByteArray()
+    } ?: error("Unable to open selected file")
+
+    val hasBom = rawBytes.size >= 3 &&
+        rawBytes[0] == 0xEF.toByte() &&
+        rawBytes[1] == 0xBB.toByte() &&
+        rawBytes[2] == 0xBF.toByte()
+    val payload = if (hasBom) rawBytes.copyOfRange(3, rawBytes.size) else rawBytes
+
+    val utf8Text = String(payload, Charsets.UTF_8)
+    val decoded = if ('\uFFFD' in utf8Text) {
+        String(payload, Charsets.ISO_8859_1)
+    } else {
+        utf8Text
+    }
+    val normalized = decoded.replace("\r\n", "\n").replace("\r", "\n").trim()
+    require(normalized.isNotEmpty()) { "Selected file is empty" }
+    normalized
 }
 
 @Composable

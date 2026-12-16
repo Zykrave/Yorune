@@ -1130,7 +1130,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
 
     fun observeLyrics(trackUri: String): Flow<LyricsEntity?> = db.lyricsDao().observeLyrics(trackUri)
 
-    fun saveLyrics(trackUri: String, rawLrc: String, offsetMs: Long = 0L) {
+    fun saveLyrics(trackUri: String, rawLrc: String, offsetMs: Long = 0L, source: String = "editor") {
         viewModelScope.launch(Dispatchers.IO) {
             val synced = LyricsParser.isSynced(LyricsParser.parse(rawLrc))
             db.lyricsDao().upsert(
@@ -1139,10 +1139,10 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                     rawLrc = rawLrc,
                     isSynced = synced,
                     offsetMs = offsetMs,
-                    source = "editor"
+                    source = source
                 )
             )
-            showToast("Lyrics saved")
+            showToast(if (source == "imported") "Lyrics imported" else "Lyrics saved")
         }
     }
 
