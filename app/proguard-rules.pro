@@ -19,3 +19,5 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# libVLC needs `-keep class org.videolan.libvlc.** { *; }` if minify is ever enabled.
