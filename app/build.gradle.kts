@@ -133,3 +133,7 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+base {
+    archivesName.set("Yorune-v${android.defaultConfig.versionName}")
+}
