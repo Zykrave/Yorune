@@ -880,6 +880,19 @@ fun AboutSubScreen(
                     },
                     modifier = Modifier.testTag("settings_about_website_row")
                 )
+                SettingsNavigationRow(
+                    title = "Support on Patreon",
+                    subtitle = "patreon.com/Zykrave/membership",
+                    icon = YoruneIcons.FavoriteBorder,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://www.patreon.com/Zykrave/membership"))
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_about_patreon_row")
+                )
             }
         }
 
