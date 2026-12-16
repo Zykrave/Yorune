@@ -56,6 +56,9 @@ class LibVlcVideoController(
     @Volatile
     private var pendingExternalSubUri: Uri? = null
 
+    @Volatile
+    private var currentScaleType: MediaPlayer.ScaleType = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
@@ -105,6 +108,7 @@ class LibVlcVideoController(
                 }
                 refreshVideoSizeAsync()
                 refreshTracksAsync()
+                applyScaleTypeOnMainThread()
             }
             MediaPlayer.Event.Paused -> {
                 _isPlaying.value = false
@@ -138,6 +142,7 @@ class LibVlcVideoController(
                 if (event.voutCount > 0) {
                     refreshVideoSizeAsync()
                     refreshTracksAsync()
+                    applyScaleTypeOnMainThread()
                 }
             }
             MediaPlayer.Event.ESAdded,
@@ -174,9 +179,11 @@ class LibVlcVideoController(
                     if (attachedLayoutRef?.get() === layout) return@runOnMainThread
                     attachedLayoutRef = WeakReference(layout)
                     player.attachViews(layout, null, true, false)
+                    player.videoScale = currentScaleType
 
                     val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
                         refreshVideoSizeAsync()
+                        applyScaleTypeOnMainThread()
                     }
                     layoutChangeListener = listener
                     layout.addOnLayoutChangeListener(listener)
@@ -285,6 +292,12 @@ class LibVlcVideoController(
                 player.rate = safeSpeed
             }
         }
+    }
+
+    fun setScaleType(scaleType: MediaPlayer.ScaleType) {
+        if (isReleased.get()) return
+        currentScaleType = scaleType
+        applyScaleTypeOnMainThread()
     }
 
     fun selectAudioTrack(id: Int) {
@@ -494,6 +507,17 @@ class LibVlcVideoController(
         activePfd = null
         if (pfd != null) {
             runCatching { pfd.close() }
+        }
+    }
+
+    private fun applyScaleTypeOnMainThread() {
+        if (isReleased.get()) return
+        runOnMainThread {
+            if (isReleased.get()) return@runOnMainThread
+            val player = mediaPlayer ?: return@runOnMainThread
+            if (!player.isReleased && player.vlcVout.areViewsAttached()) {
+                player.videoScale = currentScaleType
+            }
         }
     }
 

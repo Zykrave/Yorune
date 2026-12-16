@@ -105,6 +105,7 @@ import com.zykrave.yorune.playback.VideoOrientationController
 import com.zykrave.yorune.playback.VideoPlaybackResourceGate
 import com.zykrave.yorune.playback.ZeroVolumeMonitor
 import com.zykrave.yorune.playback.computeEffectiveVideoDimensions
+import org.videolan.libvlc.MediaPlayer as VlcMediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
 import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
@@ -500,7 +501,9 @@ fun VideoPlayerScreen(
         val target = (cur + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(1L))
         if (engine == VideoEngine.VLC) {
             val vlc = videoPlayerHolder.vlcController ?: return
+            viewModel.chapterSkipTracker.onManualSeek(target, videoChapters)
             vlc.seekTo(target)
+            viewModel.updateCurrentChapterForPosition(target, force = true)
             seekSignal++
             if (!latestIsInPipMode) {
                 gestureHudText = if (deltaMs >= 0) {
@@ -554,14 +557,24 @@ fun VideoPlayerScreen(
             return
         }
 
-        val player = activePlayer ?: return
         val safeEnd = prompt.chapter.endMs.coerceIn(0L, durationMs.coerceAtLeast(prompt.chapter.endMs))
-        viewModel.chapterSkipTracker.onSkipExecuted(prompt.chapter.index, SystemClock.elapsedRealtime())
-        player.setSeekParameters(SeekParameters.EXACT)
-        player.seekTo(safeEnd)
-        if (!player.isPlaying) {
-            player.play()
-            isPlaying = true
+        if (engine == VideoEngine.VLC) {
+            val vlc = videoPlayerHolder.vlcController ?: return
+            viewModel.chapterSkipTracker.onSkipExecuted(prompt.chapter.index, SystemClock.elapsedRealtime())
+            vlc.seekTo(safeEnd)
+            if (!vlc.isPlaying.value) {
+                vlc.play()
+                isPlaying = true
+            }
+        } else {
+            val player = activePlayer ?: return
+            viewModel.chapterSkipTracker.onSkipExecuted(prompt.chapter.index, SystemClock.elapsedRealtime())
+            player.setSeekParameters(SeekParameters.EXACT)
+            player.seekTo(safeEnd)
+            if (!player.isPlaying) {
+                player.play()
+                isPlaying = true
+            }
         }
         viewModel.updateCurrentChapterForPosition(safeEnd, force = true)
         seekSignal++
@@ -594,12 +607,21 @@ fun VideoPlayerScreen(
             )
             return
         }
-        val player = activePlayer ?: return
-        player.setSeekParameters(SeekParameters.EXACT)
-        player.seekTo(undo.chapterStartMs)
-        if (!player.isPlaying) {
-            player.play()
-            isPlaying = true
+        if (engine == VideoEngine.VLC) {
+            val vlc = videoPlayerHolder.vlcController ?: return
+            vlc.seekTo(undo.chapterStartMs)
+            if (!vlc.isPlaying.value) {
+                vlc.play()
+                isPlaying = true
+            }
+        } else {
+            val player = activePlayer ?: return
+            player.setSeekParameters(SeekParameters.EXACT)
+            player.seekTo(undo.chapterStartMs)
+            if (!player.isPlaying) {
+                player.play()
+                isPlaying = true
+            }
         }
         viewModel.updateCurrentChapterForPosition(undo.chapterStartMs, force = true)
         seekSignal++
@@ -1044,6 +1066,10 @@ fun VideoPlayerScreen(
                     viewModel.recordVideoOpened(video)
                 }
             )
+            viewModel.loadChaptersForVideo(
+                videoUri = video.uri,
+                knownDurationMs = durationMs.takeIf { it > 1L } ?: video.durationMs
+            )
             if (loaded) {
                 seekSignal++
             }
@@ -1103,11 +1129,11 @@ fun VideoPlayerScreen(
     }
 
     // Evaluate Auto-Skip on natural chapter entry (runs in fullscreen AND Picture-in-Picture)
-    LaunchedEffect(video.uri, videoChapters, currentChapter, isPlaying, hasNext, skipSettings, activePlayer) {
-        val player = activePlayer ?: return@LaunchedEffect
+    LaunchedEffect(video.uri, videoChapters, currentChapter, isPlaying, hasNext, skipSettings, activePlayer, engine) {
+        if (engine == VideoEngine.EXO && activePlayer == null) return@LaunchedEffect
         val decision = viewModel.chapterSkipTracker.evaluateAutoSkip(
             videoUri = video.uri,
-            positionMs = player.currentPosition.coerceAtLeast(0L),
+            positionMs = videoPlayerHolder.currentPlaybackPositionMs(),
             chapters = videoChapters,
             currentChapter = currentChapter,
             hasNextVideo = hasNext,
@@ -1120,7 +1146,7 @@ fun VideoPlayerScreen(
         }
     }
 
-    // Keep chapter bounds synced once ExoPlayer reports the true video duration
+    // Keep chapter bounds synced once ExoPlayer/VLC reports the true video duration
     LaunchedEffect(video.uri, durationMs) {
         if (durationMs > 1L) {
             viewModel.updateVideoDurationForChapters(video.uri, durationMs)
@@ -1135,18 +1161,18 @@ fun VideoPlayerScreen(
             scrubPreviewText = null
         }
     }
-    LaunchedEffect(activePlayer, isPlaying, hasChapters, seekSignal) {
-        val player = activePlayer
-        if (!hasChapters || player == null) return@LaunchedEffect
+    LaunchedEffect(activePlayer, engine, isPlaying, hasChapters, seekSignal) {
+        if (!hasChapters) return@LaunchedEffect
+        if (engine == VideoEngine.EXO && activePlayer == null) return@LaunchedEffect
         viewModel.updateCurrentChapterForPosition(
-            positionMs = player.currentPosition.coerceAtLeast(0L),
+            positionMs = videoPlayerHolder.currentPlaybackPositionMs(),
             force = true
         )
         if (!isPlaying) return@LaunchedEffect
         while (true) {
             delay(250L)
             viewModel.updateCurrentChapterForPosition(
-                positionMs = player.currentPosition.coerceAtLeast(0L),
+                positionMs = videoPlayerHolder.currentPlaybackPositionMs(),
                 force = false
             )
         }
@@ -1155,6 +1181,12 @@ fun VideoPlayerScreen(
     LaunchedEffect(repeatLoop, activePlayer) {
         videoPlayerHolder.repeatLoop = repeatLoop
         activePlayer?.repeatMode = if (repeatLoop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    LaunchedEffect(engine, aspectMode) {
+        if (engine == VideoEngine.VLC) {
+            videoPlayerHolder.vlcController?.setScaleType(aspectMode.toVlcScaleType())
+        }
     }
 
     LaunchedEffect(audioOnlyMode, activePlayer, engine) {
@@ -1562,13 +1594,20 @@ fun VideoPlayerScreen(
                                 )
                                 keepScreenOn = true
                                 vlcLayoutRef.value = this
-                                videoPlayerHolder.getOrCreateVlcController().attachTo(this)
+                                val vlcLayout = this
+                                videoPlayerHolder.getOrCreateVlcController().apply {
+                                    setScaleType(aspectMode.toVlcScaleType())
+                                    attachTo(vlcLayout)
+                                }
                             }
                         },
                         update = { layout ->
                             layout.keepScreenOn = isPlaying
                             vlcLayoutRef.value = layout
-                            videoPlayerHolder.vlcController?.attachTo(layout)
+                            videoPlayerHolder.vlcController?.apply {
+                                setScaleType(aspectMode.toVlcScaleType())
+                                attachTo(layout)
+                            }
                         },
                         onRelease = {
                             videoPlayerHolder.vlcController?.detach()
@@ -1885,10 +1924,19 @@ fun VideoPlayerScreen(
                         viewModel.chapterSkipTracker.onManualSeek(chapter.startMs, videoChapters)
                         if (viewModel.seekToChapter(chapter.index)) {
                             videoZeroVolumeMonitor.notifyManualUserAction()
-                            activePlayer?.let { p ->
-                                if (!p.isPlaying) {
-                                    p.play()
-                                    isPlaying = true
+                            if (engine == VideoEngine.VLC) {
+                                videoPlayerHolder.vlcController?.let { vlc ->
+                                    if (!vlc.isPlaying.value) {
+                                        vlc.play()
+                                        isPlaying = true
+                                    }
+                                }
+                            } else {
+                                activePlayer?.let { p ->
+                                    if (!p.isPlaying) {
+                                        p.play()
+                                        isPlaying = true
+                                    }
                                 }
                             }
                             seekSignal++
@@ -1897,7 +1945,7 @@ fun VideoPlayerScreen(
                         touchHud()
                     },
                     onPreviousChapter = {
-                        val pos = activePlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        val pos = videoPlayerHolder.currentPlaybackPositionMs()
                         val targetIdx = com.zykrave.yorune.data.media.ChapterNavigation.resolvePreviousChapterIndex(videoChapters, pos)
                         if (targetIdx != null) {
                             videoChapters.getOrNull(targetIdx)?.let {
@@ -1910,7 +1958,7 @@ fun VideoPlayerScreen(
                         }
                     },
                     onNextChapter = {
-                        val pos = activePlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                        val pos = videoPlayerHolder.currentPlaybackPositionMs()
                         val targetIdx = com.zykrave.yorune.data.media.ChapterNavigation.resolveNextChapterIndex(videoChapters, pos)
                         if (targetIdx != null) {
                             videoChapters.getOrNull(targetIdx)?.let {
@@ -2008,6 +2056,16 @@ fun VideoPlayerScreen(
                 null
             }
         )
+    }
+}
+
+private fun VideoAspectMode.toVlcScaleType(): VlcMediaPlayer.ScaleType {
+    return when (this) {
+        VideoAspectMode.FIT -> VlcMediaPlayer.ScaleType.SURFACE_BEST_FIT
+        VideoAspectMode.FILL -> VlcMediaPlayer.ScaleType.SURFACE_FILL
+        VideoAspectMode.CROP -> VlcMediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+        VideoAspectMode.FIXED_WIDTH -> VlcMediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+        VideoAspectMode.FIXED_HEIGHT -> VlcMediaPlayer.ScaleType.SURFACE_BEST_FIT
     }
 }
 

@@ -57,6 +57,7 @@ import com.zykrave.yorune.domain.VideoFolderTree
 import com.zykrave.yorune.playback.EqualizerState
 import com.zykrave.yorune.playback.PlaybackUiState
 import com.zykrave.yorune.playback.StoppedPlaybackSnapshot
+import com.zykrave.yorune.playback.VideoEngine
 import com.zykrave.yorune.playback.VideoPlaybackResourceGate
 import com.zykrave.yorune.playback.VideoPlayerHolder
 import com.zykrave.yorune.ui.common.formatDuration
@@ -1456,7 +1457,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
             val loaded = chapterRepository.getChapters(parsedUri, activeChaptersDurationMs)
             if (activeChaptersVideoUri != videoUri) return@launch
             _videoChapters.value = loaded
-            val pos = videoPlayerHolder.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val pos = videoPlayerHolder.currentPlaybackPositionMs()
             _currentChapter.value = ChapterNavigation.findChapterAtPosition(loaded, pos)
         }
     }
@@ -1470,7 +1471,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         val updated = chapterRepository.applyDurationToCachedChapters(parsedUri, durationMs)
         if (updated != null) {
             _videoChapters.value = updated
-            val pos = videoPlayerHolder.player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+            val pos = videoPlayerHolder.currentPlaybackPositionMs()
             _currentChapter.value = ChapterNavigation.findChapterAtPosition(updated, pos)
         }
     }
@@ -1498,8 +1499,13 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
 
     fun seekToChapter(index: Int): Boolean {
         val chapter = _videoChapters.value.getOrNull(index) ?: return false
-        val player = videoPlayerHolder.player ?: return false
-        player.seekTo(chapter.startMs)
+        if (videoPlayerHolder.engine.value == VideoEngine.VLC) {
+            val vlc = videoPlayerHolder.vlcController ?: return false
+            vlc.seekTo(chapter.startMs)
+        } else {
+            val player = videoPlayerHolder.player ?: return false
+            player.seekTo(chapter.startMs)
+        }
         lastChapterPositionCheckElapsedMs = SystemClock.elapsedRealtime()
         _currentChapter.value = chapter
         return true
@@ -1507,18 +1513,26 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
 
     fun nextChapter(): Boolean {
         val chapters = _videoChapters.value
-        val player = videoPlayerHolder.player ?: return false
         if (chapters.isEmpty()) return false
-        val pos = player.currentPosition.coerceAtLeast(0L)
+        if (videoPlayerHolder.engine.value == VideoEngine.VLC) {
+            if (videoPlayerHolder.vlcController == null) return false
+        } else if (videoPlayerHolder.player == null) {
+            return false
+        }
+        val pos = videoPlayerHolder.currentPlaybackPositionMs()
         val nextIndex = ChapterNavigation.resolveNextChapterIndex(chapters, pos) ?: return false
         return seekToChapter(nextIndex)
     }
 
     fun previousChapter(): Boolean {
         val chapters = _videoChapters.value
-        val player = videoPlayerHolder.player ?: return false
         if (chapters.isEmpty()) return false
-        val pos = player.currentPosition.coerceAtLeast(0L)
+        if (videoPlayerHolder.engine.value == VideoEngine.VLC) {
+            if (videoPlayerHolder.vlcController == null) return false
+        } else if (videoPlayerHolder.player == null) {
+            return false
+        }
+        val pos = videoPlayerHolder.currentPlaybackPositionMs()
         val targetIndex = ChapterNavigation.resolvePreviousChapterIndex(chapters, pos) ?: return false
         return seekToChapter(targetIndex)
     }
