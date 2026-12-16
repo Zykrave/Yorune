@@ -98,13 +98,15 @@ fun WavyProgressSection(
     reducedMotion: Boolean,
     isLowPerformance: Boolean,
     onSeekCommit: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    trackColorOverride: Color? = null,
+    labelColorOverride: Color? = null
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val triggerHaptic = rememberCreamInkHaptic()
     val accent = MaterialTheme.colorScheme.primary
-    val trackColor = colors.hairline
+    val trackColor = trackColorOverride ?: colors.hairline
     val effectiveLowPerf = isLowPerformance || !extras.enableWaveEffects
 
     // Stop collecting 200ms playback ticks when Now Playing is hidden
@@ -257,7 +259,8 @@ fun WavyProgressSection(
             positionMsState = positionMsState,
             isDraggingState = isDraggingState,
             dragFractionState = dragFractionState,
-            durationMs = safeDurationMs
+            durationMs = safeDurationMs,
+            labelColorOverride = labelColorOverride
         )
     }
 }
@@ -589,7 +592,8 @@ private fun ProgressTimeLabelsRow(
     positionMsState: State<Long>,
     isDraggingState: State<Boolean>,
     dragFractionState: State<Float>,
-    durationMs: Long
+    durationMs: Long,
+    labelColorOverride: Color? = null
 ) {
     val elapsedLabel by remember(positionMsState, durationMs) {
         derivedStateOf {
@@ -609,20 +613,21 @@ private fun ProgressTimeLabelsRow(
             .padding(horizontal = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        val baseLabelColor = labelColorOverride ?: MaterialTheme.colorScheme.onSurfaceVariant
         Text(
             text = elapsedLabel,
             style = MaterialTheme.typography.labelMedium,
             color = if (isDraggingState.value) {
                 MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+                baseLabelColor
             },
             modifier = Modifier.testTag("now_playing_elapsed_time")
         )
         Text(
             text = totalLabel,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = baseLabelColor,
             modifier = Modifier.testTag("now_playing_total_time")
         )
     }

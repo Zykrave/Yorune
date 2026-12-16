@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -181,6 +182,7 @@ fun NowPlayingScreen(
     val isLyricsFirstMode = settings.playerLayout == PlayerLayoutStyle.LYRICS_FIRST && parsedLyrics.isNotEmpty()
     val isSidePeekMode = settings.playerLayout == PlayerLayoutStyle.SIDE_PEEK
     val isVinylNightMode = settings.playerLayout == PlayerLayoutStyle.VINYL_NIGHT
+    val isFullBleedMode = settings.playerLayout == PlayerLayoutStyle.FULL_BLEED
 
     // Ensure status bar icons stay light & legible over the dark top hero scrim on any artwork
     CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode && !isVinylNightMode)
@@ -188,12 +190,13 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
-            .navigationBarsPadding()
+            .background(if (isFullBleedMode) Color(0xFF0E0C0A) else colors.background)
+            .then(if (!isFullBleedMode) Modifier.navigationBarsPadding() else Modifier)
             .testTag("now_playing_screen")
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isCompactHeight = maxHeight < 680.dp
+            val containerMaxHeight = maxHeight
+            val isCompactHeight = containerMaxHeight < 680.dp
             val artHeightRatio = when (settings.playerLayout) {
                 PlayerLayoutStyle.ARTWORK_FOCUS -> if (isCompactHeight) 0.48f else 0.52f
                 PlayerLayoutStyle.COMPACT_STUDIO -> if (isCompactHeight) 0.36f else 0.40f
@@ -220,9 +223,83 @@ fun NowPlayingScreen(
             val artworkDragModifier = artworkDragModifierProvider(canStartCollapse)
             val dragHandleCd = stringResource(id = R.string.cd_player_drag_handle)
 
+            val bodyPrimaryColor = if (isFullBleedMode) Color.White else MaterialTheme.colorScheme.onBackground
+            val bodySecondaryColor = if (isFullBleedMode) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+            val bodyMutedColor = if (isFullBleedMode) Color.White.copy(alpha = 0.74f) else colors.mutedText
+            val bodyActionIconColor = if (isFullBleedMode) Color.White else colors.onSurface
+            val bodyTrackColorOverride = if (isFullBleedMode) Color.White.copy(alpha = 0.28f) else null
+            val bodyLabelColorOverride = if (isFullBleedMode) Color.White.copy(alpha = 0.78f) else null
+
+            if (isFullBleedMode) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(artworkDragModifier)
+                        .testTag("now_playing_artwork_drag_zone")
+                ) {
+                    NowPlayingArtworkPager(
+                        previousTrack = playbackState.previousTrack,
+                        currentTrack = liveTrack,
+                        nextTrack = playbackState.nextTrack,
+                        currentQueueIndex = playbackState.currentIndex,
+                        isPlaying = playbackState.isPlaying,
+                        isVisible = isVisible,
+                        playerLayout = settings.playerLayout,
+                        artworkRotation = false,
+                        reducedMotion = settings.reducedMotion,
+                        isLowPerformance = isLowPerformance,
+                        enableBlur = perfTier.enableBlur,
+                        maxArtworkPx = perfTier.maxArtworkPx,
+                        maxArtHeightDp = containerMaxHeight,
+                        immersiveHero = true,
+                        parallaxEnabled = false,
+                        parallaxOffsetPx = { 0f },
+                        onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                        onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                        onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                        onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    // Short top scrim so header controls stay readable on bright covers
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .align(Alignment.TopCenter)
+                            .drawWithCache {
+                                val brush = Brush.verticalGradient(
+                                    0.0f to Color.Black.copy(alpha = 0.58f),
+                                    0.6f to Color.Black.copy(alpha = 0.24f),
+                                    1.0f to Color.Transparent
+                                )
+                                onDrawBehind { drawRect(brush = brush) }
+                            }
+                    )
+
+                    // Strong bottom gradient scrim covering the lower half where text and controls sit
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.64f)
+                            .align(Alignment.BottomCenter)
+                            .drawWithCache {
+                                val brush = Brush.verticalGradient(
+                                    0.0f to Color.Transparent,
+                                    0.35f to Color.Black.copy(alpha = 0.62f),
+                                    0.72f to Color.Black.copy(alpha = 0.86f),
+                                    1.0f to Color.Black.copy(alpha = 0.94f)
+                                )
+                                onDrawBehind { drawRect(brush = brush) }
+                            }
+                    )
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(if (isFullBleedMode) Modifier.navigationBarsPadding() else Modifier)
                     .then(
                         if (!anySubSheetOpen && lyricsNestedScrollConnection != null) {
                             Modifier.nestedScroll(lyricsNestedScrollConnection)
@@ -234,7 +311,76 @@ fun NowPlayingScreen(
                     .padding(bottom = if (isCompactHeight) 8.dp else 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (isLyricsFirstMode) {
+                if (isFullBleedMode) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(top = 4.dp)
+                            .then(headerDragModifier)
+                            .testTag("now_playing_header_drag_zone"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(vertical = 4.dp)
+                                .size(width = 36.dp, height = 4.dp)
+                                .clip(RoundedCornerShape(extras.smallRadius))
+                                .background(Color.White.copy(alpha = 0.45f))
+                                .semantics { contentDescription = dragHandleCd }
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .widthIn(max = 520.dp)
+                                .padding(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CreamInkHeroOverlayIconButton(
+                                icon = YoruneIcons.KeyboardArrowDown,
+                                contentDescription = "Collapse player",
+                                onClick = onCollapse,
+                                modifier = Modifier.testTag("now_playing_collapse")
+                            )
+                            Text(
+                                text = playbackState.activeAudioOutput,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color.White.copy(alpha = 0.90f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                            Box {
+                                CreamInkHeroOverlayIconButton(
+                                    icon = YoruneIcons.MoreVert,
+                                    contentDescription = "More options",
+                                    onClick = { showMoreMenu = true },
+                                    modifier = Modifier.testTag("now_playing_more")
+                                )
+                                NowPlayingOverflowMenu(
+                                    expanded = showMoreMenu,
+                                    onDismiss = { showMoreMenu = false },
+                                    currentLayout = settings.playerLayout,
+                                    liveTrack = liveTrack,
+                                    onOpenLayoutPicker = { showLayoutSheet = true },
+                                    onOpenAudioOutput = { showAudioOutputDialog = true },
+                                    onShareTrack = { track ->
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent.createChooser(
+                                                    viewModel.fileManager.buildShareIntent(Uri.parse(track.uri), track.mimeType),
+                                                    "Share Track"
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.weight(1f, fill = true))
+                } else if (isLyricsFirstMode) {
                     // Lyrics-First Layout: status-bar-padded solid header + scrollable lyrics card
                     Column(
                         modifier = Modifier
@@ -621,7 +767,7 @@ fun NowPlayingScreen(
                             Text(
                                 text = liveTrack?.title ?: "No Track Selected",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = bodyPrimaryColor,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -632,7 +778,7 @@ fun NowPlayingScreen(
                         Text(
                             text = liveTrack?.let { "${it.artist} · ${it.album}" } ?: "Choose music from your library",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = bodySecondaryColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -651,7 +797,7 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = if (liveTrack?.isFavorite == true) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
                             contentDescription = "Favorite",
-                            tint = if (liveTrack?.isFavorite == true) colors.redSpark else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = if (liveTrack?.isFavorite == true) colors.redSpark else bodySecondaryColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -667,7 +813,9 @@ fun NowPlayingScreen(
                     reducedMotion = settings.reducedMotion,
                     isLowPerformance = isLowPerformance,
                     onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
-                    modifier = contentWidthModifier
+                    modifier = contentWidthModifier,
+                    trackColorOverride = bodyTrackColorOverride,
+                    labelColorOverride = bodyLabelColorOverride
                 )
 
                 Spacer(modifier = Modifier.height(sectionGap))
@@ -686,7 +834,7 @@ fun NowPlayingScreen(
                         Icon(
                             YoruneIcons.SkipPrevious,
                             contentDescription = "Previous",
-                            tint = colors.onBackground,
+                            tint = bodyPrimaryColor,
                             modifier = Modifier.size(32.dp)
                         )
                     }
@@ -712,7 +860,7 @@ fun NowPlayingScreen(
                         Icon(
                             YoruneIcons.SkipNext,
                             contentDescription = "Next",
-                            tint = colors.onBackground,
+                            tint = bodyPrimaryColor,
                             modifier = Modifier.size(32.dp)
                         )
                     }
@@ -734,7 +882,7 @@ fun NowPlayingScreen(
                         Icon(
                             YoruneIcons.Shuffle,
                             contentDescription = "Shuffle",
-                            tint = if (playbackState.shuffleEnabled) accent else colors.mutedText,
+                            tint = if (playbackState.shuffleEnabled) accent else bodyMutedColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -748,7 +896,7 @@ fun NowPlayingScreen(
                         Icon(
                             imageVector = if (playbackState.repeatMode == RepeatMode.ONE) YoruneIcons.RepeatOne else YoruneIcons.Repeat,
                             contentDescription = playbackState.repeatMode.label,
-                            tint = if (playbackState.repeatMode != RepeatMode.OFF) accent else colors.mutedText,
+                            tint = if (playbackState.repeatMode != RepeatMode.OFF) accent else bodyMutedColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -756,23 +904,33 @@ fun NowPlayingScreen(
 
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
 
+                val actionBarShape = RoundedCornerShape(extras.cardRadius)
+                val actionBarModifier = if (isFullBleedMode) {
+                    contentWidthModifier
+                        .clip(actionBarShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .border(1.dp, Color.White.copy(alpha = 0.22f), actionBarShape)
+                        .padding(vertical = 8.dp)
+                } else {
+                    contentWidthModifier
+                        .creamInkCard(actionBarShape)
+                        .padding(vertical = 8.dp)
+                }
                 Row(
-                    modifier = contentWidthModifier
-                        .creamInkCard(RoundedCornerShape(extras.cardRadius))
-                        .padding(vertical = 8.dp),
+                    modifier = actionBarModifier,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(48.dp).testTag("np_queue_btn")) {
-                        Icon(YoruneIcons.QueueMusic, contentDescription = "Queue", tint = colors.onSurface, modifier = Modifier.size(24.dp))
+                        Icon(YoruneIcons.QueueMusic, contentDescription = "Queue", tint = bodyActionIconColor, modifier = Modifier.size(24.dp))
                     }
                     IconButton(onClick = { showLyricsSheet = true }, modifier = Modifier.size(48.dp).testTag("np_lyrics_btn")) {
-                        Icon(YoruneIcons.Lyrics, contentDescription = "Lyrics", tint = colors.onSurface, modifier = Modifier.size(24.dp))
+                        Icon(YoruneIcons.Lyrics, contentDescription = "Lyrics", tint = bodyActionIconColor, modifier = Modifier.size(24.dp))
                     }
                     IconButton(onClick = { showEqSheet = true }, modifier = Modifier.size(48.dp).testTag("np_eq_btn")) {
                         Icon(
                             YoruneIcons.Equalizer,
                             contentDescription = "Equalizer",
-                            tint = if (eqState.enabled) accent else colors.onSurface,
+                            tint = if (eqState.enabled) accent else bodyActionIconColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -780,7 +938,7 @@ fun NowPlayingScreen(
                         Icon(
                             YoruneIcons.Speed,
                             contentDescription = "Playback speed",
-                            tint = if (playbackState.playbackSpeed != 1f) accent else colors.onSurface,
+                            tint = if (playbackState.playbackSpeed != 1f) accent else bodyActionIconColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -788,7 +946,7 @@ fun NowPlayingScreen(
                         Icon(
                             YoruneIcons.Bedtime,
                             contentDescription = "Sleep timer",
-                            tint = if (playbackState.sleepTimerRemainingMs > 0L) accent else colors.onSurface,
+                            tint = if (playbackState.sleepTimerRemainingMs > 0L) accent else bodyActionIconColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -2054,6 +2212,43 @@ private fun LayoutSchematicPreview(
                             .clip(RoundedCornerShape(999.dp))
                             .background(accent.copy(alpha = 0.8f))
                     )
+                }
+            }
+            PlayerLayoutStyle.FULL_BLEED -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(blockColor)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.65f)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f))
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(Modifier.fillMaxWidth(0.72f).height(4.dp).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.85f)))
+                        Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)).background(accent.copy(alpha = 0.85f)))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(5.dp).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.7f)))
+                            Box(Modifier.size(9.dp).clip(RoundedCornerShape(999.dp)).background(accent))
+                            Box(Modifier.size(5.dp).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.7f)))
+                        }
+                    }
                 }
             }
             else -> {

@@ -344,7 +344,8 @@ fun NowPlayingArtworkPager(
     }
 
     val isVinylNight = playerLayout == PlayerLayoutStyle.VINYL_NIGHT
-    val effectiveRotation = !isVinylNight && artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
+    val isFullBleed = playerLayout == PlayerLayoutStyle.FULL_BLEED
+    val effectiveRotation = !isVinylNight && !isFullBleed && artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
 
     // Optional vinyl spin only when enabled, playing, visible, foregrounded, and motion allowed.
     // Kept as State<Float>? and read strictly inside graphicsLayer to prevent 60fps recomposition.
@@ -401,7 +402,7 @@ fun NowPlayingArtworkPager(
         useEdgeToEdgeHero -> 0.dp
         else -> extras.modalRadius
     }
-    val effectiveParallax = useEdgeToEdgeHero && parallaxEnabled && !reducedMotion && extras.enableComplexAnimations
+    val effectiveParallax = useEdgeToEdgeHero && !isFullBleed && parallaxEnabled && !reducedMotion && extras.enableComplexAnimations
     val stepSeconds = (ARTWORK_DOUBLE_TAP_SEEK_MS / 1000L).toInt().coerceAtLeast(1)
 
     Box(

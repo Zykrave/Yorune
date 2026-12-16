@@ -37,7 +37,8 @@ enum class PlayerLayoutStyle(val label: String) {
     COMPACT_STUDIO("Compact Studio"),
     LYRICS_FIRST("Lyrics First"),
     SIDE_PEEK("Side Peek"),
-    VINYL_NIGHT("Vinyl Night")
+    VINYL_NIGHT("Vinyl Night"),
+    FULL_BLEED("Full Bleed")
 }
 
 enum class LyricsDisplayMode(val label: String) {
