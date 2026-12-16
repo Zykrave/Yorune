@@ -927,7 +927,6 @@ fun VideoLibraryScreen(
         val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
         ModalBottomSheet(
             onDismissRequest = { contextVideo = null },
-            modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
             scrimColor = colors.scrim,

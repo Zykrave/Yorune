@@ -585,7 +585,6 @@ fun FolderActionBottomSheet(
     val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
         containerColor = colors.cardSurface,
         contentColor = colors.onSurface,
         scrimColor = colors.scrim,

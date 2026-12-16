@@ -947,7 +947,6 @@ internal fun VideoPlayerSheets(
     if (showAudioSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissAudioSheet,
-            modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
             shape = sheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -990,7 +989,6 @@ internal fun VideoPlayerSheets(
     if (showSubSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissSubSheet,
-            modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
             shape = sheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -1063,7 +1061,6 @@ internal fun VideoPlayerSheets(
     if (showSpeedSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissSpeedSheet,
-            modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
             shape = sheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -1115,7 +1112,6 @@ internal fun VideoPlayerSheets(
     if (showMoreSheet) {
         ModalBottomSheet(
             onDismissRequest = onDismissMoreSheet,
-            modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
             shape = sheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,

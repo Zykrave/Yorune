@@ -681,7 +681,6 @@ fun NowPlayingScreen(
         val queueSheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
         ModalBottomSheet(
             onDismissRequest = { showQueueSheet = false },
-            modifier = Modifier.creamInkModalEdgeBorder(queueSheetShape),
             shape = queueSheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -805,7 +804,6 @@ fun NowPlayingScreen(
         val eqSheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
         ModalBottomSheet(
             onDismissRequest = { showEqSheet = false },
-            modifier = Modifier.creamInkModalEdgeBorder(eqSheetShape),
             shape = eqSheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -1049,7 +1047,6 @@ fun NowPlayingScreen(
         val speedSheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
         ModalBottomSheet(
             onDismissRequest = { showSpeedSheet = false },
-            modifier = Modifier.creamInkModalEdgeBorder(speedSheetShape),
             shape = speedSheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -1105,7 +1102,6 @@ fun NowPlayingScreen(
         val sleepSheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
         ModalBottomSheet(
             onDismissRequest = { showSleepSheet = false },
-            modifier = Modifier.creamInkModalEdgeBorder(sleepSheetShape),
             shape = sleepSheetShape,
             containerColor = colors.cardSurface,
             contentColor = colors.onSurface,
@@ -1316,7 +1312,6 @@ private fun LyricsBottomSheet(
     val lyricsSheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.creamInkModalEdgeBorder(lyricsSheetShape),
         shape = lyricsSheetShape,
         containerColor = colors.cardSurface,
         contentColor = colors.onSurface,

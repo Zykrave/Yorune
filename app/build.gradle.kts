@@ -48,6 +48,9 @@ android {
   }
 
   buildTypes {
+    debug {
+      applicationIdSuffix = ".debug"
+    }
     release {
       isCrunchPngs = false
       isMinifyEnabled = false

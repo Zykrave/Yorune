@@ -78,7 +78,6 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkCard
-import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
@@ -589,7 +588,6 @@ fun HomeCustomizeSectionsSheet(
     val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
         containerColor = colors.cardSurface,
         contentColor = colors.onSurface,
         scrimColor = colors.scrim,

@@ -865,7 +865,6 @@ fun MusicLibraryScreen(
         val sheetShape = RoundedCornerShape(topStart = sheetExtras.modalRadius, topEnd = sheetExtras.modalRadius)
         ModalBottomSheet(
             onDismissRequest = { contextTrack = null },
-            modifier = Modifier.creamInkModalEdgeBorder(sheetShape),
             shape = sheetShape,
             containerColor = sheetColors.cardSurface,
             contentColor = sheetColors.onSurface,
