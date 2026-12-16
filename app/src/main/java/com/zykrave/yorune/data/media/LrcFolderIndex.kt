@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.SystemClock
 import android.provider.DocumentsContract
-import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -17,9 +16,6 @@ import java.text.Normalizer
  * with depth and file-count bounds so lookups never block the UI or playback.
  */
 object LrcFolderIndex {
-
-    // TEMP DEBUG
-    private const val TAG = "YoruneLrc"
 
     private const val MAX_DEPTH = 6
     private const val MAX_FILES = 20_000
@@ -119,8 +115,6 @@ object LrcFolderIndex {
                     if (n <= 0) break
                     total += n
                     if (total > MAX_LRC_BYTES) {
-                        // TEMP DEBUG
-                        Log.d(TAG, "LRC file too large (>1MB): $docUri")
                         return@runCatching null
                     }
                     out.write(buf, 0, n)
@@ -141,9 +135,6 @@ object LrcFolderIndex {
                 utf8Text
             }
             decoded.replace("\r\n", "\n").replace("\r", "\n").trim().takeIf { it.isNotEmpty() }
-        }.onFailure { err ->
-            // TEMP DEBUG
-            Log.d(TAG, "Failed reading LRC $docUri: ${err.message}", err)
         }.getOrNull()
     }
 
@@ -156,11 +147,7 @@ object LrcFolderIndex {
     }
 
     private fun rebuildLocked(context: Context, treeUriStr: String): Boolean {
-        // TEMP DEBUG
-        Log.d(TAG, "Index build start: $treeUriStr")
-        val treeUri = runCatching { Uri.parse(treeUriStr) }
-            .onFailure { Log.d(TAG, "Invalid tree URI: $treeUriStr", it) } // TEMP DEBUG
-            .getOrNull()
+        val treeUri = runCatching { Uri.parse(treeUriStr) }.getOrNull()
         if (treeUri == null) {
             indexedTreeUri = treeUriStr
             entries = emptyMap()
@@ -170,9 +157,7 @@ object LrcFolderIndex {
             return false
         }
 
-        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }
-            .onFailure { Log.d(TAG, "getTreeDocumentId failed: $treeUriStr", it) } // TEMP DEBUG
-            .getOrNull()
+        val rootDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
         if (rootDocId.isNullOrBlank()) {
             indexedTreeUri = treeUriStr
             entries = emptyMap()
@@ -186,8 +171,6 @@ object LrcFolderIndex {
             perm.uri == treeUri && perm.isReadPermission
         }
         if (!hasPermission) {
-            // TEMP DEBUG
-            Log.d(TAG, "Missing persistable read permission for: $treeUriStr")
             indexedTreeUri = treeUriStr
             entries = emptyMap()
             builtAtElapsedMs = SystemClock.elapsedRealtime()
@@ -238,9 +221,6 @@ object LrcFolderIndex {
                         }
                     }
                 }
-            }.onFailure { err ->
-                // TEMP DEBUG
-                Log.d(TAG, "Query failed on folder $parentDocId (depth=$depth): ${err.message}", err)
             }
             if (queried.isFailure && depth == 0) {
                 indexedTreeUri = treeUriStr
@@ -257,11 +237,6 @@ object LrcFolderIndex {
         builtAtElapsedMs = SystemClock.elapsedRealtime()
         isAvailable = anyQuerySucceeded
         indexedCount = if (anyQuerySucceeded) map.size else -1
-        // TEMP DEBUG
-        Log.d(
-            TAG,
-            "Index build end: available=$anyQuerySucceeded, lrcCount=${map.size}, foldersVisited=$foldersVisited, first5=${map.keys.take(5)}"
-        )
         return anyQuerySucceeded
     }
 }

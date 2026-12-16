@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,6 +169,7 @@ fun NowPlayingScreen(
     var showLyricsSheet by remember { mutableStateOf(false) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
+    var showLayoutSheet by remember { mutableStateOf(false) }
     var showAudioOutputDialog by remember { mutableStateOf(false) }
 
     val extras = LocalYoruneExtras.current
@@ -204,7 +206,7 @@ fun NowPlayingScreen(
 
             val scrollState = rememberScrollState()
             val anySubSheetOpen = showQueueSheet || showEqSheet || showLyricsSheet ||
-                showSpeedSheet || showSleepSheet || showAudioOutputDialog || showMoreMenu
+                showSpeedSheet || showSleepSheet || showLayoutSheet || showAudioOutputDialog || showMoreMenu
             val canStartCollapse = { scrollState.value == 0 && !anySubSheetOpen }
             val headerDragModifier = headerDragModifierProvider(canStartCollapse)
             val artworkDragModifier = artworkDragModifierProvider(canStartCollapse)
@@ -274,10 +276,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
-                                    onCycleLayout = {
-                                        val next = PlayerLayoutStyle.entries[(settings.playerLayout.ordinal + 1) % PlayerLayoutStyle.entries.size]
-                                        viewModel.updateSettings { it.copy(playerLayout = next) }
-                                    },
+                                    onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
                                         runCatching {
@@ -433,10 +432,7 @@ fun NowPlayingScreen(
                                         onDismiss = { showMoreMenu = false },
                                         currentLayout = settings.playerLayout,
                                         liveTrack = liveTrack,
-                                        onCycleLayout = {
-                                            val next = PlayerLayoutStyle.entries[(settings.playerLayout.ordinal + 1) % PlayerLayoutStyle.entries.size]
-                                            viewModel.updateSettings { it.copy(playerLayout = next) }
-                                        },
+                                        onOpenLayoutPicker = { showLayoutSheet = true },
                                         onOpenAudioOutput = { showAudioOutputDialog = true },
                                         onShareTrack = { track ->
                                             runCatching {
@@ -1057,6 +1053,18 @@ fun NowPlayingScreen(
             onShowMessage = { msg -> viewModel.showToast(msg) },
             onSeekTo = { ms -> viewModel.playback.seekTo(ms) },
             onDismiss = { showLyricsSheet = false }
+        )
+    }
+
+    if (showLayoutSheet) {
+        LayoutPickerSheet(
+            selectedLayout = settings.playerLayout,
+            accent = accent,
+            onSelectLayout = { style ->
+                viewModel.updateSettings { it.copy(playerLayout = style) }
+                showLayoutSheet = false
+            },
+            onDismiss = { showLayoutSheet = false }
         )
     }
 
@@ -1686,13 +1694,237 @@ private fun readImportedLyricsFile(context: Context, uri: Uri): Result<String> =
     normalized
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LayoutPickerSheet(
+    selectedLayout: PlayerLayoutStyle,
+    accent: Color,
+    onSelectLayout: (PlayerLayoutStyle) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
+    val cardShape = RoundedCornerShape(extras.cardRadius)
+    val rows = remember { PlayerLayoutStyle.entries.chunked(2) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = sheetShape,
+        containerColor = colors.cardSurface,
+        contentColor = colors.onSurface,
+        scrimColor = colors.scrim,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outlineSubtle) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = "Now Playing layout",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            rows.forEach { rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowItems.forEach { style ->
+                        val isSelected = style == selectedLayout
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(cardShape)
+                                .background(creamInkTonalPlateColor(onCard = true))
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) accent else colors.outlineSubtle,
+                                    shape = cardShape
+                                )
+                                .clickable { onSelectLayout(style) }
+                                .padding(12.dp)
+                                .testTag("layout_picker_${style.name.lowercase()}"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(108.dp)
+                                    .clip(RoundedCornerShape(extras.smallRadius))
+                                    .background(colors.background)
+                                    .padding(8.dp)
+                            ) {
+                                LayoutSchematicPreview(
+                                    style = style,
+                                    accent = accent,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                if (isSelected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(accent),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = YoruneIcons.Check,
+                                            contentDescription = style.label,
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = style.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) accent else colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                    if (rowItems.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LayoutSchematicPreview(
+    style: PlayerLayoutStyle,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalYoruneColors.current
+    val blockColor = colors.onSurface.copy(alpha = 0.14f)
+    val lineColor = colors.onSurface.copy(alpha = 0.24f)
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.SpaceBetween,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        when (style) {
+            PlayerLayoutStyle.LYRICS_FIRST -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.45f)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(lineColor)
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(blockColor)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(Modifier.fillMaxWidth(0.75f).height(4.dp).clip(RoundedCornerShape(999.dp)).background(lineColor))
+                    Box(Modifier.fillMaxWidth(0.90f).height(5.dp).clip(RoundedCornerShape(999.dp)).background(accent))
+                    Box(Modifier.fillMaxWidth(0.65f).height(4.dp).clip(RoundedCornerShape(999.dp)).background(lineColor))
+                }
+            }
+            PlayerLayoutStyle.ARTWORK_FOCUS -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(bottom = 6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(blockColor)
+                )
+            }
+            PlayerLayoutStyle.COMPACT_STUDIO -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(blockColor)
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+            PlayerLayoutStyle.CREAM_BALANCED -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(blockColor)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            else -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(blockColor)
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.68f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(lineColor)
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(accent.copy(alpha = 0.7f))
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(6.dp).clip(RoundedCornerShape(999.dp)).background(lineColor))
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(999.dp)).background(accent))
+                Box(Modifier.size(6.dp).clip(RoundedCornerShape(999.dp)).background(lineColor))
+            }
+        }
+    }
+}
+
 @Composable
 private fun NowPlayingOverflowMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
     currentLayout: PlayerLayoutStyle,
     liveTrack: AudioTrackEntity?,
-    onCycleLayout: () -> Unit,
+    onOpenLayoutPicker: () -> Unit,
     onOpenAudioOutput: () -> Unit,
     onShareTrack: (AudioTrackEntity) -> Unit
 ) {
@@ -1709,8 +1941,8 @@ private fun NowPlayingOverflowMenu(
             text = { Text("Layout: ${currentLayout.label}") },
             colors = yoruneMenuItemColors(),
             onClick = {
-                onCycleLayout()
                 onDismiss()
+                onOpenLayoutPicker()
             }
         )
         DropdownMenuItem(

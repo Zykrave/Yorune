@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
-import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
@@ -627,16 +626,11 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun setLyricsFolder(treeUri: Uri) {
-        // TEMP DEBUG
-        Log.d("YoruneLrc", "Folder set: $treeUri")
         runCatching {
             app.contentResolver.takePersistableUriPermission(
                 treeUri,
                 android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
-        }.onFailure { err ->
-            // TEMP DEBUG
-            Log.d("YoruneLrc", "takePersistableUriPermission failed: ${err.message}", err)
         }
         attemptedEmbeddedLyricsUris.clear()
         updateSettings { it.copy(lyricsFolderUri = treeUri.toString()) }
@@ -661,9 +655,6 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                     Uri.parse(currentUri),
                     android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-            }.onFailure { err ->
-                // TEMP DEBUG
-                Log.d("YoruneLrc", "releasePersistableUriPermission failed: ${err.message}", err)
             }
         }
         attemptedEmbeddedLyricsUris.clear()
@@ -702,37 +693,23 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                 .collect { (enabled, folderUri, track) ->
                     embeddedLyricsJob?.cancel()
                     val trackUri = track?.uri ?: return@collect
-                    if (!enabled) {
-                        // TEMP DEBUG
-                        Log.d("YoruneLrc", "Lookup skipped (autoDetectLyrics off): ${track.displayName}")
-                        return@collect
-                    }
-                    if (trackUri in attemptedEmbeddedLyricsUris) {
-                        // TEMP DEBUG
-                        Log.d("YoruneLrc", "Lookup skipped (already tried): ${track.displayName}")
-                        return@collect
-                    }
+                    if (!enabled) return@collect
+                    if (trackUri in attemptedEmbeddedLyricsUris) return@collect
 
                     embeddedLyricsJob = viewModelScope.launch(Dispatchers.IO) {
                         val existing = db.lyricsDao().getLyricsForTrack(trackUri)
                         if (existing != null && existing.source != "embedded") {
-                            // TEMP DEBUG
-                            Log.d("YoruneLrc", "Lookup skipped (row exists with source=${existing.source}): ${track.displayName}")
                             attemptedEmbeddedLyricsUris.add(trackUri)
                             return@launch
                         }
 
-                        if (folderUri.isNullOrBlank()) {
-                            // TEMP DEBUG
-                            Log.d("YoruneLrc", "No lyrics folder set, trying embedded only: ${track.displayName}")
-                        } else {
+                        if (!folderUri.isNullOrBlank()) {
                             // Ensure index is ready before lookup so we never miss due to startup race.
                             val available = LrcFolderIndex.ensureBuilt(app, folderUri)
                             _lyricsFolderAvailable.value = available
                             _lyricsFolderCount.value = LrcFolderIndex.indexedCount
 
                             val fileBase = track.displayName.substringBeforeLast('.').trim()
-                            val normFileKey = LrcFolderIndex.normalizeKey(fileBase)
                             val artist = track.artist.trim()
                             val title = track.title.trim()
                             val artistTitleRaw = if (
@@ -744,7 +721,6 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                             } else {
                                 null
                             }
-                            val normArtistTitleKey = artistTitleRaw?.let { LrcFolderIndex.normalizeKey(it) }
                             val candidates = listOfNotNull(
                                 fileBase.takeIf { it.isNotEmpty() },
                                 artistTitleRaw
@@ -752,11 +728,6 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                             val matchedLrcUri = LrcFolderIndex.lookup(app, folderUri, candidates)
                             _lyricsFolderAvailable.value = LrcFolderIndex.isAvailable
                             _lyricsFolderCount.value = LrcFolderIndex.indexedCount
-                            // TEMP DEBUG
-                            Log.d(
-                                "YoruneLrc",
-                                "Lookup displayName='${track.displayName}', fileKey='$normFileKey', artistTitleKey='$normArtistTitleKey', found=${matchedLrcUri != null}"
-                            )
                             if (matchedLrcUri != null) {
                                 val lrcText = LrcFolderIndex.readLrcText(app, matchedLrcUri)
                                 if (!lrcText.isNullOrBlank()) {
