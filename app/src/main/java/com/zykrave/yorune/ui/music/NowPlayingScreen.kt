@@ -182,6 +182,7 @@ fun NowPlayingScreen(
     val colors = LocalYoruneColors.current
     val triggerHaptic = rememberCreamInkHaptic()
     val accent = MaterialTheme.colorScheme.primary
+    val ambientGlowColor by viewModel.ambientGlowColor.collectAsStateWithLifecycle()
     val isLowPerformance = perfTier.tier == PerformanceMode.LOW || settings.lowRamMode
     val resolvedDurationMs = playbackState.durationMs.takeIf { it > 0L } ?: liveTrack?.durationMs ?: 0L
     val isLyricsFirstMode = settings.playerLayout == PlayerLayoutStyle.LYRICS_FIRST && parsedLyrics.isNotEmpty()
@@ -555,14 +556,28 @@ fun NowPlayingScreen(
                                 .widthIn(max = 360.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(frameShape)
-                                    .background(colors.cardSurface)
-                                    .border(1.dp, colors.outlineStrong.copy(alpha = 0.45f), frameShape)
-                                    .padding(12.dp)
-                            ) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                if (settings.ambientGlow) {
+                                    AmbientWaveGlow(
+                                        enabled = true,
+                                        isPlaying = playbackState.isPlaying,
+                                        isVisible = isVisible,
+                                        shape = AmbientGlowShape.ROUNDED_RECT,
+                                        cornerRadius = extras.cardRadius,
+                                        glowColor = ambientGlowColor ?: accent,
+                                        reducedMotion = settings.reducedMotion,
+                                        isLowPerformance = isLowPerformance || !extras.enableComplexAnimations,
+                                        modifier = Modifier.matchParentSize()
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(frameShape)
+                                        .background(colors.cardSurface)
+                                        .border(1.dp, colors.outlineStrong.copy(alpha = 0.45f), frameShape)
+                                        .padding(12.dp)
+                                ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -639,6 +654,7 @@ fun NowPlayingScreen(
                                         )
                                     }
                                 }
+                                }
                             }
 
                             Text(
@@ -651,13 +667,41 @@ fun NowPlayingScreen(
                             )
                         }
                     } else {
-                        Box(
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(artworkDragModifier)
                                 .testTag("now_playing_artwork_drag_zone"),
                             contentAlignment = Alignment.Center
                         ) {
+                            if (settings.ambientGlow) {
+                                val glowShape = if (isVinylNightMode) {
+                                    AmbientGlowShape.CIRCLE
+                                } else {
+                                    AmbientGlowShape.ROUNDED_RECT
+                                }
+                                val glowSize = if (isVinylNightMode) {
+                                    minOf(maxWidth * 0.80f, heroArtHeight, 360.dp).coerceAtLeast(180.dp)
+                                } else {
+                                    minOf(maxWidth * 0.72f, heroArtHeight, 360.dp).coerceAtLeast(180.dp)
+                                }
+                                val glowCornerRadius = if (isVinylNightMode) {
+                                    glowSize / 2
+                                } else {
+                                    extras.modalRadius
+                                }
+                                AmbientWaveGlow(
+                                    enabled = true,
+                                    isPlaying = playbackState.isPlaying,
+                                    isVisible = isVisible,
+                                    shape = glowShape,
+                                    cornerRadius = glowCornerRadius,
+                                    glowColor = ambientGlowColor ?: accent,
+                                    reducedMotion = settings.reducedMotion,
+                                    isLowPerformance = isLowPerformance || !extras.enableComplexAnimations,
+                                    modifier = Modifier.size(glowSize)
+                                )
+                            }
                             NowPlayingArtworkPager(
                                 previousTrack = playbackState.previousTrack,
                                 currentTrack = liveTrack,

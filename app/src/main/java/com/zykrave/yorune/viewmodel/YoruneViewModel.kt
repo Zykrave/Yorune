@@ -467,6 +467,9 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     private val _dynamicArtworkColor = MutableStateFlow<Color?>(null)
     val dynamicArtworkColor: StateFlow<Color?> = _dynamicArtworkColor.asStateFlow()
 
+    private val _ambientGlowColor = MutableStateFlow<Color?>(null)
+    val ambientGlowColor: StateFlow<Color?> = _ambientGlowColor.asStateFlow()
+
     // Cream Ink Pill Toast
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
@@ -784,13 +787,18 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     private fun observeArtworkPalette() {
         viewModelScope.launch {
             combine(
-                settings.map { it.dynamicArtworkColors }.distinctUntilChanged(),
+                settings.map { it.dynamicArtworkColors to it.ambientGlow }.distinctUntilChanged(),
                 playbackState.map { it.currentTrack?.artworkUri }.distinctUntilChanged()
-            ) { enabled, artUri -> enabled to artUri }.collect { (enabled, artUri) ->
-                if (!enabled || artUri.isNullOrBlank()) {
+            ) { (dynamicEnabled, glowEnabled), artUri ->
+                Triple(dynamicEnabled, glowEnabled, artUri)
+            }.collect { (dynamicEnabled, glowEnabled, artUri) ->
+                if ((!dynamicEnabled && !glowEnabled) || artUri.isNullOrBlank()) {
                     _dynamicArtworkColor.value = null
+                    _ambientGlowColor.value = null
                 } else {
-                    _dynamicArtworkColor.value = extractAccentFromArtwork(artUri)
+                    val extracted = extractAccentFromArtwork(artUri)
+                    _dynamicArtworkColor.value = if (dynamicEnabled) extracted else null
+                    _ambientGlowColor.value = if (glowEnabled) extracted else null
                 }
             }
         }
