@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
@@ -41,6 +42,7 @@ import com.zykrave.yorune.data.media.ChapterNavigation
 import com.zykrave.yorune.data.media.ChapterRepository
 import com.zykrave.yorune.data.media.EmbeddedLyricsReader
 import com.zykrave.yorune.data.media.GitHubUpdateChecker
+import com.zykrave.yorune.data.media.LrcFolderIndex
 import com.zykrave.yorune.data.media.LyricsParser
 import com.zykrave.yorune.data.media.RestoreMode
 import com.zykrave.yorune.data.media.RestoreSummary
@@ -603,46 +605,197 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private val _lyricsFolderAvailable = MutableStateFlow(true)
+    val lyricsFolderAvailable: StateFlow<Boolean> = _lyricsFolderAvailable.asStateFlow()
+
+    private val _lyricsFolderCount = MutableStateFlow(-1)
+    val lyricsFolderCount: StateFlow<Int> = _lyricsFolderCount.asStateFlow()
+
+    private val lyricsFolderRevision = MutableStateFlow(0)
     private val attemptedEmbeddedLyricsUris = java.util.Collections.synchronizedSet(HashSet<String>())
     private var embeddedLyricsJob: Job? = null
 
+    fun setLyricsFolder(treeUri: Uri) {
+        // TEMP DEBUG
+        Log.d("YoruneLrc", "Folder set: $treeUri")
+        runCatching {
+            app.contentResolver.takePersistableUriPermission(
+                treeUri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }.onFailure { err ->
+            // TEMP DEBUG
+            Log.d("YoruneLrc", "takePersistableUriPermission failed: ${err.message}", err)
+        }
+        attemptedEmbeddedLyricsUris.clear()
+        updateSettings { it.copy(lyricsFolderUri = treeUri.toString()) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val available = LrcFolderIndex.ensureBuilt(
+                context = app,
+                treeUriStr = treeUri.toString(),
+                forceRebuild = true
+            )
+            _lyricsFolderAvailable.value = available
+            _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+            attemptedEmbeddedLyricsUris.clear()
+            lyricsFolderRevision.value++
+        }
+    }
+
+    fun clearLyricsFolder() {
+        val currentUri = settings.value.lyricsFolderUri
+        if (!currentUri.isNullOrBlank()) {
+            runCatching {
+                app.contentResolver.releasePersistableUriPermission(
+                    Uri.parse(currentUri),
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }.onFailure { err ->
+                // TEMP DEBUG
+                Log.d("YoruneLrc", "releasePersistableUriPermission failed: ${err.message}", err)
+            }
+        }
+        attemptedEmbeddedLyricsUris.clear()
+        updateSettings { it.copy(lyricsFolderUri = null) }
+        _lyricsFolderAvailable.value = true
+        _lyricsFolderCount.value = -1
+        viewModelScope.launch(Dispatchers.IO) {
+            LrcFolderIndex.ensureBuilt(app, null)
+            lyricsFolderRevision.value++
+        }
+    }
+
     private fun observeEmbeddedLyrics() {
         viewModelScope.launch {
-            combine(
-                settings.map { it.autoDetectLyrics }.distinctUntilChanged(),
-                playbackState.map { it.currentTrack?.uri }.distinctUntilChanged()
-            ) { enabled, trackUri -> enabled to trackUri }.collect { (enabled, trackUri) ->
-                embeddedLyricsJob?.cancel()
-                if (!enabled || trackUri.isNullOrBlank()) return@collect
-                if (trackUri in attemptedEmbeddedLyricsUris) return@collect
+            settings.map { it.lyricsFolderUri }.distinctUntilChanged().collect { folderUri ->
+                attemptedEmbeddedLyricsUris.clear()
+                if (folderUri.isNullOrBlank()) {
+                    _lyricsFolderAvailable.value = true
+                    _lyricsFolderCount.value = -1
+                    LrcFolderIndex.ensureBuilt(app, null)
+                } else {
+                    val available = LrcFolderIndex.ensureBuilt(app, folderUri)
+                    _lyricsFolderAvailable.value = available
+                    _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+                }
+                lyricsFolderRevision.value++
+            }
+        }
 
-                embeddedLyricsJob = viewModelScope.launch(Dispatchers.IO) {
-                    val existing = db.lyricsDao().getLyricsForTrack(trackUri)
-                    if (existing != null) {
-                        attemptedEmbeddedLyricsUris.add(trackUri)
-                        return@launch
+        viewModelScope.launch {
+            combine(
+                settings.map { it.autoDetectLyrics to it.lyricsFolderUri }.distinctUntilChanged(),
+                playbackState.map { it.currentTrack }.distinctUntilChanged { a, b -> a?.uri == b?.uri },
+                lyricsFolderRevision
+            ) { (enabled, folderUri), track, _ -> Triple(enabled, folderUri, track) }
+                .collect { (enabled, folderUri, track) ->
+                    embeddedLyricsJob?.cancel()
+                    val trackUri = track?.uri ?: return@collect
+                    if (!enabled) {
+                        // TEMP DEBUG
+                        Log.d("YoruneLrc", "Lookup skipped (autoDetectLyrics off): ${track.displayName}")
+                        return@collect
+                    }
+                    if (trackUri in attemptedEmbeddedLyricsUris) {
+                        // TEMP DEBUG
+                        Log.d("YoruneLrc", "Lookup skipped (already tried): ${track.displayName}")
+                        return@collect
                     }
 
-                    val extracted = EmbeddedLyricsReader.readLyrics(app, Uri.parse(trackUri))
-                    attemptedEmbeddedLyricsUris.add(trackUri)
-                    if (extracted.isNullOrBlank()) return@launch
-                    if (!isActive || playbackState.value.currentTrack?.uri != trackUri) return@launch
+                    embeddedLyricsJob = viewModelScope.launch(Dispatchers.IO) {
+                        val existing = db.lyricsDao().getLyricsForTrack(trackUri)
+                        if (existing != null && existing.source != "embedded") {
+                            // TEMP DEBUG
+                            Log.d("YoruneLrc", "Lookup skipped (row exists with source=${existing.source}): ${track.displayName}")
+                            attemptedEmbeddedLyricsUris.add(trackUri)
+                            return@launch
+                        }
 
-                    // Re-check before saving so user-edited or imported lyrics are never overwritten.
-                    if (db.lyricsDao().getLyricsForTrack(trackUri) != null) return@launch
+                        if (folderUri.isNullOrBlank()) {
+                            // TEMP DEBUG
+                            Log.d("YoruneLrc", "No lyrics folder set, trying embedded only: ${track.displayName}")
+                        } else {
+                            // Ensure index is ready before lookup so we never miss due to startup race.
+                            val available = LrcFolderIndex.ensureBuilt(app, folderUri)
+                            _lyricsFolderAvailable.value = available
+                            _lyricsFolderCount.value = LrcFolderIndex.indexedCount
 
-                    val synced = LyricsParser.isSynced(LyricsParser.parse(extracted))
-                    db.lyricsDao().upsert(
-                        LyricsEntity(
-                            trackUri = trackUri,
-                            rawLrc = extracted,
-                            isSynced = synced,
-                            offsetMs = 0L,
-                            source = "embedded"
+                            val fileBase = track.displayName.substringBeforeLast('.').trim()
+                            val normFileKey = LrcFolderIndex.normalizeKey(fileBase)
+                            val artist = track.artist.trim()
+                            val title = track.title.trim()
+                            val artistTitleRaw = if (
+                                artist.isNotEmpty() &&
+                                !artist.equals("Unknown Artist", ignoreCase = true) &&
+                                title.isNotEmpty()
+                            ) {
+                                "$artist - $title"
+                            } else {
+                                null
+                            }
+                            val normArtistTitleKey = artistTitleRaw?.let { LrcFolderIndex.normalizeKey(it) }
+                            val candidates = listOfNotNull(
+                                fileBase.takeIf { it.isNotEmpty() },
+                                artistTitleRaw
+                            )
+                            val matchedLrcUri = LrcFolderIndex.lookup(app, folderUri, candidates)
+                            _lyricsFolderAvailable.value = LrcFolderIndex.isAvailable
+                            _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+                            // TEMP DEBUG
+                            Log.d(
+                                "YoruneLrc",
+                                "Lookup displayName='${track.displayName}', fileKey='$normFileKey', artistTitleKey='$normArtistTitleKey', found=${matchedLrcUri != null}"
+                            )
+                            if (matchedLrcUri != null) {
+                                val lrcText = LrcFolderIndex.readLrcText(app, matchedLrcUri)
+                                if (!lrcText.isNullOrBlank()) {
+                                    attemptedEmbeddedLyricsUris.add(trackUri)
+                                    if (!isActive || playbackState.value.currentTrack?.uri != trackUri) return@launch
+                                    val latestExisting = db.lyricsDao().getLyricsForTrack(trackUri)
+                                    if (latestExisting != null && latestExisting.source != "embedded") return@launch
+                                    val synced = LyricsParser.isSynced(LyricsParser.parse(lrcText))
+                                    db.lyricsDao().upsert(
+                                        LyricsEntity(
+                                            trackUri = trackUri,
+                                            rawLrc = lrcText,
+                                            isSynced = synced,
+                                            offsetMs = latestExisting?.offsetMs ?: 0L,
+                                            source = "lrc_folder"
+                                        )
+                                    )
+                                    return@launch
+                                }
+                            }
+                        }
+
+                        if (existing != null) {
+                            attemptedEmbeddedLyricsUris.add(trackUri)
+                            return@launch
+                        }
+
+                        val extracted = EmbeddedLyricsReader.readLyrics(app, Uri.parse(trackUri))
+                        // Only mark as tried if no folder is set or the folder index is ready & available.
+                        if (folderUri.isNullOrBlank() || LrcFolderIndex.isAvailable) {
+                            attemptedEmbeddedLyricsUris.add(trackUri)
+                        }
+                        if (extracted.isNullOrBlank()) return@launch
+                        if (!isActive || playbackState.value.currentTrack?.uri != trackUri) return@launch
+
+                        // Re-check before saving so user-edited, imported, or lrc_folder lyrics are never overwritten.
+                        if (db.lyricsDao().getLyricsForTrack(trackUri) != null) return@launch
+
+                        val synced = LyricsParser.isSynced(LyricsParser.parse(extracted))
+                        db.lyricsDao().upsert(
+                            LyricsEntity(
+                                trackUri = trackUri,
+                                rawLrc = extracted,
+                                isSynced = synced,
+                                offsetMs = 0L,
+                                source = "embedded"
+                            )
                         )
-                    )
+                    }
                 }
-            }
         }
     }
 

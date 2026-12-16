@@ -1,6 +1,9 @@
 package com.zykrave.yorune.ui.settings
 
 import android.graphics.Color as AndroidColor
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +53,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -57,6 +61,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zykrave.yorune.R
 import com.zykrave.yorune.data.local.ChapterSkipMode
 import com.zykrave.yorune.data.local.HomeSection
@@ -1645,6 +1651,18 @@ fun LyricsSubScreen(
     val extras = LocalYoruneExtras.current
     val anchors = remember { listOf("lyrics_display", "lyrics_info", "reset_lyrics") }
 
+    val context = LocalContext.current
+    val colors = LocalYoruneColors.current
+    val lyricsFolderAvailable by viewModel.lyricsFolderAvailable.collectAsStateWithLifecycle()
+    val lyricsFolderCount by viewModel.lyricsFolderCount.collectAsStateWithLifecycle()
+    val lyricsFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            viewModel.setLyricsFolder(treeUri)
+        }
+    }
+
     SettingsSubScreenScaffold(
         title = SettingsSection.LYRICS.title,
         anchorOrder = anchors,
@@ -1675,6 +1693,56 @@ fun LyricsSubScreen(
                     checked = settings.autoDetectLyrics,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoDetectLyrics = v) } }
                 )
+                SettingsDivider()
+                val folderUriStr = settings.lyricsFolderUri
+                val folderSubtitle = when {
+                    folderUriStr.isNullOrBlank() -> "Not set"
+                    !lyricsFolderAvailable -> "Folder not available"
+                    lyricsFolderCount == 0 -> "No .lrc files found"
+                    else -> DocumentFile.fromTreeUri(context, Uri.parse(folderUriStr))?.name
+                        ?: Uri.parse(folderUriStr).lastPathSegment
+                        ?: "Selected Folder"
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { lyricsFolderLauncher.launch(null) }
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(
+                        imageVector = YoruneIcons.Folder,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Lyrics folder",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = folderSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (!folderUriStr.isNullOrBlank()) {
+                        IconButton(onClick = { viewModel.clearLyricsFolder() }) {
+                            Icon(
+                                imageVector = YoruneIcons.Close,
+                                contentDescription = "Remove lyrics folder",
+                                tint = colors.mutedText
+                            )
+                        }
+                    }
+                }
             }
         }
 
