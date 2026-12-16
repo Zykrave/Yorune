@@ -236,6 +236,8 @@ internal fun VideoTimelineBar(
     onPositionSeeked: (Long) -> Unit = {},
     onScrubPreviewChanged: (String?) -> Unit = {},
     onScrubbingChanged: (Boolean) -> Unit = {},
+    externalPositionMs: Long? = null,
+    onExternalSeekTo: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalYoruneColors.current
@@ -244,7 +246,7 @@ internal fun VideoTimelineBar(
     val thumbColor = colors.onOverlay
 
     var displayPositionMs by remember(videoUri) {
-        mutableLongStateOf(player?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+        mutableLongStateOf(player?.currentPosition?.coerceAtLeast(0L) ?: externalPositionMs?.coerceAtLeast(0L) ?: 0L)
     }
     var isScrubbing by remember(videoUri) { mutableStateOf(false) }
 
@@ -267,9 +269,13 @@ internal fun VideoTimelineBar(
     }
 
     // Sync immediately whenever controls become visible, video changes, or an external seek fires
-    LaunchedEffect(player, videoUri, controlsVisible, seekSignal) {
-        if (!isScrubbing && player != null) {
-            displayPositionMs = player.currentPosition.coerceAtLeast(0L)
+    LaunchedEffect(player, externalPositionMs, videoUri, controlsVisible, seekSignal) {
+        if (!isScrubbing) {
+            if (player != null) {
+                displayPositionMs = player.currentPosition.coerceAtLeast(0L)
+            } else if (externalPositionMs != null) {
+                displayPositionMs = externalPositionMs.coerceAtLeast(0L)
+            }
         }
     }
 
@@ -302,18 +308,22 @@ internal fun VideoTimelineBar(
                 .weight(1f)
                 .height(36.dp)
                 .testTag("video_seek_bar")
-                .pointerInput(controlsVisible, safeDuration, player) {
+                .pointerInput(controlsVisible, safeDuration, player, onExternalSeekTo) {
                     if (!controlsVisible) return@pointerInput
                     detectTapGestures { offset ->
                         val target = ((offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * safeDuration).toLong()
                         displayPositionMs = target
-                        player?.setSeekParameters(SeekParameters.DEFAULT)
-                        player?.seekTo(target)
+                        if (player != null) {
+                            player.setSeekParameters(SeekParameters.DEFAULT)
+                            player.seekTo(target)
+                        } else {
+                            onExternalSeekTo?.invoke(target)
+                        }
                         latestOnPositionSeeked(target)
                         onTouchHud()
                     }
                 }
-                .pointerInput(controlsVisible, safeDuration, player) {
+                .pointerInput(controlsVisible, safeDuration, player, onExternalSeekTo) {
                     if (!controlsVisible) return@pointerInput
                     detectHorizontalDragGestures(
                         onDragStart = { offset ->
@@ -322,7 +332,7 @@ internal fun VideoTimelineBar(
                             player?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                             val target = ((offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * safeDuration).toLong()
                             displayPositionMs = target
-                            player?.seekTo(target)
+                            if (player != null) player.seekTo(target) else onExternalSeekTo?.invoke(target)
                             if (latestHasChapters) {
                                 latestOnScrubPreviewChanged(formatScrubPreviewLabel(target, latestChapters))
                             }
@@ -331,7 +341,7 @@ internal fun VideoTimelineBar(
                         onHorizontalDrag = { change, _ ->
                             val target = ((change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * safeDuration).toLong()
                             displayPositionMs = target
-                            player?.seekTo(target)
+                            if (player != null) player.seekTo(target) else onExternalSeekTo?.invoke(target)
                             if (latestHasChapters) {
                                 latestOnScrubPreviewChanged(formatScrubPreviewLabel(target, latestChapters))
                             }
@@ -340,8 +350,12 @@ internal fun VideoTimelineBar(
                         onDragEnd = {
                             isScrubbing = false
                             latestOnScrubPreviewChanged(null)
-                            player?.setSeekParameters(SeekParameters.DEFAULT)
-                            player?.seekTo(displayPositionMs)
+                            if (player != null) {
+                                player.setSeekParameters(SeekParameters.DEFAULT)
+                                player.seekTo(displayPositionMs)
+                            } else {
+                                onExternalSeekTo?.invoke(displayPositionMs)
+                            }
                             latestOnPositionSeeked(displayPositionMs)
                             latestOnScrubbingChanged(false)
                             onTouchHud()
@@ -487,7 +501,9 @@ internal fun VideoControlsOverlay(
     onPositionSeeked: (Long) -> Unit,
     onScrubPreviewChanged: (String?) -> Unit,
     onTouchHud: () -> Unit,
-    onScrubbingChanged: (Boolean) -> Unit = {}
+    onScrubbingChanged: (Boolean) -> Unit = {},
+    externalPositionMs: Long? = null,
+    onExternalSeekTo: ((Long) -> Unit)? = null
 ) {
     val colors = LocalYoruneColors.current
     val hasChapters = chapters.size >= 2
@@ -805,7 +821,9 @@ internal fun VideoControlsOverlay(
                         chapters = chapters,
                         onPositionSeeked = onPositionSeeked,
                         onScrubPreviewChanged = onScrubPreviewChanged,
-                        onScrubbingChanged = onScrubbingChanged
+                        onScrubbingChanged = onScrubbingChanged,
+                        externalPositionMs = externalPositionMs,
+                        onExternalSeekTo = onExternalSeekTo
                     )
                 }
             }

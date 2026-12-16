@@ -15,7 +15,16 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import com.zykrave.yorune.ui.video.shouldStartWithVlc
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.lang.ref.WeakReference
+
+enum class VideoEngine {
+    EXO,
+    VLC
+}
 
 /**
  * ViewModel-scoped holder that owns the single video ExoPlayer instance and playback session state.
@@ -27,17 +36,26 @@ class VideoPlayerHolder(
     private val appContext: Context
 ) {
     private var _player: ExoPlayer? = null
+    private var _vlcController: LibVlcVideoController? = null
     private var boundSurfaceRef: WeakReference<SurfaceView>? = null
+
+    private val _engine = MutableStateFlow(VideoEngine.EXO)
+    val engine: StateFlow<VideoEngine> = _engine.asStateFlow()
 
     val player: ExoPlayer?
         get() = _player
+
+    val vlcController: LibVlcVideoController?
+        get() = _vlcController
 
     var preferHwDecode: Boolean = true
     var activeDecoderIsHw: Boolean = true
     var activeLoadedUri: String? = null
     var activeLoadedSubUri: Uri? = null
+    private var vlcLoadedUri: String? = null
     private var lastOpenedUri: String? = null
     var autoFallbackForUri: String? = null
+    var vlcFallbackForUri: String? = null
     var pendingDecoderSwitchPosMs: Long? = null
     var pendingDecoderSwitchPlayWhenReady: Boolean? = null
 
@@ -77,6 +95,80 @@ class VideoPlayerHolder(
         val built = buildExoPlayer(preferHw)
         _player = built
         return built
+    }
+
+    fun getOrCreateVlcController(): LibVlcVideoController {
+        return _vlcController ?: LibVlcVideoController(appContext).also { _vlcController = it }
+    }
+
+    fun currentPlaybackPositionMs(): Long {
+        return if (_engine.value == VideoEngine.VLC) {
+            _vlcController?.positionMs?.value?.coerceAtLeast(0L) ?: 0L
+        } else {
+            _player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        }
+    }
+
+    fun prepareEngineForVideo(videoUri: String, title: String?): VideoEngine {
+        val targetEngine = when {
+            vlcLoadedUri == videoUri && _engine.value == VideoEngine.VLC -> VideoEngine.VLC
+            vlcFallbackForUri == videoUri -> VideoEngine.VLC
+            shouldStartWithVlc(videoUri, title) -> VideoEngine.VLC
+            else -> VideoEngine.EXO
+        }
+        if (targetEngine == VideoEngine.VLC) {
+            releaseExoPlayerOnly()
+        } else if (_engine.value == VideoEngine.VLC || vlcLoadedUri != null) {
+            releaseVlcControllerOnly()
+        }
+        _engine.value = targetEngine
+        return targetEngine
+    }
+
+    fun loadVlcIfNeeded(
+        videoUri: String,
+        defaultStartPositionMs: Long,
+        repeatLoop: Boolean,
+        playbackSpeed: Float,
+        onNewVideoStarted: () -> Unit = {}
+    ): Boolean {
+        if (vlcLoadedUri == videoUri && _vlcController != null) {
+            return false
+        }
+        val isNewVideo = lastOpenedUri != videoUri
+        if (isNewVideo) {
+            lastOpenedUri = videoUri
+            actualVideoWidth = 0
+            actualVideoHeight = 0
+            actualAspectRatio = 0f
+            onNewVideoStarted()
+        }
+        vlcLoadedUri = videoUri
+        this.repeatLoop = repeatLoop
+        this.playbackSpeed = playbackSpeed
+        val controller = getOrCreateVlcController()
+        controller.load(Uri.parse(videoUri), defaultStartPositionMs.coerceAtLeast(0L))
+        controller.setRate(playbackSpeed)
+        return true
+    }
+
+    fun switchToVlcFallback(
+        videoUri: String,
+        startPositionMs: Long,
+        shouldPlay: Boolean
+    ): LibVlcVideoController {
+        vlcFallbackForUri = videoUri
+        releaseExoPlayerOnly()
+        releaseVlcControllerOnly()
+        _engine.value = VideoEngine.VLC
+        vlcLoadedUri = videoUri
+        val controller = getOrCreateVlcController()
+        controller.load(Uri.parse(videoUri), startPositionMs.coerceAtLeast(0L))
+        controller.setRate(playbackSpeed)
+        if (!shouldPlay) {
+            controller.pause()
+        }
+        return controller
     }
 
     /**
@@ -179,18 +271,12 @@ class VideoPlayerHolder(
      * or when the owning ViewModel is cleared.
      */
     fun releaseSession() {
-        val existing = _player
-        if (existing != null) {
-            clearBoundSurface(existing)
-            runCatching { existing.stop() }
-            runCatching { existing.release() }
-        }
-        _player = null
-        boundSurfaceRef = null
-        activeLoadedUri = null
-        activeLoadedSubUri = null
+        releaseExoPlayerOnly()
+        releaseVlcControllerOnly()
+        _engine.value = VideoEngine.EXO
         lastOpenedUri = null
         autoFallbackForUri = null
+        vlcFallbackForUri = null
         pendingDecoderSwitchPosMs = null
         pendingDecoderSwitchPlayWhenReady = null
         actualVideoWidth = 0
@@ -204,6 +290,26 @@ class VideoPlayerHolder(
         rotationLocked = false
         orientationState.reset()
         VideoPlaybackResourceGate.setVideoPlaying(false)
+    }
+
+    private fun releaseExoPlayerOnly() {
+        val existing = _player
+        if (existing != null) {
+            clearBoundSurface(existing)
+            runCatching { existing.stop() }
+            runCatching { existing.release() }
+        }
+        _player = null
+        boundSurfaceRef = null
+        activeLoadedUri = null
+        activeLoadedSubUri = null
+    }
+
+    private fun releaseVlcControllerOnly() {
+        val existing = _vlcController
+        _vlcController = null
+        vlcLoadedUri = null
+        existing?.release()
     }
 
     private fun clearBoundSurface(targetPlayer: ExoPlayer) {

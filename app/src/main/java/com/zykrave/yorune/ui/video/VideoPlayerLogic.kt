@@ -221,6 +221,32 @@ fun shouldAutoFallbackToSoftware(
 }
 
 /**
+ * Returns true for containers (.wmv, .asf) that Media3 ExoPlayer does not support
+ * natively and should start directly on libVLC.
+ */
+fun shouldStartWithVlc(videoUri: String, title: String? = null): Boolean {
+    fun hasVlcOnlyExt(value: String?): Boolean {
+        if (value.isNullOrBlank()) return false
+        val clean = value.substringBefore('?').substringBefore('#').lowercase()
+        return clean.endsWith(".wmv") || clean.endsWith(".asf")
+    }
+    return hasVlcOnlyExt(videoUri) || hasVlcOnlyExt(title)
+}
+
+/**
+ * Returns true when a Media3 PlaybackException indicates an unsupported container,
+ * format, or unrecoverable decoder error that should fall back to libVLC.
+ */
+fun shouldFallbackToVlc(errorCode: Int): Boolean {
+    return errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+        errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED ||
+        errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED ||
+        errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+        errorCode == PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES
+}
+
+/**
  * Pure gesture arbitration and level calculation math (shared by UI and unit tests).
  */
 enum class LockedGestureAxis {

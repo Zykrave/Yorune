@@ -100,10 +100,12 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.SubtitleView
 import com.zykrave.yorune.data.local.VideoGestureAction
 import com.zykrave.yorune.data.local.VideoItemEntity
+import com.zykrave.yorune.playback.VideoEngine
 import com.zykrave.yorune.playback.VideoOrientationController
 import com.zykrave.yorune.playback.VideoPlaybackResourceGate
 import com.zykrave.yorune.playback.ZeroVolumeMonitor
 import com.zykrave.yorune.playback.computeEffectiveVideoDimensions
+import org.videolan.libvlc.util.VLCVideoLayout
 import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
@@ -286,10 +288,21 @@ fun VideoPlayerScreen(
     var skipUndoSnackbar by remember { mutableStateOf<AutoSkipUndoState?>(null) }
 
     // ExoPlayer lives inside viewModel.videoPlayerHolder (never created/destroyed in remember!)
+    val engine by videoPlayerHolder.engine.collectAsStateWithLifecycle()
     var activePlayer by remember(videoPlayerHolder) { mutableStateOf<ExoPlayer?>(videoPlayerHolder.player) }
     val surfaceViewRef = remember { mutableStateOf<SurfaceView?>(null) }
     val aspectLayoutRef = remember { mutableStateOf<AspectRatioFrameLayout?>(null) }
     val subtitleViewRef = remember { mutableStateOf<SubtitleView?>(null) }
+    val vlcLayoutRef = remember { mutableStateOf<VLCVideoLayout?>(null) }
+
+    val activeVlcController = if (engine == VideoEngine.VLC) videoPlayerHolder.vlcController else null
+    val vlcIsPlaying by (activeVlcController?.isPlaying ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsStateWithLifecycle()
+    val vlcPositionMs by (activeVlcController?.positionMs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsStateWithLifecycle()
+    val vlcDurationMs by (activeVlcController?.durationMs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsStateWithLifecycle()
+    val vlcVideoWidth by (activeVlcController?.videoWidth ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0) }).collectAsStateWithLifecycle()
+    val vlcVideoHeight by (activeVlcController?.videoHeight ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0) }).collectAsStateWithLifecycle()
+    val vlcHasEnded by (activeVlcController?.hasEnded ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsStateWithLifecycle()
+    val vlcError by (activeVlcController?.error ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsStateWithLifecycle()
 
     // Latest state snapshots for listeners & PiP BroadcastReceiver
     val latestVideo by rememberUpdatedState(video)
@@ -360,7 +373,7 @@ fun VideoPlayerScreen(
     }
 
     fun persistCurrentProgress(targetVideo: VideoItemEntity = latestVideo, explicitPositionMs: Long? = null) {
-        val pos = explicitPositionMs ?: videoPlayerHolder.player?.currentPosition?.coerceAtLeast(0L) ?: targetVideo.lastPositionMs
+        val pos = explicitPositionMs ?: videoPlayerHolder.currentPlaybackPositionMs().takeIf { it > 0L } ?: targetVideo.lastPositionMs
         val watchedMs = watchTracker.consumeAccumulatedMs()
         viewModel.saveVideoProgress(targetVideo, pos, watchedMs)
     }
@@ -378,11 +391,15 @@ fun VideoPlayerScreen(
         touchHud()
         val list = latestPlaylist
         val idx = list.indexOfFirst { it.uri == latestVideo.uri }
-        val pos = activePlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        val pos = videoPlayerHolder.currentPlaybackPositionMs()
         when (val action = resolvePreviousVideoAction(idx, list.size, pos, latestIsPlaylistQueue)) {
             is VideoNavAction.RestartCurrent -> {
                 viewModel.chapterSkipTracker.onManualSeek(0L, videoChapters)
-                activePlayer?.seekTo(0L)
+                if (engine == VideoEngine.VLC) {
+                    videoPlayerHolder.vlcController?.seekTo(0L)
+                } else {
+                    activePlayer?.seekTo(0L)
+                }
                 seekSignal++
                 if (!latestIsInPipMode) gestureHudText = "Restarted"
             }
@@ -441,6 +458,21 @@ fun VideoPlayerScreen(
     fun togglePlayPause() {
         videoZeroVolumeMonitor.notifyManualUserAction()
         touchHud()
+        if (engine == VideoEngine.VLC) {
+            val vlc = videoPlayerHolder.vlcController ?: return
+            if (vlc.isPlaying.value) {
+                vlc.pause()
+                isPlaying = false
+            } else {
+                if (vlc.hasEnded.value) {
+                    vlc.seekTo(0L)
+                    seekSignal++
+                }
+                vlc.play()
+                isPlaying = true
+            }
+            return
+        }
         val player = activePlayer
         if (player != null) {
             if (player.isPlaying) {
@@ -462,9 +494,22 @@ fun VideoPlayerScreen(
 
     fun seekBy(deltaMs: Long) {
         touchHud()
-        val player = activePlayer ?: return
-        val cur = player.currentPosition.coerceAtLeast(0L)
+        val cur = videoPlayerHolder.currentPlaybackPositionMs()
         val target = (cur + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(1L))
+        if (engine == VideoEngine.VLC) {
+            val vlc = videoPlayerHolder.vlcController ?: return
+            vlc.seekTo(target)
+            seekSignal++
+            if (!latestIsInPipMode) {
+                gestureHudText = if (deltaMs >= 0) {
+                    "+${deltaMs / 1000}s · ${formatDuration(target)}"
+                } else {
+                    "${deltaMs / 1000}s · ${formatDuration(target)}"
+                }
+            }
+            return
+        }
+        val player = activePlayer ?: return
         viewModel.chapterSkipTracker.onManualSeek(target, videoChapters)
         player.setSeekParameters(SeekParameters.DEFAULT)
         player.seekTo(target)
@@ -574,11 +619,18 @@ fun VideoPlayerScreen(
     }
 
     fun exitAndPersist() {
-        videoPlayerHolder.player?.let { p ->
-            p.playWhenReady = false
-            p.pause()
-            persistCurrentProgress(latestVideo, p.currentPosition.coerceAtLeast(0L))
-        } ?: persistCurrentProgress(latestVideo)
+        if (engine == VideoEngine.VLC) {
+            videoPlayerHolder.vlcController?.let { vlc ->
+                vlc.pause()
+                persistCurrentProgress(latestVideo, vlc.positionMs.value.coerceAtLeast(0L))
+            } ?: persistCurrentProgress(latestVideo)
+        } else {
+            videoPlayerHolder.player?.let { p ->
+                p.playWhenReady = false
+                p.pause()
+                persistCurrentProgress(latestVideo, p.currentPosition.coerceAtLeast(0L))
+            } ?: persistCurrentProgress(latestVideo)
+        }
         VideoPlaybackResourceGate.setVideoPlaying(false)
         applyWindowBrightness(originalWindowBrightness)
         orientationController?.restoreUnspecified()
@@ -643,15 +695,27 @@ fun VideoPlayerScreen(
                     isInForeground = false
                     // Fires on backgrounding without PiP AND when PiP window is dismissed via X button
                     if (!latestAudioOnly && activity?.isChangingConfigurations != true) {
-                        val player = videoPlayerHolder.player
-                        if (player != null) {
-                            val pos = player.currentPosition.coerceAtLeast(0L)
-                            player.playWhenReady = false
-                            player.pause()
-                            isPlaying = false
-                            watchTracker.onPlayingChanged(false)
-                            VideoPlaybackResourceGate.setVideoPlaying(false)
-                            persistCurrentProgress(latestVideo, pos)
+                        if (videoPlayerHolder.engine.value == VideoEngine.VLC) {
+                            val vlc = videoPlayerHolder.vlcController
+                            if (vlc != null) {
+                                val pos = vlc.positionMs.value.coerceAtLeast(0L)
+                                vlc.pause()
+                                isPlaying = false
+                                watchTracker.onPlayingChanged(false)
+                                VideoPlaybackResourceGate.setVideoPlaying(false)
+                                persistCurrentProgress(latestVideo, pos)
+                            }
+                        } else {
+                            val player = videoPlayerHolder.player
+                            if (player != null) {
+                                val pos = player.currentPosition.coerceAtLeast(0L)
+                                player.playWhenReady = false
+                                player.pause()
+                                isPlaying = false
+                                watchTracker.onPlayingChanged(false)
+                                VideoPlaybackResourceGate.setVideoPlaying(false)
+                                persistCurrentProgress(latestVideo, pos)
+                            }
                         }
                     }
                 }
@@ -665,13 +729,12 @@ fun VideoPlayerScreen(
             dragSession.indicatorHideJob?.cancel()
             videoZeroVolumeMonitor.stop()
             videoPlayerHolder.detachSurfaceView(surfaceViewRef.value)
+            videoPlayerHolder.vlcController?.detach()
 
             val isConfigChange = activity?.isChangingConfigurations == true
             if (!isConfigChange) {
-                videoPlayerHolder.player?.let { p ->
-                    val finalPos = p.currentPosition.coerceAtLeast(0L)
-                    persistCurrentProgress(latestVideo, finalPos)
-                }
+                val finalPos = videoPlayerHolder.currentPlaybackPositionMs()
+                persistCurrentProgress(latestVideo, finalPos)
                 watchTracker.onPlayingChanged(false)
                 videoPlayerHolder.releaseSession()
                 applyWindowBrightness(originalWindowBrightness)
@@ -697,7 +760,11 @@ fun VideoPlayerScreen(
     }
 
     // ViewModel-scoped ExoPlayer survives rotation and video switches
-    DisposableEffect(videoPlayerHolder, preferHwDecode) {
+    DisposableEffect(videoPlayerHolder, preferHwDecode, engine) {
+        if (engine == VideoEngine.VLC) {
+            activePlayer = null
+            return@DisposableEffect onDispose {}
+        }
         val player = videoPlayerHolder.getOrCreatePlayer(preferHwDecode)
         activePlayer = player
         isPlaying = player.isPlaying || player.playWhenReady
@@ -830,6 +897,18 @@ fun VideoPlayerScreen(
                     preferHwDecode = false
                     activeDecoderIsHw = false
                     if (!latestIsInPipMode) gestureHudText = "HW decode failed · Switched to SW"
+                } else if (videoPlayerHolder.vlcFallbackForUri != latestVideo.uri && shouldFallbackToVlc(error.errorCode)) {
+                    val resumePos = player.currentPosition.coerceAtLeast(0L)
+                    val shouldPlay = player.playWhenReady
+                    activePlayer = null
+                    audioTracks = emptyList()
+                    subtitleTracks = emptyList()
+                    showChaptersSection = false
+                    videoPlayerHolder.switchToVlcFallback(
+                        videoUri = latestVideo.uri,
+                        startPositionMs = resumePos,
+                        shouldPlay = shouldPlay
+                    )
                 } else if (!latestIsInPipMode) {
                     gestureHudText = "Playback error (${error.errorCodeName})"
                 }
@@ -866,7 +945,80 @@ fun VideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(video.uri, externalSubUri, activePlayer) {
+    LaunchedEffect(engine, vlcIsPlaying) {
+        if (engine == VideoEngine.VLC) {
+            isPlaying = vlcIsPlaying
+            watchTracker.onPlayingChanged(vlcIsPlaying)
+            VideoPlaybackResourceGate.setVideoPlaying(vlcIsPlaying)
+        }
+    }
+
+    LaunchedEffect(engine, vlcDurationMs) {
+        if (engine == VideoEngine.VLC && vlcDurationMs > 0L) {
+            durationMs = vlcDurationMs
+        }
+    }
+
+    LaunchedEffect(engine, vlcVideoWidth, vlcVideoHeight) {
+        if (engine == VideoEngine.VLC && vlcVideoWidth > 0 && vlcVideoHeight > 0) {
+            actualVideoWidth = vlcVideoWidth
+            actualVideoHeight = vlcVideoHeight
+            videoPlayerHolder.actualVideoWidth = vlcVideoWidth
+            videoPlayerHolder.actualVideoHeight = vlcVideoHeight
+            videoPlayerHolder.actualAspectRatio = vlcVideoWidth.toFloat() / vlcVideoHeight.toFloat()
+            orientationController?.onVideoSizeChanged(vlcVideoWidth, vlcVideoHeight, 1f, 0)
+        }
+    }
+
+    LaunchedEffect(engine, vlcHasEnded) {
+        if (engine == VideoEngine.VLC && vlcHasEnded) {
+            val vlc = videoPlayerHolder.vlcController
+            if (latestRepeatLoop && vlc != null) {
+                vlc.seekTo(0L)
+                vlc.play()
+                seekSignal++
+            } else {
+                val list = latestPlaylist
+                val idx = list.indexOfFirst { it.uri == latestVideo.uri }
+                if (idx in 0 until list.lastIndex && latestSettings.videoAutoPlayNext) {
+                    switchToVideoAtIndex(idx + 1)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(engine, vlcError) {
+        if (engine == VideoEngine.VLC && vlcError != null && !latestIsInPipMode) {
+            gestureHudText = "Playback error"
+        }
+    }
+
+    LaunchedEffect(video.uri, externalSubUri, activePlayer, engine) {
+        val targetEngine = videoPlayerHolder.prepareEngineForVideo(video.uri, video.title)
+        val defaultStartMs = (initialPositionOverrideMs ?: video.lastPositionMs).coerceAtLeast(0L)
+
+        if (targetEngine == VideoEngine.VLC) {
+            audioTracks = emptyList()
+            subtitleTracks = emptyList()
+            showChaptersSection = false
+            viewModel.chapterSkipTracker.onVideoStarted(video.uri, defaultStartMs)
+            val loaded = videoPlayerHolder.loadVlcIfNeeded(
+                videoUri = video.uri,
+                defaultStartPositionMs = defaultStartMs,
+                repeatLoop = repeatLoop,
+                playbackSpeed = playbackSpeed,
+                onNewVideoStarted = {
+                    orientationController?.onVideoChanged(video.uri)
+                    hasManualOrientationOverride = orientationController?.hasManualOverride == true
+                    viewModel.recordVideoOpened(video)
+                }
+            )
+            if (loaded) {
+                seekSignal++
+            }
+            return@LaunchedEffect
+        }
+
         if (activePlayer == null) return@LaunchedEffect
 
         // If the previous video auto-fell back to SW, restore default HW for the next video
@@ -881,7 +1033,6 @@ fun VideoPlayerScreen(
             }
         }
 
-        val defaultStartMs = (initialPositionOverrideMs ?: video.lastPositionMs).coerceAtLeast(0L)
         viewModel.chapterSkipTracker.onVideoStarted(video.uri, defaultStartMs)
         val loaded = videoPlayerHolder.loadMediaIfNeeded(
             videoUri = video.uri,
@@ -975,8 +1126,18 @@ fun VideoPlayerScreen(
         activePlayer?.repeatMode = if (repeatLoop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
-    LaunchedEffect(audioOnlyMode, activePlayer) {
+    LaunchedEffect(audioOnlyMode, activePlayer, engine) {
         videoPlayerHolder.audioOnlyMode = audioOnlyMode
+        if (engine == VideoEngine.VLC) {
+            val vlcLayout = vlcLayoutRef.value
+            val vlc = videoPlayerHolder.vlcController
+            if (audioOnlyMode) {
+                vlc?.detach()
+            } else if (vlcLayout != null) {
+                vlc?.attachTo(vlcLayout)
+            }
+            return@LaunchedEffect
+        }
         val surface = surfaceViewRef.value
         if (audioOnlyMode) {
             videoPlayerHolder.detachSurfaceView(surface)
@@ -1065,15 +1226,27 @@ fun VideoPlayerScreen(
                 hasManualOrientationOverride = orientationController?.hasManualOverride == true
             } else {
                 // Closed via PiP X button -> ensure paused, saved, and silent
-                val player = videoPlayerHolder.player
-                if (player != null) {
-                    val pos = player.currentPosition.coerceAtLeast(0L)
-                    player.playWhenReady = false
-                    player.pause()
-                    isPlaying = false
-                    watchTracker.onPlayingChanged(false)
-                    VideoPlaybackResourceGate.setVideoPlaying(false)
-                    persistCurrentProgress(latestVideo, pos)
+                if (videoPlayerHolder.engine.value == VideoEngine.VLC) {
+                    val vlc = videoPlayerHolder.vlcController
+                    if (vlc != null) {
+                        val pos = vlc.positionMs.value.coerceAtLeast(0L)
+                        vlc.pause()
+                        isPlaying = false
+                        watchTracker.onPlayingChanged(false)
+                        VideoPlaybackResourceGate.setVideoPlaying(false)
+                        persistCurrentProgress(latestVideo, pos)
+                    }
+                } else {
+                    val player = videoPlayerHolder.player
+                    if (player != null) {
+                        val pos = player.currentPosition.coerceAtLeast(0L)
+                        player.playWhenReady = false
+                        player.pause()
+                        isPlaying = false
+                        watchTracker.onPlayingChanged(false)
+                        VideoPlaybackResourceGate.setVideoPlaying(false)
+                        persistCurrentProgress(latestVideo, pos)
+                    }
                 }
             }
         }
@@ -1086,17 +1259,28 @@ fun VideoPlayerScreen(
         }
     }
 
-    LaunchedEffect(isPlaying, abPointAMs, abPointBMs, activePlayer) {
+    LaunchedEffect(isPlaying, abPointAMs, abPointBMs, activePlayer, engine) {
         val a = abPointAMs
         val b = abPointBMs
-        val player = activePlayer
-        if (!isPlaying || a == null || b == null || player == null) return@LaunchedEffect
-        while (true) {
-            if (player.currentPosition >= b) {
-                player.seekTo(a)
-                seekSignal++
+        if (!isPlaying || a == null || b == null) return@LaunchedEffect
+        if (engine == VideoEngine.VLC) {
+            val vlc = videoPlayerHolder.vlcController ?: return@LaunchedEffect
+            while (true) {
+                if (vlc.positionMs.value >= b) {
+                    vlc.seekTo(a)
+                    seekSignal++
+                }
+                delay(150L)
             }
-            delay(150L)
+        } else {
+            val player = activePlayer ?: return@LaunchedEffect
+            while (true) {
+                if (player.currentPosition >= b) {
+                    player.seekTo(a)
+                    seekSignal++
+                }
+                delay(150L)
+            }
         }
     }
 
@@ -1145,12 +1329,20 @@ fun VideoPlayerScreen(
                 onLongPressStart = {
                     dragSession.speedBeforeLongPress = playbackSpeed
                     isLongPressSpeedActive = true
-                    activePlayer?.playbackParameters = PlaybackParameters(2.0f)
+                    if (engine == VideoEngine.VLC) {
+                        videoPlayerHolder.vlcController?.setRate(2.0f)
+                    } else {
+                        activePlayer?.playbackParameters = PlaybackParameters(2.0f)
+                    }
                     gestureHudText = "2.0x Speed"
                 },
                 onLongPressEnd = {
                     isLongPressSpeedActive = false
-                    activePlayer?.playbackParameters = PlaybackParameters(dragSession.speedBeforeLongPress)
+                    if (engine == VideoEngine.VLC) {
+                        videoPlayerHolder.vlcController?.setRate(dragSession.speedBeforeLongPress)
+                    } else {
+                        activePlayer?.playbackParameters = PlaybackParameters(dragSession.speedBeforeLongPress)
+                    }
                     gestureHudText = null
                 },
                 onDragStart = { axis ->
@@ -1158,11 +1350,10 @@ fun VideoPlayerScreen(
                         LockedGestureAxis.HORIZONTAL_SEEK -> {
                             if (settings.videoHorizontalSwipe == VideoGestureAction.SEEK_SCRUB) {
                                 viewModel.chapterSkipTracker.onScrubbingChanged(true)
-                                val player = activePlayer
-                                val startPos = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                                val startPos = videoPlayerHolder.currentPlaybackPositionMs()
                                 dragSession.startSeekPosMs = startPos
                                 dragSession.lastScrubTargetMs = startPos
-                                player?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                                activePlayer?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                             }
                         }
                         LockedGestureAxis.VERTICAL_LEFT, LockedGestureAxis.VERTICAL_RIGHT -> {
@@ -1219,7 +1410,11 @@ fun VideoPlayerScreen(
                                 )
                                 dragSession.lastScrubTargetMs = target
                                 viewModel.chapterSkipTracker.onManualSeek(target, videoChapters)
-                                activePlayer?.seekTo(target)
+                                if (engine == VideoEngine.VLC) {
+                                    videoPlayerHolder.vlcController?.seekTo(target)
+                                } else {
+                                    activePlayer?.seekTo(target)
+                                }
                                 seekSignal++
                                 gestureHudText = formatScrubPreviewLabel(target, videoChapters)
                             }
@@ -1280,8 +1475,12 @@ fun VideoPlayerScreen(
                             if (settings.videoHorizontalSwipe == VideoGestureAction.SEEK_SCRUB) {
                                 viewModel.chapterSkipTracker.onManualSeek(dragSession.lastScrubTargetMs, videoChapters)
                                 viewModel.chapterSkipTracker.onScrubbingChanged(false)
-                                activePlayer?.setSeekParameters(SeekParameters.DEFAULT)
-                                activePlayer?.seekTo(dragSession.lastScrubTargetMs)
+                                if (engine == VideoEngine.VLC) {
+                                    videoPlayerHolder.vlcController?.seekTo(dragSession.lastScrubTargetMs)
+                                } else {
+                                    activePlayer?.setSeekParameters(SeekParameters.DEFAULT)
+                                    activePlayer?.seekTo(dragSession.lastScrubTargetMs)
+                                }
                                 viewModel.updateCurrentChapterForPosition(dragSession.lastScrubTargetMs, force = true)
                                 seekSignal++
                             }
@@ -1322,82 +1521,114 @@ fun VideoPlayerScreen(
                     runCatching { AndroidColor.parseColor(settings.subtitleColorHex) }.getOrDefault(fallbackTextCol)
                 }
 
-                AndroidView(
-                    factory = { ctx ->
-                        val root = FrameLayout(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            keepScreenOn = true
-                        }
-                        val aspectLayout = AspectRatioFrameLayout(ctx).apply {
-                            layoutParams = FrameLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                Gravity.CENTER
-                            )
-                            resizeMode = aspectMode.resizeMode
-                            if (videoPlayerHolder.actualAspectRatio > 0f) {
-                                setAspectRatio(videoPlayerHolder.actualAspectRatio)
-                            }
-                        }
-                        val surfaceView = SurfaceView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                        }
-                        val subtitleView = SubtitleView(ctx).apply {
-                            layoutParams = FrameLayout.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                        }
-                        aspectLayout.addView(surfaceView)
-                        root.addView(aspectLayout)
-                        root.addView(subtitleView)
-
-                        aspectLayoutRef.value = aspectLayout
-                        surfaceViewRef.value = surfaceView
-                        subtitleViewRef.value = subtitleView
-                        videoPlayerHolder.attachSurfaceView(surfaceView)
-                        root
-                    },
-                    update = { root ->
-                        val aspectLayout = aspectLayoutRef.value
-                        val surfaceView = surfaceViewRef.value
-                        val subtitleView = subtitleViewRef.value
-
-                        root.keepScreenOn = isPlaying
-                        aspectLayout?.let { al ->
-                            if (al.resizeMode != aspectMode.resizeMode) {
-                                al.resizeMode = aspectMode.resizeMode
-                            }
-                            if (al.scaleX != zoomScale) al.scaleX = zoomScale
-                            if (al.scaleY != zoomScale) al.scaleY = zoomScale
-                        }
-                        if (surfaceView != null && activePlayer != null) {
-                            videoPlayerHolder.attachSurfaceView(surfaceView)
-                        }
-                        subtitleView?.let { sv ->
-                            sv.setStyle(
-                                CaptionStyleCompat(
-                                    subTextArgb,
-                                    subBgArgb,
-                                    0,
-                                    CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
-                                    canvasArgb,
-                                    null
+                if (engine == VideoEngine.VLC) {
+                    AndroidView(
+                        factory = { ctx ->
+                            VLCVideoLayout(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
                                 )
-                            )
-                            sv.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, settings.subtitleFontSizeSp.toFloat())
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("video_surface_view")
-                )
+                                keepScreenOn = true
+                                vlcLayoutRef.value = this
+                                videoPlayerHolder.getOrCreateVlcController().attachTo(this)
+                            }
+                        },
+                        update = { layout ->
+                            layout.keepScreenOn = isPlaying
+                            vlcLayoutRef.value = layout
+                            videoPlayerHolder.vlcController?.attachTo(layout)
+                        },
+                        onRelease = {
+                            videoPlayerHolder.vlcController?.detach()
+                            vlcLayoutRef.value = null
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = zoomScale
+                                scaleY = zoomScale
+                            }
+                            .testTag("video_vlc_surface_view")
+                    )
+                } else {
+                    AndroidView(
+                        factory = { ctx ->
+                            val root = FrameLayout(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                                keepScreenOn = true
+                            }
+                            val aspectLayout = AspectRatioFrameLayout(ctx).apply {
+                                layoutParams = FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    Gravity.CENTER
+                                )
+                                resizeMode = aspectMode.resizeMode
+                                if (videoPlayerHolder.actualAspectRatio > 0f) {
+                                    setAspectRatio(videoPlayerHolder.actualAspectRatio)
+                                }
+                            }
+                            val surfaceView = SurfaceView(ctx).apply {
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            }
+                            val subtitleView = SubtitleView(ctx).apply {
+                                layoutParams = FrameLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            }
+                            aspectLayout.addView(surfaceView)
+                            root.addView(aspectLayout)
+                            root.addView(subtitleView)
+
+                            aspectLayoutRef.value = aspectLayout
+                            surfaceViewRef.value = surfaceView
+                            subtitleViewRef.value = subtitleView
+                            videoPlayerHolder.attachSurfaceView(surfaceView)
+                            root
+                        },
+                        update = { root ->
+                            val aspectLayout = aspectLayoutRef.value
+                            val surfaceView = surfaceViewRef.value
+                            val subtitleView = subtitleViewRef.value
+
+                            root.keepScreenOn = isPlaying
+                            aspectLayout?.let { al ->
+                                if (al.resizeMode != aspectMode.resizeMode) {
+                                    al.resizeMode = aspectMode.resizeMode
+                                }
+                                if (al.scaleX != zoomScale) al.scaleX = zoomScale
+                                if (al.scaleY != zoomScale) al.scaleY = zoomScale
+                            }
+                            if (surfaceView != null && activePlayer != null) {
+                                videoPlayerHolder.attachSurfaceView(surfaceView)
+                            }
+                            subtitleView?.let { sv ->
+                                sv.setStyle(
+                                    CaptionStyleCompat(
+                                        subTextArgb,
+                                        subBgArgb,
+                                        0,
+                                        CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW,
+                                        canvasArgb,
+                                        null
+                                    )
+                                )
+                                sv.setFixedTextSize(TypedValue.COMPLEX_UNIT_SP, settings.subtitleFontSizeSp.toFloat())
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("video_surface_view")
+                    )
+                }
             }
         } else {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1541,7 +1772,7 @@ fun VideoPlayerScreen(
                     touchHud()
                 },
                 onCycleAbRepeat = {
-                    val curPos = activePlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L
+                    val curPos = videoPlayerHolder.currentPlaybackPositionMs()
                     when {
                         abPointAMs == null -> {
                             abPointAMs = curPos
@@ -1588,6 +1819,15 @@ fun VideoPlayerScreen(
                 onTouchHud = { touchHud() },
                 onScrubbingChanged = { scrubbing ->
                     viewModel.chapterSkipTracker.onScrubbingChanged(scrubbing)
+                },
+                externalPositionMs = if (engine == VideoEngine.VLC) vlcPositionMs else null,
+                onExternalSeekTo = if (engine == VideoEngine.VLC) {
+                    { targetMs ->
+                        videoPlayerHolder.vlcController?.seekTo(targetMs)
+                        seekSignal++
+                    }
+                } else {
+                    null
                 }
             )
 
@@ -1689,6 +1929,9 @@ fun VideoPlayerScreen(
             onSpeedChanged = {
                 playbackSpeed = it
                 videoPlayerHolder.playbackSpeed = it
+                if (engine == VideoEngine.VLC) {
+                    videoPlayerHolder.vlcController?.setRate(it)
+                }
             },
             onFrameStep = { seekBy(42L) },
             onOpenBookmarkDialog = {
