@@ -135,6 +135,7 @@ data class YoruneSettings(
     val artworkRotation: Boolean = false,
     val artworkParallax: Boolean = true,
     val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
+    val autoDetectLyrics: Boolean = true,
     val lastTrackUri: String = "",
     val lastTrackPositionMs: Long = 0L,
 
@@ -246,6 +247,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
         val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
         val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
+        val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
         val LAST_TRACK_URI = stringPreferencesKey("last_track_uri")
         val LAST_TRACK_POS = longPreferencesKey("last_track_pos")
 
@@ -322,6 +324,7 @@ class YorunePreferencesRepository(private val context: Context) {
             artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
             artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
             lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
+            autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
             lastTrackUri = p[Keys.LAST_TRACK_URI] ?: "",
             lastTrackPositionMs = p[Keys.LAST_TRACK_POS] ?: 0L,
             videoAutoOrientation = p[Keys.VIDEO_AUTO_ORIENT] ?: true,
@@ -404,6 +407,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.ARTWORK_ROTATION] = s.artworkRotation
             p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
             p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
+            p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
             p[Keys.LAST_TRACK_URI] = s.lastTrackUri
             p[Keys.LAST_TRACK_POS] = s.lastTrackPositionMs
             p[Keys.VIDEO_AUTO_ORIENT] = s.videoAutoOrientation

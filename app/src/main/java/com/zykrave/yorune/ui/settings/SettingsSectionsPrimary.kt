@@ -1668,6 +1668,13 @@ fun LyricsSubScreen(
                     labelProvider = { it.label },
                     onSelect = { mode -> viewModel.updateSettings { it.copy(lyricsDisplayMode = mode) } }
                 )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Auto-detect lyrics",
+                    subtitle = "Find lyrics inside song files automatically",
+                    checked = settings.autoDetectLyrics,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoDetectLyrics = v) } }
+                )
             }
         }
 

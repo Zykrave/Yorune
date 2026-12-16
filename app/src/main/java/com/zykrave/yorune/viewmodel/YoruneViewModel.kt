@@ -39,6 +39,7 @@ import com.zykrave.yorune.data.local.YoruneSettings
 import com.zykrave.yorune.data.media.AvailableRelease
 import com.zykrave.yorune.data.media.ChapterNavigation
 import com.zykrave.yorune.data.media.ChapterRepository
+import com.zykrave.yorune.data.media.EmbeddedLyricsReader
 import com.zykrave.yorune.data.media.GitHubUpdateChecker
 import com.zykrave.yorune.data.media.LyricsParser
 import com.zykrave.yorune.data.media.RestoreMode
@@ -70,6 +71,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -500,6 +502,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             runCatching { playback.initialize() }
             observeArtworkPalette()
+        observeEmbeddedLyrics()
             delay(350L)
             observeAchievementsSync()
             observeWidgetSettingsSync()
@@ -597,6 +600,49 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                         YoruneWidgetUpdater.onSettingsChanged(app, s)
                     }
                 }
+        }
+    }
+
+    private val attemptedEmbeddedLyricsUris = java.util.Collections.synchronizedSet(HashSet<String>())
+    private var embeddedLyricsJob: Job? = null
+
+    private fun observeEmbeddedLyrics() {
+        viewModelScope.launch {
+            combine(
+                settings.map { it.autoDetectLyrics }.distinctUntilChanged(),
+                playbackState.map { it.currentTrack?.uri }.distinctUntilChanged()
+            ) { enabled, trackUri -> enabled to trackUri }.collect { (enabled, trackUri) ->
+                embeddedLyricsJob?.cancel()
+                if (!enabled || trackUri.isNullOrBlank()) return@collect
+                if (trackUri in attemptedEmbeddedLyricsUris) return@collect
+
+                embeddedLyricsJob = viewModelScope.launch(Dispatchers.IO) {
+                    val existing = db.lyricsDao().getLyricsForTrack(trackUri)
+                    if (existing != null) {
+                        attemptedEmbeddedLyricsUris.add(trackUri)
+                        return@launch
+                    }
+
+                    val extracted = EmbeddedLyricsReader.readLyrics(app, Uri.parse(trackUri))
+                    attemptedEmbeddedLyricsUris.add(trackUri)
+                    if (extracted.isNullOrBlank()) return@launch
+                    if (!isActive || playbackState.value.currentTrack?.uri != trackUri) return@launch
+
+                    // Re-check before saving so user-edited or imported lyrics are never overwritten.
+                    if (db.lyricsDao().getLyricsForTrack(trackUri) != null) return@launch
+
+                    val synced = LyricsParser.isSynced(LyricsParser.parse(extracted))
+                    db.lyricsDao().upsert(
+                        LyricsEntity(
+                            trackUri = trackUri,
+                            rawLrc = extracted,
+                            isSynced = synced,
+                            offsetMs = 0L,
+                            source = "embedded"
+                        )
+                    )
+                }
+            }
         }
     }
 

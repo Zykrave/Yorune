@@ -1318,10 +1318,16 @@ private fun LyricsBottomSheet(
     val extras = LocalYoruneExtras.current
     val positionMs by positionMsFlow.collectAsStateWithLifecycle()
     var isEditing by remember { mutableStateOf(false) }
-    var draftLrc by remember(lyricsEntity?.rawLrc) { mutableStateOf(lyricsEntity?.rawLrc.orEmpty()) }
+    var draftLrc by remember(liveTrack.uri) { mutableStateOf(lyricsEntity?.rawLrc.orEmpty()) }
     var offsetMs by remember(lyricsEntity?.offsetMs) { mutableLongStateOf(lyricsEntity?.offsetMs ?: 0L) }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
     val activeLyricIndex = LyricsParser.activeLineIndex(parsedLyrics, positionMs, offsetMs)
+
+    LaunchedEffect(lyricsEntity?.rawLrc) {
+        if (!isEditing) {
+            draftLrc = lyricsEntity?.rawLrc.orEmpty()
+        }
+    }
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
