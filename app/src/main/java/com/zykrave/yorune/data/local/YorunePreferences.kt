@@ -98,6 +98,9 @@ data class YoruneSettings(
     val accentPreset: AccentPreset = AccentPreset.CRIMSON,
     val lightAccentPreset: AccentPreset = AccentPreset.CRIMSON,
     val darkAccentPreset: AccentPreset = AccentPreset.CRIMSON,
+    val customAccentArgb: Int? = null,
+    val lightCustomAccentArgb: Int? = null,
+    val darkCustomAccentArgb: Int? = null,
     val usePerThemeAccent: Boolean = false,
     val dynamicArtworkColors: Boolean = false,
     val fontChoice: FontChoice = FontChoice.MANROPE,
@@ -176,6 +179,10 @@ data class YoruneSettings(
         if (!usePerThemeAccent) accentPreset
         else if (isDark) darkAccentPreset else lightAccentPreset
 
+    fun activeCustomAccentFor(isDark: Boolean): Int? =
+        if (!usePerThemeAccent) customAccentArgb
+        else if (isDark) darkCustomAccentArgb else lightCustomAccentArgb
+
     val orderedNavTabs: List<NavTab>
         get() {
             val parsed = navOrderCsv.split(",")
@@ -204,6 +211,9 @@ class YorunePreferencesRepository(private val context: Context) {
         val ACCENT_PRESET = stringPreferencesKey("accent_preset")
         val LIGHT_ACCENT = stringPreferencesKey("light_accent")
         val DARK_ACCENT = stringPreferencesKey("dark_accent")
+        val CUSTOM_ACCENT_ARGB = intPreferencesKey("custom_accent_argb")
+        val LIGHT_CUSTOM_ACCENT_ARGB = intPreferencesKey("light_custom_accent_argb")
+        val DARK_CUSTOM_ACCENT_ARGB = intPreferencesKey("dark_custom_accent_argb")
         val PER_THEME_ACCENT = booleanPreferencesKey("per_theme_accent")
         val DYNAMIC_ARTWORK = booleanPreferencesKey("dynamic_artwork")
         val FONT_CHOICE = stringPreferencesKey("font_choice")
@@ -279,6 +289,9 @@ class YorunePreferencesRepository(private val context: Context) {
             accentPreset = parseEnum(p[Keys.ACCENT_PRESET], AccentPreset.CRIMSON),
             lightAccentPreset = parseEnum(p[Keys.LIGHT_ACCENT], AccentPreset.CRIMSON),
             darkAccentPreset = parseEnum(p[Keys.DARK_ACCENT], AccentPreset.CRIMSON),
+            customAccentArgb = p[Keys.CUSTOM_ACCENT_ARGB],
+            lightCustomAccentArgb = p[Keys.LIGHT_CUSTOM_ACCENT_ARGB],
+            darkCustomAccentArgb = p[Keys.DARK_CUSTOM_ACCENT_ARGB],
             usePerThemeAccent = p[Keys.PER_THEME_ACCENT] ?: false,
             dynamicArtworkColors = p[Keys.DYNAMIC_ARTWORK] ?: false,
             fontChoice = parseEnum(p[Keys.FONT_CHOICE], FontChoice.MANROPE),
@@ -358,6 +371,9 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.ACCENT_PRESET] = s.accentPreset.name
             p[Keys.LIGHT_ACCENT] = s.lightAccentPreset.name
             p[Keys.DARK_ACCENT] = s.darkAccentPreset.name
+            if (s.customAccentArgb != null) p[Keys.CUSTOM_ACCENT_ARGB] = s.customAccentArgb else p.remove(Keys.CUSTOM_ACCENT_ARGB)
+            if (s.lightCustomAccentArgb != null) p[Keys.LIGHT_CUSTOM_ACCENT_ARGB] = s.lightCustomAccentArgb else p.remove(Keys.LIGHT_CUSTOM_ACCENT_ARGB)
+            if (s.darkCustomAccentArgb != null) p[Keys.DARK_CUSTOM_ACCENT_ARGB] = s.darkCustomAccentArgb else p.remove(Keys.DARK_CUSTOM_ACCENT_ARGB)
             p[Keys.PER_THEME_ACCENT] = s.usePerThemeAccent
             p[Keys.DYNAMIC_ARTWORK] = s.dynamicArtworkColors
             p[Keys.FONT_CHOICE] = s.fontChoice.name
@@ -430,6 +446,9 @@ class YorunePreferencesRepository(private val context: Context) {
                 accentPreset = AccentPreset.CRIMSON,
                 lightAccentPreset = AccentPreset.CRIMSON,
                 darkAccentPreset = AccentPreset.CRIMSON,
+                customAccentArgb = null,
+                lightCustomAccentArgb = null,
+                darkCustomAccentArgb = null,
                 usePerThemeAccent = false,
                 dynamicArtworkColors = false,
                 fontChoice = FontChoice.MANROPE,

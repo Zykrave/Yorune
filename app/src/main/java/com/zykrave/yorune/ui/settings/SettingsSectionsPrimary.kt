@@ -1,8 +1,12 @@
 package com.zykrave.yorune.ui.settings
 
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +16,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,15 +35,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,13 +70,17 @@ import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.EqualizerState
 import com.zykrave.yorune.playback.PlaybackUiState
 import com.zykrave.yorune.ui.common.formatDuration
+import com.zykrave.yorune.ui.theme.AccentOnLight
 import com.zykrave.yorune.ui.theme.AccentPreset
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
+import com.zykrave.yorune.ui.theme.CreamInkTextField
+import com.zykrave.yorune.ui.theme.CreamLightInk
 import com.zykrave.yorune.ui.theme.FontChoice
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.ThemeMode
 import com.zykrave.yorune.ui.theme.YoruneIcons
+import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
@@ -92,6 +113,8 @@ fun AppearanceSubScreen(
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
     val activeAccent = settings.activeAccentFor(extras.isDark)
+    val activeCustomArgb = settings.activeCustomAccentFor(extras.isDark)
+    var showCustomPicker by remember { mutableStateOf(false) }
     val anchors = remember { listOf("theme_mode", "font_family", "shape_motion", "reset_appearance") }
 
     SettingsSubScreenScaffold(
@@ -122,8 +145,13 @@ fun AppearanceSubScreen(
                 SettingsDivider()
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val accentLabel = if (activeCustomArgb != null) {
+                        stringResource(R.string.accent_custom_label)
+                    } else {
+                        activeAccent.label
+                    }
                     Text(
-                        text = "Accent Color · ${activeAccent.label}",
+                        text = "Accent Color · $accentLabel",
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.onSurface
                     )
@@ -138,7 +166,7 @@ fun AppearanceSubScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         AccentPreset.entries.forEach { preset ->
-                            val selected = activeAccent == preset
+                            val selected = activeCustomArgb == null && activeAccent == preset
                             val swatchBg = if (extras.isDark) preset.darkColor else preset.lightColor
                             val checkTint = if (extras.isDark) preset.onDarkColor else preset.onLightColor
                             val swatchShape = RoundedCornerShape(extras.smallRadius)
@@ -157,7 +185,10 @@ fun AppearanceSubScreen(
                                             s.copy(
                                                 accentPreset = preset,
                                                 lightAccentPreset = if (!s.usePerThemeAccent || !extras.isDark) preset else s.lightAccentPreset,
-                                                darkAccentPreset = if (!s.usePerThemeAccent || extras.isDark) preset else s.darkAccentPreset
+                                                darkAccentPreset = if (!s.usePerThemeAccent || extras.isDark) preset else s.darkAccentPreset,
+                                                customAccentArgb = if (!s.usePerThemeAccent) null else s.customAccentArgb,
+                                                lightCustomAccentArgb = if (!s.usePerThemeAccent || !extras.isDark) null else s.lightCustomAccentArgb,
+                                                darkCustomAccentArgb = if (!s.usePerThemeAccent || extras.isDark) null else s.darkCustomAccentArgb
                                             )
                                         }
                                     }
@@ -179,6 +210,68 @@ fun AppearanceSubScreen(
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
+                                }
+                            }
+                        }
+
+                        val customSelected = activeCustomArgb != null
+                        val swatchShape = RoundedCornerShape(extras.smallRadius)
+                        val rainbowBrush = remember {
+                            Brush.sweepGradient(
+                                listOf(
+                                    Color(0xFFD1243B),
+                                    Color(0xFFF0B06A),
+                                    Color(0xFF5AD9C6),
+                                    Color(0xFF2952CC),
+                                    Color(0xFFB3A6FF),
+                                    Color(0xFFD1243B)
+                                )
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(swatchShape)
+                                .background(if (customSelected) colors.onSurface else colors.surface)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (customSelected) colors.onSurface else colors.outlineSubtle,
+                                    shape = swatchShape
+                                )
+                                .clickable(role = Role.RadioButton) { showCustomPicker = true }
+                                .testTag("accent_custom"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val innerModifier = if (activeCustomArgb != null) {
+                                Modifier
+                                    .size(40.dp)
+                                    .clip(swatchShape)
+                                    .background(Color(activeCustomArgb))
+                            } else {
+                                Modifier
+                                    .size(44.dp)
+                                    .clip(swatchShape)
+                                    .background(rainbowBrush, alpha = 0.28f)
+                            }
+                            Box(
+                                modifier = innerModifier,
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (activeCustomArgb != null) {
+                                    val c = Color(activeCustomArgb)
+                                    Icon(
+                                        imageVector = YoruneIcons.Check,
+                                        contentDescription = stringResource(R.string.accent_custom_label),
+                                        tint = if (c.luminance() > 0.45f) CreamLightInk else AccentOnLight,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = YoruneIcons.Add,
+                                        contentDescription = stringResource(R.string.accent_custom_label),
+                                        tint = colors.onSurface,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                 }
                             }
                         }
@@ -257,6 +350,255 @@ fun AppearanceSubScreen(
             )
         }
     }
+
+    if (showCustomPicker) {
+        val initialArgb = activeCustomArgb ?: (if (extras.isDark) activeAccent.darkColor else activeAccent.lightColor).toArgb()
+        CustomAccentPickerDialog(
+            initialArgb = initialArgb,
+            onApply = { argb ->
+                viewModel.updateSettings { s ->
+                    s.copy(
+                        customAccentArgb = if (!s.usePerThemeAccent) argb else s.customAccentArgb,
+                        lightCustomAccentArgb = if (!s.usePerThemeAccent || !extras.isDark) argb else s.lightCustomAccentArgb,
+                        darkCustomAccentArgb = if (!s.usePerThemeAccent || extras.isDark) argb else s.darkCustomAccentArgb
+                    )
+                }
+                showCustomPicker = false
+            },
+            onReset = {
+                viewModel.updateSettings { s ->
+                    s.copy(
+                        customAccentArgb = if (!s.usePerThemeAccent) null else s.customAccentArgb,
+                        lightCustomAccentArgb = if (!s.usePerThemeAccent || !extras.isDark) null else s.lightCustomAccentArgb,
+                        darkCustomAccentArgb = if (!s.usePerThemeAccent || extras.isDark) null else s.darkCustomAccentArgb
+                    )
+                }
+                showCustomPicker = false
+            },
+            onDismiss = { showCustomPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun CustomAccentPickerDialog(
+    initialArgb: Int,
+    onApply: (Int) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val dialogShape = RoundedCornerShape(extras.modalRadius)
+    val initialHsv = remember(initialArgb) {
+        FloatArray(3).apply { AndroidColor.colorToHSV(initialArgb, this) }
+    }
+    var hue by remember { mutableFloatStateOf(initialHsv[0]) }
+    var sat by remember { mutableFloatStateOf(initialHsv[1]) }
+    var value by remember { mutableFloatStateOf(initialHsv[2]) }
+    var hexInput by remember { mutableStateOf(String.format("#%06X", 0xFFFFFF and initialArgb)) }
+    var isHexValid by remember { mutableStateOf(true) }
+
+    val currentColor = remember(hue, sat, value) {
+        Color(AndroidColor.HSVToColor(floatArrayOf(hue, sat, value)))
+    }
+    val hueColor = remember(hue) {
+        Color(AndroidColor.HSVToColor(floatArrayOf(hue, 1f, 1f)))
+    }
+
+    val syncHexFromHsv: (Float, Float, Float) -> Unit = { h, s, v ->
+        val argb = AndroidColor.HSVToColor(floatArrayOf(h, s, v))
+        hexInput = String.format("#%06X", 0xFFFFFF and argb)
+        isHexValid = true
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+        shape = dialogShape,
+        containerColor = colors.cardSurface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
+        title = {
+            Text(
+                text = stringResource(R.string.accent_picker_title),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val panelShape = RoundedCornerShape(extras.smallRadius)
+
+                // Saturation / Brightness square
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(170.dp)
+                        .clip(panelShape)
+                        .border(1.dp, colors.outlineSubtle, panelShape)
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val s = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                val v = 1f - (offset.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                sat = s
+                                value = v
+                                syncHexFromHsv(hue, s, v)
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                val s = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                val v = 1f - (change.position.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                sat = s
+                                value = v
+                                syncHexFromHsv(hue, s, v)
+                            }
+                        }
+                ) {
+                    drawRect(brush = Brush.horizontalGradient(listOf(Color.White, hueColor)))
+                    drawRect(brush = Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                    val cx = (sat * size.width).coerceIn(0f, size.width)
+                    val cy = ((1f - value) * size.height).coerceIn(0f, size.height)
+                    drawCircle(
+                        color = Color.White,
+                        radius = 9.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 2.5.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color.Black.copy(alpha = 0.55f),
+                        radius = 10.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+
+                // Hue slider
+                Text(
+                    text = stringResource(R.string.accent_picker_hue),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.mutedText
+                )
+                val hueColors = remember {
+                    listOf(
+                        Color(0xFFFF0000),
+                        Color(0xFFFFFF00),
+                        Color(0xFF00FF00),
+                        Color(0xFF00FFFF),
+                        Color(0xFF0000FF),
+                        Color(0xFFFF00FF),
+                        Color(0xFFFF0000)
+                    )
+                }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .border(1.dp, colors.outlineSubtle, RoundedCornerShape(999.dp))
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset ->
+                                val h = ((offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * 360f)
+                                    .coerceIn(0f, 359.9f)
+                                hue = h
+                                syncHexFromHsv(h, sat, value)
+                            }
+                        }
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ ->
+                                change.consume()
+                                val h = ((change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f) * 360f)
+                                    .coerceIn(0f, 359.9f)
+                                hue = h
+                                syncHexFromHsv(h, sat, value)
+                            }
+                        }
+                ) {
+                    drawRect(brush = Brush.horizontalGradient(hueColors))
+                    val tx = ((hue / 360f) * size.width).coerceIn(0f, size.width)
+                    drawCircle(
+                        color = Color.White,
+                        radius = 10.dp.toPx(),
+                        center = Offset(tx, size.height / 2f),
+                        style = Stroke(width = 2.5.dp.toPx())
+                    )
+                }
+
+                // Live preview + Hex input
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(panelShape)
+                            .background(currentColor)
+                            .border(1.dp, colors.outlineSubtle, panelShape)
+                    )
+                    CreamInkTextField(
+                        value = hexInput,
+                        onValueChange = { raw ->
+                            val sanitized = raw.take(7)
+                            hexInput = sanitized
+                            val normalized = if (sanitized.startsWith("#")) sanitized else "#$sanitized"
+                            val valid = normalized.matches(Regex("^#[0-9A-Fa-f]{6}$"))
+                            isHexValid = valid
+                            if (valid) {
+                                val parsed = runCatching { AndroidColor.parseColor(normalized) }.getOrNull()
+                                if (parsed != null) {
+                                    val hsv = FloatArray(3)
+                                    AndroidColor.colorToHSV(parsed, hsv)
+                                    hue = hsv[0]
+                                    sat = hsv[1]
+                                    value = hsv[2]
+                                }
+                            }
+                        },
+                        label = { Text(stringResource(R.string.accent_picker_hex_label)) },
+                        isError = !isHexValid,
+                        supportingText = if (!isHexValid) {
+                            { Text(stringResource(R.string.accent_picker_hex_error)) }
+                        } else {
+                            null
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(
+                    onClick = onReset,
+                    colors = yoruneTextButtonColors()
+                ) {
+                    CreamInkButtonLabel(stringResource(R.string.accent_picker_reset))
+                }
+                Button(
+                    onClick = { onApply(currentColor.toArgb()) },
+                    enabled = isHexValid,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = yoruneButtonColors()
+                ) {
+                    CreamInkButtonLabel(stringResource(R.string.accent_picker_apply))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                colors = yoruneTextButtonColors()
+            ) {
+                CreamInkButtonLabel(stringResource(R.string.accent_picker_cancel))
+            }
+        }
+    )
 }
 
 @Composable

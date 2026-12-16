@@ -98,4 +98,15 @@
     <string name="settings_skip_opening">Skip opening</string>
     <string name="settings_skip_ending">Skip ending</string>
     <string name="settings_skip_preview">Skip preview</string>
+
+    <!-- Custom Accent Color Picker -->
+    <string name="accent_custom_label">Custom</string>
+    <string name="accent_picker_title">Custom Accent Color</string>
+    <string name="accent_picker_hue">Hue</string>
+    <string name="accent_picker_hex_label">Hex Color</string>
+    <string name="accent_picker_hex_error">Enter a valid 6-digit hex color (e.g. #D1243B)</string>
+    <string name="accent_picker_preview">Preview</string>
+    <string name="accent_picker_apply">Apply</string>
+    <string name="accent_picker_cancel">Cancel</string>
+    <string name="accent_picker_reset">Reset</string>
 </resources>

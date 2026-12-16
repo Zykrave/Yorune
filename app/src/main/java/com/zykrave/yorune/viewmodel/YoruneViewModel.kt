@@ -584,6 +584,9 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                         s.accentPreset,
                         s.lightAccentPreset,
                         s.darkAccentPreset,
+                        s.customAccentArgb,
+                        s.lightCustomAccentArgb,
+                        s.darkCustomAccentArgb,
                         s.usePerThemeAccent,
                         s.reducedMotion
                     ) to s

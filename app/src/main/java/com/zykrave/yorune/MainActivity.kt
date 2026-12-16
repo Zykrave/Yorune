@@ -188,7 +188,8 @@ class MainActivity : ComponentActivity() {
                 maxArtworkPx = perfTier.maxArtworkPx,
                 thumbnailDecodeScale = perfTier.thumbnailDecodeScale,
                 imageCrossfadeMs = perfTier.imageCrossfadeMs,
-                dynamicArtworkAccent = dynamicArtworkColor
+                dynamicArtworkAccent = dynamicArtworkColor,
+                customAccentColor = settings.activeCustomAccentFor(isDark)?.let { Color(it) }
             ) {
                 YoruneShell(
                     viewModel = viewModel,
@@ -239,7 +240,8 @@ class MainActivity : ComponentActivity() {
             mode = themeMode,
             systemDark = systemDark,
             accentPreset = viewModel.settings.value.activeAccentFor(isDark),
-            dynamicArtworkAccent = null
+            dynamicArtworkAccent = null,
+            customAccentColor = viewModel.settings.value.activeCustomAccentFor(isDark)?.let { Color(it) }
         )
         window.setBackgroundDrawable(ColorDrawable(resolved.colorScheme.background.toArgb()))
     }
