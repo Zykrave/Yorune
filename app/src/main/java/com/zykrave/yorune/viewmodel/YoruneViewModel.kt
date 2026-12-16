@@ -39,12 +39,16 @@ import com.zykrave.yorune.data.local.YoruneSettings
 import com.zykrave.yorune.data.media.AvailableRelease
 import com.zykrave.yorune.data.media.ChapterNavigation
 import com.zykrave.yorune.data.media.ChapterRepository
+import com.zykrave.yorune.data.media.EmbeddedLyricsReader
 import com.zykrave.yorune.data.media.GitHubUpdateChecker
+import com.zykrave.yorune.data.media.LrcFolderIndex
 import com.zykrave.yorune.data.media.LyricsParser
 import com.zykrave.yorune.data.media.RestoreMode
 import com.zykrave.yorune.data.media.RestoreSummary
 import com.zykrave.yorune.data.media.ScanStatus
 import com.zykrave.yorune.data.media.SmartVideoThumbnailFetcher
+import com.zykrave.yorune.data.media.SuggestedLyricsFolder
+import com.zykrave.yorune.data.media.SuggestedLyricsFolderResolver
 import com.zykrave.yorune.data.media.UpdateCheckResult
 import com.zykrave.yorune.data.media.VideoChapter
 import com.zykrave.yorune.domain.AchievementEngine
@@ -70,6 +74,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -462,6 +467,9 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     private val _dynamicArtworkColor = MutableStateFlow<Color?>(null)
     val dynamicArtworkColor: StateFlow<Color?> = _dynamicArtworkColor.asStateFlow()
 
+    private val _ambientGlowColor = MutableStateFlow<Color?>(null)
+    val ambientGlowColor: StateFlow<Color?> = _ambientGlowColor.asStateFlow()
+
     // Cream Ink Pill Toast
     private val _toastMessage = MutableStateFlow<String?>(null)
     val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
@@ -500,6 +508,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             runCatching { playback.initialize() }
             observeArtworkPalette()
+        observeEmbeddedLyrics()
             delay(350L)
             observeAchievementsSync()
             observeWidgetSettingsSync()
@@ -584,6 +593,9 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                         s.accentPreset,
                         s.lightAccentPreset,
                         s.darkAccentPreset,
+                        s.customAccentArgb,
+                        s.lightCustomAccentArgb,
+                        s.darkCustomAccentArgb,
                         s.usePerThemeAccent,
                         s.reducedMotion
                     ) to s
@@ -597,16 +609,196 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private val _lyricsFolderAvailable = MutableStateFlow(true)
+    val lyricsFolderAvailable: StateFlow<Boolean> = _lyricsFolderAvailable.asStateFlow()
+
+    private val _lyricsFolderCount = MutableStateFlow(-1)
+    val lyricsFolderCount: StateFlow<Int> = _lyricsFolderCount.asStateFlow()
+
+    val suggestedLyricsFolder: StateFlow<SuggestedLyricsFolder?> = allTracks
+        .map { tracks -> SuggestedLyricsFolderResolver.resolve(tracks) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), null)
+
+    private val lyricsFolderRevision = MutableStateFlow(0)
+    private val attemptedEmbeddedLyricsUris = java.util.Collections.synchronizedSet(HashSet<String>())
+    private var embeddedLyricsJob: Job? = null
+
+    fun dismissLyricsFolderPrompt() {
+        updateSettings { it.copy(lyricsFolderPromptDismissed = true) }
+    }
+
+    fun setLyricsFolder(treeUri: Uri) {
+        runCatching {
+            app.contentResolver.takePersistableUriPermission(
+                treeUri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
+        attemptedEmbeddedLyricsUris.clear()
+        updateSettings { it.copy(lyricsFolderUri = treeUri.toString()) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val available = LrcFolderIndex.ensureBuilt(
+                context = app,
+                treeUriStr = treeUri.toString(),
+                forceRebuild = true
+            )
+            _lyricsFolderAvailable.value = available
+            _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+            attemptedEmbeddedLyricsUris.clear()
+            lyricsFolderRevision.value++
+        }
+    }
+
+    fun clearLyricsFolder() {
+        val currentUri = settings.value.lyricsFolderUri
+        if (!currentUri.isNullOrBlank()) {
+            runCatching {
+                app.contentResolver.releasePersistableUriPermission(
+                    Uri.parse(currentUri),
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        }
+        attemptedEmbeddedLyricsUris.clear()
+        updateSettings { it.copy(lyricsFolderUri = null, lyricsFolderPromptDismissed = false) }
+        _lyricsFolderAvailable.value = true
+        _lyricsFolderCount.value = -1
+        viewModelScope.launch(Dispatchers.IO) {
+            LrcFolderIndex.ensureBuilt(app, null)
+            lyricsFolderRevision.value++
+        }
+    }
+
+    private fun observeEmbeddedLyrics() {
+        viewModelScope.launch {
+            settings.map { it.lyricsFolderUri }.distinctUntilChanged().collect { folderUri ->
+                attemptedEmbeddedLyricsUris.clear()
+                if (folderUri.isNullOrBlank()) {
+                    _lyricsFolderAvailable.value = true
+                    _lyricsFolderCount.value = -1
+                    LrcFolderIndex.ensureBuilt(app, null)
+                } else {
+                    val available = LrcFolderIndex.ensureBuilt(app, folderUri)
+                    _lyricsFolderAvailable.value = available
+                    _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+                }
+                lyricsFolderRevision.value++
+            }
+        }
+
+        viewModelScope.launch {
+            combine(
+                settings.map { it.autoDetectLyrics to it.lyricsFolderUri }.distinctUntilChanged(),
+                playbackState.map { it.currentTrack }.distinctUntilChanged { a, b -> a?.uri == b?.uri },
+                lyricsFolderRevision
+            ) { (enabled, folderUri), track, _ -> Triple(enabled, folderUri, track) }
+                .collect { (enabled, folderUri, track) ->
+                    embeddedLyricsJob?.cancel()
+                    val trackUri = track?.uri ?: return@collect
+                    if (!enabled) return@collect
+                    if (trackUri in attemptedEmbeddedLyricsUris) return@collect
+
+                    embeddedLyricsJob = viewModelScope.launch(Dispatchers.IO) {
+                        val existing = db.lyricsDao().getLyricsForTrack(trackUri)
+                        if (existing != null && existing.source != "embedded") {
+                            attemptedEmbeddedLyricsUris.add(trackUri)
+                            return@launch
+                        }
+
+                        if (!folderUri.isNullOrBlank()) {
+                            // Ensure index is ready before lookup so we never miss due to startup race.
+                            val available = LrcFolderIndex.ensureBuilt(app, folderUri)
+                            _lyricsFolderAvailable.value = available
+                            _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+
+                            val fileBase = track.displayName.substringBeforeLast('.').trim()
+                            val artist = track.artist.trim()
+                            val title = track.title.trim()
+                            val artistTitleRaw = if (
+                                artist.isNotEmpty() &&
+                                !artist.equals("Unknown Artist", ignoreCase = true) &&
+                                title.isNotEmpty()
+                            ) {
+                                "$artist - $title"
+                            } else {
+                                null
+                            }
+                            val candidates = listOfNotNull(
+                                fileBase.takeIf { it.isNotEmpty() },
+                                artistTitleRaw
+                            )
+                            val matchedLrcUri = LrcFolderIndex.lookup(app, folderUri, candidates)
+                            _lyricsFolderAvailable.value = LrcFolderIndex.isAvailable
+                            _lyricsFolderCount.value = LrcFolderIndex.indexedCount
+                            if (matchedLrcUri != null) {
+                                val lrcText = LrcFolderIndex.readLrcText(app, matchedLrcUri)
+                                if (!lrcText.isNullOrBlank()) {
+                                    attemptedEmbeddedLyricsUris.add(trackUri)
+                                    if (!isActive || playbackState.value.currentTrack?.uri != trackUri) return@launch
+                                    val latestExisting = db.lyricsDao().getLyricsForTrack(trackUri)
+                                    if (latestExisting != null && latestExisting.source != "embedded") return@launch
+                                    val synced = LyricsParser.isSynced(LyricsParser.parse(lrcText))
+                                    db.lyricsDao().upsert(
+                                        LyricsEntity(
+                                            trackUri = trackUri,
+                                            rawLrc = lrcText,
+                                            isSynced = synced,
+                                            offsetMs = latestExisting?.offsetMs ?: 0L,
+                                            source = "lrc_folder"
+                                        )
+                                    )
+                                    return@launch
+                                }
+                            }
+                        }
+
+                        if (existing != null) {
+                            attemptedEmbeddedLyricsUris.add(trackUri)
+                            return@launch
+                        }
+
+                        val extracted = EmbeddedLyricsReader.readLyrics(app, Uri.parse(trackUri))
+                        // Only mark as tried if no folder is set or the folder index is ready & available.
+                        if (folderUri.isNullOrBlank() || LrcFolderIndex.isAvailable) {
+                            attemptedEmbeddedLyricsUris.add(trackUri)
+                        }
+                        if (extracted.isNullOrBlank()) return@launch
+                        if (!isActive || playbackState.value.currentTrack?.uri != trackUri) return@launch
+
+                        // Re-check before saving so user-edited, imported, or lrc_folder lyrics are never overwritten.
+                        if (db.lyricsDao().getLyricsForTrack(trackUri) != null) return@launch
+
+                        val synced = LyricsParser.isSynced(LyricsParser.parse(extracted))
+                        db.lyricsDao().upsert(
+                            LyricsEntity(
+                                trackUri = trackUri,
+                                rawLrc = extracted,
+                                isSynced = synced,
+                                offsetMs = 0L,
+                                source = "embedded"
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
     private fun observeArtworkPalette() {
         viewModelScope.launch {
             combine(
-                settings.map { it.dynamicArtworkColors }.distinctUntilChanged(),
+                settings.map { it.dynamicArtworkColors to it.ambientGlow }.distinctUntilChanged(),
                 playbackState.map { it.currentTrack?.artworkUri }.distinctUntilChanged()
-            ) { enabled, artUri -> enabled to artUri }.collect { (enabled, artUri) ->
-                if (!enabled || artUri.isNullOrBlank()) {
+            ) { (dynamicEnabled, glowEnabled), artUri ->
+                Triple(dynamicEnabled, glowEnabled, artUri)
+            }.collect { (dynamicEnabled, glowEnabled, artUri) ->
+                if ((!dynamicEnabled && !glowEnabled) || artUri.isNullOrBlank()) {
                     _dynamicArtworkColor.value = null
+                    _ambientGlowColor.value = null
                 } else {
-                    _dynamicArtworkColor.value = extractAccentFromArtwork(artUri)
+                    val extracted = extractAccentFromArtwork(artUri)
+                    _dynamicArtworkColor.value = if (dynamicEnabled) extracted else null
+                    _ambientGlowColor.value = if (glowEnabled) extracted else null
                 }
             }
         }
@@ -773,6 +965,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                     defaultPlaybackSpeed = 1.0f,
                     artworkRotation = false,
                     artworkParallax = true,
+                    ambientGlow = false,
                     playerLayout = PlayerLayoutStyle.CREAM_BALANCED
                 )
             }
@@ -1127,7 +1320,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
 
     fun observeLyrics(trackUri: String): Flow<LyricsEntity?> = db.lyricsDao().observeLyrics(trackUri)
 
-    fun saveLyrics(trackUri: String, rawLrc: String, offsetMs: Long = 0L) {
+    fun saveLyrics(trackUri: String, rawLrc: String, offsetMs: Long = 0L, source: String = "editor") {
         viewModelScope.launch(Dispatchers.IO) {
             val synced = LyricsParser.isSynced(LyricsParser.parse(rawLrc))
             db.lyricsDao().upsert(
@@ -1136,10 +1329,10 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                     rawLrc = rawLrc,
                     isSynced = synced,
                     offsetMs = offsetMs,
-                    source = "editor"
+                    source = source
                 )
             )
-            showToast("Lyrics saved")
+            showToast(if (source == "imported") "Lyrics imported" else "Lyrics saved")
         }
     }
 

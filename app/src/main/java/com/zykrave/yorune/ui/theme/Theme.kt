@@ -203,19 +203,19 @@ fun resolveCreamInkTheme(
     mode: ThemeMode,
     systemDark: Boolean,
     accentPreset: AccentPreset,
-    dynamicArtworkAccent: Color?
+    dynamicArtworkAccent: Color?,
+    customAccentColor: Color? = null
 ): ResolvedCreamInkTheme {
     val effectiveMode = when (mode) {
         ThemeMode.SYSTEM -> if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT
         else -> mode
     }
     val isDark = effectiveMode != ThemeMode.LIGHT
-    val primary = if (dynamicArtworkAccent != null) {
-        normalizeDynamicAccent(dynamicArtworkAccent, isDark)
-    } else if (isDark) {
-        accentPreset.darkColor
-    } else {
-        accentPreset.lightColor
+    val primary = when {
+        dynamicArtworkAccent != null -> normalizeDynamicAccent(dynamicArtworkAccent, isDark)
+        customAccentColor != null -> normalizeDynamicAccent(customAccentColor, isDark)
+        isDark -> accentPreset.darkColor
+        else -> accentPreset.lightColor
     }
     val onPrimary = when (effectiveMode) {
         ThemeMode.LIGHT -> AccentOnLight
@@ -248,7 +248,7 @@ fun resolveCreamInkTheme(
                 surfaceTint = primary,
                 inverseSurface = CreamDarkBg,
                 inverseOnSurface = CreamDarkInk,
-                inversePrimary = accentPreset.darkColor,
+                inversePrimary = customAccentColor?.let { normalizeDynamicAccent(it, true) } ?: accentPreset.darkColor,
                 surfaceContainerLowest = CreamLightBg,
                 surfaceContainerLow = CreamLightSurface,
                 surfaceContainer = CreamLightSurface,
@@ -315,7 +315,7 @@ fun resolveCreamInkTheme(
                 surfaceTint = primary,
                 inverseSurface = CreamLightCardSurface,
                 inverseOnSurface = CreamLightInk,
-                inversePrimary = accentPreset.lightColor,
+                inversePrimary = customAccentColor?.let { normalizeDynamicAccent(it, false) } ?: accentPreset.lightColor,
                 surfaceContainerLowest = CreamDarkBg,
                 surfaceContainerLow = CreamDarkSurface,
                 surfaceContainer = CreamDarkSurface,
@@ -382,7 +382,7 @@ fun resolveCreamInkTheme(
                 surfaceTint = primary,
                 inverseSurface = CreamLightCardSurface,
                 inverseOnSurface = CreamLightInk,
-                inversePrimary = accentPreset.lightColor,
+                inversePrimary = customAccentColor?.let { normalizeDynamicAccent(it, false) } ?: accentPreset.lightColor,
                 surfaceContainerLowest = CreamAmoledBg,
                 surfaceContainerLow = CreamAmoledSurface,
                 surfaceContainer = CreamAmoledSurface,
@@ -456,15 +456,17 @@ fun YoruneTheme(
     thumbnailDecodeScale: Float = if (isLowPerformance) 0.65f else 0.85f,
     imageCrossfadeMs: Int = if (isLowPerformance) 0 else 120,
     dynamicArtworkAccent: Color? = null,
+    customAccentColor: Color? = null,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val resolved = remember(themeMode, systemDark, accentPreset, dynamicArtworkAccent) {
+    val resolved = remember(themeMode, systemDark, accentPreset, dynamicArtworkAccent, customAccentColor) {
         resolveCreamInkTheme(
             mode = themeMode,
             systemDark = systemDark,
             accentPreset = accentPreset,
-            dynamicArtworkAccent = dynamicArtworkAccent
+            dynamicArtworkAccent = dynamicArtworkAccent,
+            customAccentColor = customAccentColor
         )
     }
     val colorScheme = resolved.colorScheme

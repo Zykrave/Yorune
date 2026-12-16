@@ -91,7 +91,11 @@ fun buildSectionSubtitle(section: SettingsSection, ctx: SettingsHubContext): Str
     val s = ctx.settings
     return when (section) {
         SettingsSection.APPEARANCE -> {
-            val accent = s.activeAccentFor(ctx.isDark).label
+            val accent = if (s.activeCustomAccentFor(ctx.isDark) != null) {
+                "Custom"
+            } else {
+                s.activeAccentFor(ctx.isDark).label
+            }
             "${s.themeMode.label} · $accent · ${s.fontChoice.label}"
         }
         SettingsSection.HOME_SCREEN -> {

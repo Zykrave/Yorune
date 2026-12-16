@@ -292,6 +292,9 @@ interface LyricsDao {
     @Query("SELECT * FROM lyrics WHERE trackUri = :trackUri LIMIT 1")
     fun observeLyrics(trackUri: String): Flow<LyricsEntity?>
 
+    @Query("SELECT * FROM lyrics WHERE trackUri = :trackUri LIMIT 1")
+    suspend fun getLyricsForTrack(trackUri: String): LyricsEntity?
+
     @Query("SELECT * FROM lyrics")
     suspend fun getAllSnapshot(): List<LyricsEntity>
 

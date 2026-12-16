@@ -35,7 +35,11 @@ enum class PlayerLayoutStyle(val label: String) {
     CREAM_BALANCED("Cream Ink Balanced"),
     ARTWORK_FOCUS("Artwork Focus"),
     COMPACT_STUDIO("Compact Studio"),
-    LYRICS_FIRST("Lyrics First")
+    LYRICS_FIRST("Lyrics First"),
+    SIDE_PEEK("Side Peek"),
+    VINYL_NIGHT("Vinyl Night"),
+    FULL_BLEED("Full Bleed"),
+    JAPANESE_POSTER("Japanese Poster")
 }
 
 enum class LyricsDisplayMode(val label: String) {
@@ -98,6 +102,9 @@ data class YoruneSettings(
     val accentPreset: AccentPreset = AccentPreset.CRIMSON,
     val lightAccentPreset: AccentPreset = AccentPreset.CRIMSON,
     val darkAccentPreset: AccentPreset = AccentPreset.CRIMSON,
+    val customAccentArgb: Int? = null,
+    val lightCustomAccentArgb: Int? = null,
+    val darkCustomAccentArgb: Int? = null,
     val usePerThemeAccent: Boolean = false,
     val dynamicArtworkColors: Boolean = false,
     val fontChoice: FontChoice = FontChoice.MANROPE,
@@ -131,7 +138,11 @@ data class YoruneSettings(
     val playerLayout: PlayerLayoutStyle = PlayerLayoutStyle.CREAM_BALANCED,
     val artworkRotation: Boolean = false,
     val artworkParallax: Boolean = true,
+    val ambientGlow: Boolean = false,
     val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
+    val autoDetectLyrics: Boolean = true,
+    val lyricsFolderUri: String? = null,
+    val lyricsFolderPromptDismissed: Boolean = false,
     val lastTrackUri: String = "",
     val lastTrackPositionMs: Long = 0L,
 
@@ -176,6 +187,10 @@ data class YoruneSettings(
         if (!usePerThemeAccent) accentPreset
         else if (isDark) darkAccentPreset else lightAccentPreset
 
+    fun activeCustomAccentFor(isDark: Boolean): Int? =
+        if (!usePerThemeAccent) customAccentArgb
+        else if (isDark) darkCustomAccentArgb else lightCustomAccentArgb
+
     val orderedNavTabs: List<NavTab>
         get() {
             val parsed = navOrderCsv.split(",")
@@ -204,6 +219,9 @@ class YorunePreferencesRepository(private val context: Context) {
         val ACCENT_PRESET = stringPreferencesKey("accent_preset")
         val LIGHT_ACCENT = stringPreferencesKey("light_accent")
         val DARK_ACCENT = stringPreferencesKey("dark_accent")
+        val CUSTOM_ACCENT_ARGB = intPreferencesKey("custom_accent_argb")
+        val LIGHT_CUSTOM_ACCENT_ARGB = intPreferencesKey("light_custom_accent_argb")
+        val DARK_CUSTOM_ACCENT_ARGB = intPreferencesKey("dark_custom_accent_argb")
         val PER_THEME_ACCENT = booleanPreferencesKey("per_theme_accent")
         val DYNAMIC_ARTWORK = booleanPreferencesKey("dynamic_artwork")
         val FONT_CHOICE = stringPreferencesKey("font_choice")
@@ -235,7 +253,11 @@ class YorunePreferencesRepository(private val context: Context) {
         val PLAYER_LAYOUT = stringPreferencesKey("player_layout")
         val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
         val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
+        val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
         val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
+        val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
+        val LYRICS_FOLDER_URI = stringPreferencesKey("lyrics_folder_uri")
+        val LYRICS_FOLDER_PROMPT_DISMISSED = booleanPreferencesKey("lyrics_folder_prompt_dismissed")
         val LAST_TRACK_URI = stringPreferencesKey("last_track_uri")
         val LAST_TRACK_POS = longPreferencesKey("last_track_pos")
 
@@ -279,6 +301,9 @@ class YorunePreferencesRepository(private val context: Context) {
             accentPreset = parseEnum(p[Keys.ACCENT_PRESET], AccentPreset.CRIMSON),
             lightAccentPreset = parseEnum(p[Keys.LIGHT_ACCENT], AccentPreset.CRIMSON),
             darkAccentPreset = parseEnum(p[Keys.DARK_ACCENT], AccentPreset.CRIMSON),
+            customAccentArgb = p[Keys.CUSTOM_ACCENT_ARGB],
+            lightCustomAccentArgb = p[Keys.LIGHT_CUSTOM_ACCENT_ARGB],
+            darkCustomAccentArgb = p[Keys.DARK_CUSTOM_ACCENT_ARGB],
             usePerThemeAccent = p[Keys.PER_THEME_ACCENT] ?: false,
             dynamicArtworkColors = p[Keys.DYNAMIC_ARTWORK] ?: false,
             fontChoice = parseEnum(p[Keys.FONT_CHOICE], FontChoice.MANROPE),
@@ -308,7 +333,11 @@ class YorunePreferencesRepository(private val context: Context) {
             playerLayout = parseEnum(p[Keys.PLAYER_LAYOUT], PlayerLayoutStyle.CREAM_BALANCED),
             artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
             artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
+            ambientGlow = p[Keys.AMBIENT_GLOW] ?: false,
             lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
+            autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
+            lyricsFolderUri = p[Keys.LYRICS_FOLDER_URI],
+            lyricsFolderPromptDismissed = p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] ?: false,
             lastTrackUri = p[Keys.LAST_TRACK_URI] ?: "",
             lastTrackPositionMs = p[Keys.LAST_TRACK_POS] ?: 0L,
             videoAutoOrientation = p[Keys.VIDEO_AUTO_ORIENT] ?: true,
@@ -358,6 +387,9 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.ACCENT_PRESET] = s.accentPreset.name
             p[Keys.LIGHT_ACCENT] = s.lightAccentPreset.name
             p[Keys.DARK_ACCENT] = s.darkAccentPreset.name
+            if (s.customAccentArgb != null) p[Keys.CUSTOM_ACCENT_ARGB] = s.customAccentArgb else p.remove(Keys.CUSTOM_ACCENT_ARGB)
+            if (s.lightCustomAccentArgb != null) p[Keys.LIGHT_CUSTOM_ACCENT_ARGB] = s.lightCustomAccentArgb else p.remove(Keys.LIGHT_CUSTOM_ACCENT_ARGB)
+            if (s.darkCustomAccentArgb != null) p[Keys.DARK_CUSTOM_ACCENT_ARGB] = s.darkCustomAccentArgb else p.remove(Keys.DARK_CUSTOM_ACCENT_ARGB)
             p[Keys.PER_THEME_ACCENT] = s.usePerThemeAccent
             p[Keys.DYNAMIC_ARTWORK] = s.dynamicArtworkColors
             p[Keys.FONT_CHOICE] = s.fontChoice.name
@@ -387,7 +419,11 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.PLAYER_LAYOUT] = s.playerLayout.name
             p[Keys.ARTWORK_ROTATION] = s.artworkRotation
             p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
+            p[Keys.AMBIENT_GLOW] = s.ambientGlow
             p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
+            p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
+            if (s.lyricsFolderUri != null) p[Keys.LYRICS_FOLDER_URI] = s.lyricsFolderUri else p.remove(Keys.LYRICS_FOLDER_URI)
+            p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] = s.lyricsFolderPromptDismissed
             p[Keys.LAST_TRACK_URI] = s.lastTrackUri
             p[Keys.LAST_TRACK_POS] = s.lastTrackPositionMs
             p[Keys.VIDEO_AUTO_ORIENT] = s.videoAutoOrientation
@@ -430,6 +466,9 @@ class YorunePreferencesRepository(private val context: Context) {
                 accentPreset = AccentPreset.CRIMSON,
                 lightAccentPreset = AccentPreset.CRIMSON,
                 darkAccentPreset = AccentPreset.CRIMSON,
+                customAccentArgb = null,
+                lightCustomAccentArgb = null,
+                darkCustomAccentArgb = null,
                 usePerThemeAccent = false,
                 dynamicArtworkColors = false,
                 fontChoice = FontChoice.MANROPE,
@@ -441,7 +480,8 @@ class YorunePreferencesRepository(private val context: Context) {
                 customBackgroundUri = "",
                 playerLayout = PlayerLayoutStyle.CREAM_BALANCED,
                 artworkRotation = false,
-                artworkParallax = true
+                artworkParallax = true,
+                ambientGlow = false
             )
         }
     }

@@ -15,12 +15,19 @@ data class WidgetThemeState(
     val accentPreset: AccentPreset = AccentPreset.CRIMSON,
     val lightAccentPreset: AccentPreset = AccentPreset.CRIMSON,
     val darkAccentPreset: AccentPreset = AccentPreset.CRIMSON,
+    val customAccentArgb: Int? = null,
+    val lightCustomAccentArgb: Int? = null,
+    val darkCustomAccentArgb: Int? = null,
     val usePerThemeAccent: Boolean = false,
     val reducedMotion: Boolean = false
 ) {
     fun activeAccentFor(isDark: Boolean): AccentPreset =
         if (!usePerThemeAccent) accentPreset
         else if (isDark) darkAccentPreset else lightAccentPreset
+
+    fun activeCustomAccentFor(isDark: Boolean): Int? =
+        if (!usePerThemeAccent) customAccentArgb
+        else if (isDark) darkCustomAccentArgb else lightCustomAccentArgb
 }
 
 data class ResolvedWidgetTheme(
@@ -104,6 +111,9 @@ object WidgetStateStore {
     private const val KEY_ACCENT_PRESET = "accent_preset"
     private const val KEY_LIGHT_ACCENT = "light_accent"
     private const val KEY_DARK_ACCENT = "dark_accent"
+    private const val KEY_CUSTOM_ACCENT_ARGB = "custom_accent_argb"
+    private const val KEY_LIGHT_CUSTOM_ACCENT_ARGB = "light_custom_accent_argb"
+    private const val KEY_DARK_CUSTOM_ACCENT_ARGB = "dark_custom_accent_argb"
     private const val KEY_PER_THEME_ACCENT = "per_theme_accent"
     private const val KEY_REDUCED_MOTION = "reduced_motion"
 
@@ -132,7 +142,7 @@ object WidgetStateStore {
         prefs(context).getBoolean(KEY_THEME_INITIALIZED, false)
 
     fun saveThemeFromSettings(context: Context, settings: YoruneSettings) {
-        prefs(context).edit()
+        val editor = prefs(context).edit()
             .putBoolean(KEY_THEME_INITIALIZED, true)
             .putString(KEY_THEME_MODE, settings.themeMode.name)
             .putString(KEY_ACCENT_PRESET, settings.accentPreset.name)
@@ -140,7 +150,10 @@ object WidgetStateStore {
             .putString(KEY_DARK_ACCENT, settings.darkAccentPreset.name)
             .putBoolean(KEY_PER_THEME_ACCENT, settings.usePerThemeAccent)
             .putBoolean(KEY_REDUCED_MOTION, settings.reducedMotion)
-            .apply()
+        if (settings.customAccentArgb != null) editor.putInt(KEY_CUSTOM_ACCENT_ARGB, settings.customAccentArgb) else editor.remove(KEY_CUSTOM_ACCENT_ARGB)
+        if (settings.lightCustomAccentArgb != null) editor.putInt(KEY_LIGHT_CUSTOM_ACCENT_ARGB, settings.lightCustomAccentArgb) else editor.remove(KEY_LIGHT_CUSTOM_ACCENT_ARGB)
+        if (settings.darkCustomAccentArgb != null) editor.putInt(KEY_DARK_CUSTOM_ACCENT_ARGB, settings.darkCustomAccentArgb) else editor.remove(KEY_DARK_CUSTOM_ACCENT_ARGB)
+        editor.apply()
     }
 
     fun readThemeState(context: Context): WidgetThemeState {
@@ -150,6 +163,9 @@ object WidgetStateStore {
             accentPreset = parseEnum(p.getString(KEY_ACCENT_PRESET, null), AccentPreset.CRIMSON),
             lightAccentPreset = parseEnum(p.getString(KEY_LIGHT_ACCENT, null), AccentPreset.CRIMSON),
             darkAccentPreset = parseEnum(p.getString(KEY_DARK_ACCENT, null), AccentPreset.CRIMSON),
+            customAccentArgb = if (p.contains(KEY_CUSTOM_ACCENT_ARGB)) p.getInt(KEY_CUSTOM_ACCENT_ARGB, 0) else null,
+            lightCustomAccentArgb = if (p.contains(KEY_LIGHT_CUSTOM_ACCENT_ARGB)) p.getInt(KEY_LIGHT_CUSTOM_ACCENT_ARGB, 0) else null,
+            darkCustomAccentArgb = if (p.contains(KEY_DARK_CUSTOM_ACCENT_ARGB)) p.getInt(KEY_DARK_CUSTOM_ACCENT_ARGB, 0) else null,
             usePerThemeAccent = p.getBoolean(KEY_PER_THEME_ACCENT, false),
             reducedMotion = p.getBoolean(KEY_REDUCED_MOTION, false)
         )
@@ -163,11 +179,13 @@ object WidgetStateStore {
             ThemeMode.SYSTEM -> sysDark
         }
         val activeAccent = state.activeAccentFor(isDark)
+        val activeCustomColor = state.activeCustomAccentFor(isDark)?.let { androidx.compose.ui.graphics.Color(it) }
         val resolved = resolveCreamInkTheme(
             mode = state.themeMode,
             systemDark = sysDark,
             accentPreset = activeAccent,
-            dynamicArtworkAccent = null
+            dynamicArtworkAccent = null,
+            customAccentColor = activeCustomColor
         )
         val colors = resolved.semanticColors
         val bgRes = when (resolved.effectiveMode) {
