@@ -957,6 +957,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
                     defaultPlaybackSpeed = 1.0f,
                     artworkRotation = false,
                     artworkParallax = true,
+                    ambientGlow = false,
                     playerLayout = PlayerLayoutStyle.CREAM_BALANCED
                 )
             }

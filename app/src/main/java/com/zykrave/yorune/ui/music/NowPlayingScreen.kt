@@ -69,16 +69,21 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zykrave.yorune.R
 import com.zykrave.yorune.data.local.AudioTrackEntity
@@ -183,9 +188,10 @@ fun NowPlayingScreen(
     val isSidePeekMode = settings.playerLayout == PlayerLayoutStyle.SIDE_PEEK
     val isVinylNightMode = settings.playerLayout == PlayerLayoutStyle.VINYL_NIGHT
     val isFullBleedMode = settings.playerLayout == PlayerLayoutStyle.FULL_BLEED
+    val isJapanesePosterMode = settings.playerLayout == PlayerLayoutStyle.JAPANESE_POSTER
 
     // Ensure status bar icons stay light & legible over the dark top hero scrim on any artwork
-    CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode && !isVinylNightMode)
+    CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode && !isVinylNightMode && !isJapanesePosterMode)
 
     Box(
         modifier = Modifier
@@ -202,12 +208,13 @@ fun NowPlayingScreen(
                 PlayerLayoutStyle.COMPACT_STUDIO -> if (isCompactHeight) 0.36f else 0.40f
                 PlayerLayoutStyle.SIDE_PEEK -> if (isCompactHeight) 0.36f else 0.43f
                 PlayerLayoutStyle.VINYL_NIGHT -> if (isCompactHeight) 0.36f else 0.44f
+                PlayerLayoutStyle.JAPANESE_POSTER -> if (isCompactHeight) 0.34f else 0.40f
                 else -> if (isCompactHeight) 0.43f else 0.47f
             }
-            val heroArtHeight = if (isSidePeekMode || isVinylNightMode) {
-                (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
-            } else {
-                (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
+            val heroArtHeight = when {
+                isJapanesePosterMode -> (maxHeight * artHeightRatio).coerceIn(190.dp, 320.dp)
+                isSidePeekMode || isVinylNightMode -> (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
+                else -> (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
             }
             val sectionGap = if (isCompactHeight) 12.dp else 16.dp
             val contentWidthModifier = Modifier
@@ -471,7 +478,7 @@ fun NowPlayingScreen(
                                 .padding(end = 6.dp)
                         )
                     }
-                } else if (isSidePeekMode || isVinylNightMode) {
+                } else if (isSidePeekMode || isVinylNightMode || isJapanesePosterMode) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -539,45 +546,151 @@ fun NowPlayingScreen(
 
                     Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 14.dp))
 
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(artworkDragModifier)
-                            .testTag("now_playing_artwork_drag_zone"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        NowPlayingArtworkPager(
-                            previousTrack = playbackState.previousTrack,
-                            currentTrack = liveTrack,
-                            nextTrack = playbackState.nextTrack,
-                            currentQueueIndex = playbackState.currentIndex,
-                            isPlaying = playbackState.isPlaying,
-                            isVisible = isVisible,
-                            playerLayout = settings.playerLayout,
-                            artworkRotation = false,
-                            reducedMotion = settings.reducedMotion,
-                            isLowPerformance = isLowPerformance,
-                            enableBlur = perfTier.enableBlur,
-                            maxArtworkPx = perfTier.maxArtworkPx,
-                            maxArtHeightDp = heroArtHeight,
-                            immersiveHero = false,
-                            parallaxEnabled = false,
-                            parallaxOffsetPx = { 0f },
-                            onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                            onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
-                            onSwipeToNext = { viewModel.playback.skipToNextTrack() },
-                            onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (isVinylNightMode) {
-                            VinylTonearm(
-                                isPlaying = playbackState.isPlaying,
-                                reducedMotion = settings.reducedMotion,
+                    if (isJapanesePosterMode) {
+                        val frameShape = RoundedCornerShape(extras.cardRadius)
+                        val innerArtHeight = (heroArtHeight - 24.dp).coerceAtLeast(150.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth(0.82f)
+                                .widthIn(max = 360.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(end = 20.dp)
-                                    .size(width = 112.dp, height = 140.dp)
+                                    .fillMaxWidth()
+                                    .clip(frameShape)
+                                    .background(colors.cardSurface)
+                                    .border(1.dp, colors.outlineStrong.copy(alpha = 0.45f), frameShape)
+                                    .padding(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(20.dp)
+                                            .height(innerArtHeight),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = (liveTrack?.title ?: "No Track Selected").uppercase(),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontSize = 11.sp,
+                                                lineHeight = 14.sp,
+                                                letterSpacing = 2.sp,
+                                                fontWeight = FontWeight.Medium
+                                            ),
+                                            color = colors.onSurface,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .clearAndSetSemantics {}
+                                                .layout { measurable, constraints ->
+                                                    val swapped = constraints.copy(
+                                                        minWidth = constraints.minHeight,
+                                                        maxWidth = constraints.maxHeight,
+                                                        minHeight = constraints.minWidth,
+                                                        maxHeight = constraints.maxWidth
+                                                    )
+                                                    val placeable = measurable.measure(swapped)
+                                                    layout(placeable.height, placeable.width) {
+                                                        placeable.placeRelative(
+                                                            x = (placeable.height - placeable.width) / 2,
+                                                            y = (placeable.width - placeable.height) / 2
+                                                        )
+                                                    }
+                                                }
+                                                .graphicsLayer { rotationZ = -90f }
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(innerArtHeight)
+                                            .then(artworkDragModifier)
+                                            .testTag("now_playing_artwork_drag_zone")
+                                    ) {
+                                        NowPlayingArtworkPager(
+                                            previousTrack = playbackState.previousTrack,
+                                            currentTrack = liveTrack,
+                                            nextTrack = playbackState.nextTrack,
+                                            currentQueueIndex = playbackState.currentIndex,
+                                            isPlaying = playbackState.isPlaying,
+                                            isVisible = isVisible,
+                                            playerLayout = settings.playerLayout,
+                                            artworkRotation = false,
+                                            reducedMotion = settings.reducedMotion,
+                                            isLowPerformance = isLowPerformance,
+                                            enableBlur = perfTier.enableBlur,
+                                            maxArtworkPx = perfTier.maxArtworkPx,
+                                            maxArtHeightDp = innerArtHeight,
+                                            immersiveHero = false,
+                                            parallaxEnabled = false,
+                                            parallaxOffsetPx = { 0f },
+                                            onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                            onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                                            onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                            onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = liveTrack?.artist ?: "Unknown Artist",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.mutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 4.dp)
                             )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(artworkDragModifier)
+                                .testTag("now_playing_artwork_drag_zone"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            NowPlayingArtworkPager(
+                                previousTrack = playbackState.previousTrack,
+                                currentTrack = liveTrack,
+                                nextTrack = playbackState.nextTrack,
+                                currentQueueIndex = playbackState.currentIndex,
+                                isPlaying = playbackState.isPlaying,
+                                isVisible = isVisible,
+                                playerLayout = settings.playerLayout,
+                                artworkRotation = false,
+                                reducedMotion = settings.reducedMotion,
+                                isLowPerformance = isLowPerformance,
+                                enableBlur = perfTier.enableBlur,
+                                maxArtworkPx = perfTier.maxArtworkPx,
+                                maxArtHeightDp = heroArtHeight,
+                                immersiveHero = false,
+                                parallaxEnabled = false,
+                                parallaxOffsetPx = { 0f },
+                                onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                                onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (isVinylNightMode) {
+                                VinylTonearm(
+                                    isPlaying = playbackState.isPlaying,
+                                    reducedMotion = settings.reducedMotion,
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(end = 20.dp)
+                                        .size(width = 112.dp, height = 140.dp)
+                                )
+                            }
                         }
                     }
                 } else {
@@ -753,53 +866,55 @@ fun NowPlayingScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(sectionGap))
+                if (!isJapanesePosterMode) {
+                    Spacer(modifier = Modifier.height(sectionGap))
 
-                Row(
-                    modifier = contentWidthModifier,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = liveTrack?.title ?: "No Track Selected",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = bodyPrimaryColor,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            CreamInkSparkleMark(size = 12.dp)
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = liveTrack?.let { "${it.artist} · ${it.album}" } ?: "Choose music from your library",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = bodySecondaryColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            liveTrack?.let {
-                                triggerHaptic()
-                                viewModel.toggleTrackFavorite(it)
-                            }
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("now_playing_favorite")
+                    Row(
+                        modifier = contentWidthModifier,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = if (liveTrack?.isFavorite == true) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
-                            contentDescription = "Favorite",
-                            tint = if (liveTrack?.isFavorite == true) colors.redSpark else bodySecondaryColor,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = liveTrack?.title ?: "No Track Selected",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = bodyPrimaryColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                CreamInkSparkleMark(size = 12.dp)
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = liveTrack?.let { "${it.artist} · ${it.album}" } ?: "Choose music from your library",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = bodySecondaryColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                liveTrack?.let {
+                                    triggerHaptic()
+                                    viewModel.toggleTrackFavorite(it)
+                                }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("now_playing_favorite")
+                        ) {
+                            Icon(
+                                imageVector = if (liveTrack?.isFavorite == true) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = if (liveTrack?.isFavorite == true) colors.redSpark else bodySecondaryColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
 
@@ -949,6 +1064,26 @@ fun NowPlayingScreen(
                             tint = if (playbackState.sleepTimerRemainingMs > 0L) accent else bodyActionIconColor,
                             modifier = Modifier.size(24.dp)
                         )
+                    }
+                    if (isJapanesePosterMode) {
+                        IconButton(
+                            onClick = {
+                                liveTrack?.let {
+                                    triggerHaptic()
+                                    viewModel.toggleTrackFavorite(it)
+                                }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("now_playing_favorite")
+                        ) {
+                            Icon(
+                                imageVector = if (liveTrack?.isFavorite == true) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                tint = if (liveTrack?.isFavorite == true) colors.redSpark else bodyActionIconColor,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
@@ -2249,6 +2384,49 @@ private fun LayoutSchematicPreview(
                             Box(Modifier.size(5.dp).clip(RoundedCornerShape(999.dp)).background(Color.White.copy(alpha = 0.7f)))
                         }
                     }
+                }
+            }
+            PlayerLayoutStyle.JAPANESE_POSTER -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(6.dp))
+                            .border(1.dp, lineColor, RoundedCornerShape(6.dp))
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight(0.75f)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(lineColor)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(blockColor)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.42f)
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(lineColor)
+                    )
                 }
             }
             else -> {

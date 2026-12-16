@@ -993,6 +993,12 @@ fun MusicPlaybackSubScreen(
                     checked = settings.artworkParallax,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(artworkParallax = v) } }
                 )
+                SettingsSwitchRow(
+                    title = "Ambient glow",
+                    subtitle = "Waves around the cover that move with the music",
+                    checked = settings.ambientGlow,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(ambientGlow = v) } }
+                )
                 SettingsDivider()
                 SettingsChoiceChipsRow(
                     title = "Now Playing Layout",

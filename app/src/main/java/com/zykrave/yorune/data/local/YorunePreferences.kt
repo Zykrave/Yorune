@@ -38,7 +38,8 @@ enum class PlayerLayoutStyle(val label: String) {
     LYRICS_FIRST("Lyrics First"),
     SIDE_PEEK("Side Peek"),
     VINYL_NIGHT("Vinyl Night"),
-    FULL_BLEED("Full Bleed")
+    FULL_BLEED("Full Bleed"),
+    JAPANESE_POSTER("Japanese Poster")
 }
 
 enum class LyricsDisplayMode(val label: String) {
@@ -137,6 +138,7 @@ data class YoruneSettings(
     val playerLayout: PlayerLayoutStyle = PlayerLayoutStyle.CREAM_BALANCED,
     val artworkRotation: Boolean = false,
     val artworkParallax: Boolean = true,
+    val ambientGlow: Boolean = false,
     val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
     val autoDetectLyrics: Boolean = true,
     val lyricsFolderUri: String? = null,
@@ -251,6 +253,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val PLAYER_LAYOUT = stringPreferencesKey("player_layout")
         val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
         val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
+        val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
         val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
         val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
         val LYRICS_FOLDER_URI = stringPreferencesKey("lyrics_folder_uri")
@@ -330,6 +333,7 @@ class YorunePreferencesRepository(private val context: Context) {
             playerLayout = parseEnum(p[Keys.PLAYER_LAYOUT], PlayerLayoutStyle.CREAM_BALANCED),
             artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
             artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
+            ambientGlow = p[Keys.AMBIENT_GLOW] ?: false,
             lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
             autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
             lyricsFolderUri = p[Keys.LYRICS_FOLDER_URI],
@@ -415,6 +419,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.PLAYER_LAYOUT] = s.playerLayout.name
             p[Keys.ARTWORK_ROTATION] = s.artworkRotation
             p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
+            p[Keys.AMBIENT_GLOW] = s.ambientGlow
             p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
             p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
             if (s.lyricsFolderUri != null) p[Keys.LYRICS_FOLDER_URI] = s.lyricsFolderUri else p.remove(Keys.LYRICS_FOLDER_URI)
@@ -475,7 +480,8 @@ class YorunePreferencesRepository(private val context: Context) {
                 customBackgroundUri = "",
                 playerLayout = PlayerLayoutStyle.CREAM_BALANCED,
                 artworkRotation = false,
-                artworkParallax = true
+                artworkParallax = true,
+                ambientGlow = false
             )
         }
     }

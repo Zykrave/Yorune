@@ -345,7 +345,8 @@ fun NowPlayingArtworkPager(
 
     val isVinylNight = playerLayout == PlayerLayoutStyle.VINYL_NIGHT
     val isFullBleed = playerLayout == PlayerLayoutStyle.FULL_BLEED
-    val effectiveRotation = !isVinylNight && !isFullBleed && artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
+    val isJapanesePoster = playerLayout == PlayerLayoutStyle.JAPANESE_POSTER
+    val effectiveRotation = !isVinylNight && !isFullBleed && !isJapanesePoster && artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
 
     // Optional vinyl spin only when enabled, playing, visible, foregrounded, and motion allowed.
     // Kept as State<Float>? and read strictly inside graphicsLayer to prevent 60fps recomposition.
@@ -390,9 +391,10 @@ fun NowPlayingArtworkPager(
         }
     }
 
-    val useEdgeToEdgeHero = immersiveHero && !effectiveRotation && !isVinylNight
+    val useEdgeToEdgeHero = immersiveHero && !effectiveRotation && !isVinylNight && !isJapanesePoster
     val canUseNeighborBlur = !useEdgeToEdgeHero &&
         !isVinylNight &&
+        !isJapanesePoster &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         !isLowPerformance &&
         enableBlur &&
@@ -400,6 +402,7 @@ fun NowPlayingArtworkPager(
     val cornerRadius = when {
         effectiveRotation -> 999.dp
         useEdgeToEdgeHero -> 0.dp
+        isJapanesePoster -> extras.smallRadius
         else -> extras.modalRadius
     }
     val effectiveParallax = useEdgeToEdgeHero && !isFullBleed && parallaxEnabled && !reducedMotion && extras.enableComplexAnimations
@@ -412,7 +415,7 @@ fun NowPlayingArtworkPager(
         contentAlignment = Alignment.Center
     ) {
         BoxWithConstraints(
-            modifier = if (useEdgeToEdgeHero) {
+            modifier = if (useEdgeToEdgeHero || isJapanesePoster) {
                 Modifier.fillMaxWidth()
             } else {
                 Modifier
@@ -427,17 +430,22 @@ fun NowPlayingArtworkPager(
                 PlayerLayoutStyle.COMPACT_STUDIO -> 0.64f
                 PlayerLayoutStyle.SIDE_PEEK -> 0.72f
                 PlayerLayoutStyle.VINYL_NIGHT -> 0.80f
+                PlayerLayoutStyle.JAPANESE_POSTER -> 1.0f
                 else -> 0.71f
             }
             val idealArtSize = viewportWidth * widthRatio
-            val artSize = minOf(idealArtSize, maxArtHeightDp, 360.dp).coerceAtLeast(180.dp)
-            val pagerHeight = if (useEdgeToEdgeHero) maxArtHeightDp else artSize
-            val horizontalPadding = if (useEdgeToEdgeHero) 0.dp else ((viewportWidth - artSize) / 2f).coerceAtLeast(28.dp)
+            val artSize = if (isJapanesePoster) {
+                maxArtHeightDp.coerceAtLeast(140.dp)
+            } else {
+                minOf(idealArtSize, maxArtHeightDp, 360.dp).coerceAtLeast(180.dp)
+            }
+            val pagerHeight = if (useEdgeToEdgeHero || isJapanesePoster) maxArtHeightDp else artSize
+            val horizontalPadding = if (useEdgeToEdgeHero || isJapanesePoster) 0.dp else ((viewportWidth - artSize) / 2f).coerceAtLeast(28.dp)
             val targetPeek = viewportWidth * NEIGHBOR_PEEK_WIDTH_FRACTION
             // Account for the 0.85f neighbor scale shrinking its edge inward by 7.5% of artSize
             val neighborScaleInset = artSize * ((1f - NEIGHBOR_SCALE) / 2f)
             val pageSpacing = when {
-                useEdgeToEdgeHero -> 0.dp
+                useEdgeToEdgeHero || isJapanesePoster -> 0.dp
                 isVinylNight -> viewportWidth
                 else -> (horizontalPadding - targetPeek - neighborScaleInset).coerceAtLeast(0.dp)
             }
@@ -458,7 +466,7 @@ fun NowPlayingArtworkPager(
             ) { pageIdx ->
                 val entry = renderedWindow.entries.getOrNull(pageIdx) ?: return@HorizontalPager
                 val isCenterSlot = entry.slot == ArtworkSlot.CURRENT
-                val slotCornerRadius = if (isCenterSlot) cornerRadius else if (useEdgeToEdgeHero) 0.dp else extras.modalRadius
+                val slotCornerRadius = if (isCenterSlot) cornerRadius else if (useEdgeToEdgeHero || isJapanesePoster) 0.dp else extras.modalRadius
                 val slotShape = remember(slotCornerRadius) { RoundedCornerShape(slotCornerRadius) }
 
                 // Deferred read of pager offset inside graphicsLayer so swiping never recomposes pages
@@ -471,7 +479,7 @@ fun NowPlayingArtworkPager(
                 Box(
                     modifier = Modifier
                         .then(
-                            if (useEdgeToEdgeHero) {
+                            if (useEdgeToEdgeHero || isJapanesePoster) {
                                 Modifier.fillMaxSize()
                             } else {
                                 Modifier
@@ -480,7 +488,7 @@ fun NowPlayingArtworkPager(
                             }
                         )
                         .graphicsLayer {
-                            if (!useEdgeToEdgeHero) {
+                            if (!useEdgeToEdgeHero && !isJapanesePoster) {
                                 val offset = pageOffsetProvider()
                                 val s = lerp(1f, NEIGHBOR_SCALE, offset)
                                 scaleX = s
@@ -551,7 +559,7 @@ fun NowPlayingArtworkPager(
                                 )
                             }
                         }
-                    } else if (!isVinylNight) {
+                    } else if (!isVinylNight && !isJapanesePoster) {
                         // Side preview: downscaled cached bitmap + pre-blurred 64px bitmap crossfade (zero runtime RenderEffect blur)
                         MediaArtworkBox(
                             artworkUri = entry.track?.artworkUri,
