@@ -24,3 +24,5 @@ captures/
 keystore.properties
 *.jks
 *.keystore
+
+app/release/
