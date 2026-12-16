@@ -955,7 +955,9 @@ internal fun VideoPlayerSheets(
     onJumpToBookmark: (Long) -> Unit,
     onOpenControlCustomizer: () -> Unit,
     onSaveBookmark: (Long, String) -> Unit,
-    onToggleControlVisibility: (String, Boolean) -> Unit
+    onToggleControlVisibility: (String, Boolean) -> Unit,
+    onSelectAudioTrack: ((SelectableTrack) -> Unit)? = null,
+    onSelectSubtitleTrack: ((SelectableTrack) -> Unit)? = null
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
@@ -981,12 +983,16 @@ internal fun VideoPlayerSheets(
                         FilterChip(
                             selected = track.selected,
                             onClick = {
-                                val grp = track.group
-                                if (player != null && grp != null) {
-                                    player.trackSelectionParameters = player.trackSelectionParameters
-                                        .buildUpon()
-                                        .setOverrideForType(TrackSelectionOverride(grp, listOf(track.trackIndex)))
-                                        .build()
+                                if (onSelectAudioTrack != null) {
+                                    onSelectAudioTrack(track)
+                                } else {
+                                    val grp = track.group
+                                    if (player != null && grp != null) {
+                                        player.trackSelectionParameters = player.trackSelectionParameters
+                                            .buildUpon()
+                                            .setOverrideForType(TrackSelectionOverride(grp, listOf(track.trackIndex)))
+                                            .build()
+                                    }
                                 }
                                 onDismissAudioSheet()
                             },
@@ -1020,7 +1026,9 @@ internal fun VideoPlayerSheets(
                     FilterChip(
                         selected = track.selected,
                         onClick = {
-                            if (player != null) {
+                            if (onSelectSubtitleTrack != null) {
+                                onSelectSubtitleTrack(track)
+                            } else if (player != null) {
                                 val builder = player.trackSelectionParameters.buildUpon()
                                 if (track.group == null) {
                                     builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)

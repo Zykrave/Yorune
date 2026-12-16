@@ -15,9 +15,17 @@ import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
 import org.videolan.libvlc.util.VLCVideoLayout
+import java.io.File
+import java.io.FileOutputStream
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+
+data class VlcTrack(
+    val id: Int,
+    val label: String,
+    val selected: Boolean
+)
 
 /**
  * Standalone libVLC wrapper for fallback video playback.
@@ -36,6 +44,7 @@ class LibVlcVideoController(
     private var libVlc: LibVLC? = null
     private var mediaPlayer: MediaPlayer? = null
     private var activePfd: ParcelFileDescriptor? = null
+    private val cachedSubtitleFiles = mutableListOf<File>()
     private var attachedLayoutRef: WeakReference<VLCVideoLayout>? = null
     private var layoutChangeListener: View.OnLayoutChangeListener? = null
 
@@ -43,6 +52,9 @@ class LibVlcVideoController(
 
     @Volatile
     private var pendingStartPositionMs: Long = 0L
+
+    @Volatile
+    private var pendingExternalSubUri: Uri? = null
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -68,6 +80,12 @@ class LibVlcVideoController(
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
 
+    private val _audioTracks = MutableStateFlow<List<VlcTrack>>(emptyList())
+    val audioTracks: StateFlow<List<VlcTrack>> = _audioTracks.asStateFlow()
+
+    private val _subtitleTracks = MutableStateFlow<List<VlcTrack>>(emptyList())
+    val subtitleTracks: StateFlow<List<VlcTrack>> = _subtitleTracks.asStateFlow()
+
     private val eventListener = MediaPlayer.EventListener { event ->
         when (event.type) {
             MediaPlayer.Event.Playing -> {
@@ -80,7 +98,13 @@ class LibVlcVideoController(
                     pendingStartPositionMs = 0L
                     seekTo(startPos)
                 }
+                val pendingSub = pendingExternalSubUri
+                if (pendingSub != null) {
+                    pendingExternalSubUri = null
+                    addExternalSubtitle(pendingSub)
+                }
                 refreshVideoSizeAsync()
+                refreshTracksAsync()
             }
             MediaPlayer.Event.Paused -> {
                 _isPlaying.value = false
@@ -113,7 +137,13 @@ class LibVlcVideoController(
             MediaPlayer.Event.Vout -> {
                 if (event.voutCount > 0) {
                     refreshVideoSizeAsync()
+                    refreshTracksAsync()
                 }
+            }
+            MediaPlayer.Event.ESAdded,
+            MediaPlayer.Event.ESDeleted,
+            MediaPlayer.Event.ESSelected -> {
+                refreshTracksAsync()
             }
             MediaPlayer.Event.EncounteredError -> {
                 _isPlaying.value = false
@@ -176,6 +206,7 @@ class LibVlcVideoController(
             val vlc = libVlc ?: return@execute
 
             closeActivePfd()
+            clearCachedSubtitles()
             pendingStartPositionMs = startPositionMs.coerceAtLeast(0L)
             _hasEnded.value = false
             _error.value = null
@@ -184,6 +215,8 @@ class LibVlcVideoController(
             _durationMs.value = 0L
             _videoWidth.value = 0
             _videoHeight.value = 0
+            _audioTracks.value = emptyList()
+            _subtitleTracks.value = emptyList()
 
             val media = runCatching {
                 if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
@@ -254,6 +287,52 @@ class LibVlcVideoController(
         }
     }
 
+    fun selectAudioTrack(id: Int) {
+        if (isReleased.get()) return
+        worker.execute {
+            val player = mediaPlayer ?: return@execute
+            if (!player.isReleased && player.hasMedia()) {
+                player.audioTrack = id
+                refreshTracksInternal(player)
+            }
+        }
+    }
+
+    fun selectSubtitleTrack(id: Int) {
+        if (isReleased.get()) return
+        worker.execute {
+            val player = mediaPlayer ?: return@execute
+            if (!player.isReleased && player.hasMedia()) {
+                player.spuTrack = id
+                refreshTracksInternal(player)
+            }
+        }
+    }
+
+    fun addExternalSubtitle(uri: Uri) {
+        if (isReleased.get()) return
+        worker.execute {
+            val player = mediaPlayer
+            if (player == null || player.isReleased || !player.hasMedia()) {
+                pendingExternalSubUri = uri
+                return@execute
+            }
+            val added = if (uri.scheme == ContentResolver.SCHEME_FILE && !uri.path.isNullOrBlank()) {
+                player.addSlave(IMedia.Slave.Type.Subtitle, uri.path, true)
+            } else {
+                val cached = copySubtitleToCache(uri)
+                if (cached != null) {
+                    player.addSlave(IMedia.Slave.Type.Subtitle, cached.absolutePath, true)
+                } else {
+                    player.addSlave(IMedia.Slave.Type.Subtitle, uri, true)
+                }
+            }
+            if (added) {
+                refreshTracksInternal(player)
+            }
+        }
+    }
+
     /**
      * Detaches views on the main thread first, then releases MediaPlayer, LibVLC, and any
      * open ParcelFileDescriptor. Safe to call multiple times.
@@ -281,6 +360,9 @@ class LibVlcVideoController(
                 }
 
                 closeActivePfd()
+                clearCachedSubtitles()
+                _audioTracks.value = emptyList()
+                _subtitleTracks.value = emptyList()
                 _isPlaying.value = false
                 _isBuffering.value = false
                 worker.shutdown()
@@ -336,6 +418,75 @@ class LibVlcVideoController(
                 _videoHeight.value = height
             }
         }
+    }
+
+    private fun refreshTracksAsync() {
+        if (isReleased.get()) return
+        worker.execute {
+            if (isReleased.get()) return@execute
+            val player = mediaPlayer ?: return@execute
+            if (player.isReleased || !player.hasMedia()) return@execute
+            refreshTracksInternal(player)
+        }
+    }
+
+    private fun refreshTracksInternal(player: MediaPlayer) {
+        val currentAudio = runCatching { player.audioTrack }.getOrDefault(-1)
+        val rawAudio = runCatching { player.audioTracks }.getOrNull().orEmpty()
+        val mappedAudio = rawAudio
+            .filter { it.id != -1 }
+            .mapIndexed { idx, td ->
+                VlcTrack(
+                    id = td.id,
+                    label = td.name?.takeIf { it.isNotBlank() } ?: "Audio Track ${idx + 1}",
+                    selected = td.id == currentAudio
+                )
+            }
+        _audioTracks.value = mappedAudio
+
+        val currentSpu = runCatching { player.spuTrack }.getOrDefault(-1)
+        val rawSpu = runCatching { player.spuTracks }.getOrNull().orEmpty()
+        val mappedSpu = rawSpu
+            .filter { it.id != -1 }
+            .mapIndexed { idx, td ->
+                VlcTrack(
+                    id = td.id,
+                    label = td.name?.takeIf { it.isNotBlank() } ?: "Subtitle ${idx + 1}",
+                    selected = td.id == currentSpu
+                )
+            }
+        _subtitleTracks.value = mappedSpu
+    }
+
+    private fun copySubtitleToCache(uri: Uri): File? {
+        return runCatching {
+            val ext = resolveSubExtension(uri)
+            val dest = File(appContext.cacheDir, "vlc_sub_${System.currentTimeMillis()}.$ext")
+            appContext.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(dest).use { output ->
+                    input.copyTo(output)
+                }
+            } ?: return null
+            cachedSubtitleFiles.add(dest)
+            dest
+        }.getOrNull()
+    }
+
+    private fun resolveSubExtension(uri: Uri): String {
+        val lower = uri.toString().lowercase()
+        return when {
+            lower.endsWith(".vtt") -> "vtt"
+            lower.endsWith(".ass") -> "ass"
+            lower.endsWith(".ssa") -> "ssa"
+            else -> "srt"
+        }
+    }
+
+    private fun clearCachedSubtitles() {
+        cachedSubtitleFiles.forEach { file ->
+            runCatching { if (file.exists()) file.delete() }
+        }
+        cachedSubtitleFiles.clear()
     }
 
     private fun closeActivePfd() {

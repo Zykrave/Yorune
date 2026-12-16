@@ -53,6 +53,7 @@ class VideoPlayerHolder(
     var activeLoadedUri: String? = null
     var activeLoadedSubUri: Uri? = null
     private var vlcLoadedUri: String? = null
+    private var vlcLoadedSubUri: Uri? = null
     private var lastOpenedUri: String? = null
     var autoFallbackForUri: String? = null
     var vlcFallbackForUri: String? = null
@@ -127,12 +128,18 @@ class VideoPlayerHolder(
 
     fun loadVlcIfNeeded(
         videoUri: String,
+        externalSubUri: Uri?,
         defaultStartPositionMs: Long,
         repeatLoop: Boolean,
         playbackSpeed: Float,
         onNewVideoStarted: () -> Unit = {}
     ): Boolean {
+        val controller = getOrCreateVlcController()
         if (vlcLoadedUri == videoUri && _vlcController != null) {
+            if (externalSubUri != null && vlcLoadedSubUri != externalSubUri) {
+                vlcLoadedSubUri = externalSubUri
+                controller.addExternalSubtitle(externalSubUri)
+            }
             return false
         }
         val isNewVideo = lastOpenedUri != videoUri
@@ -144,16 +151,20 @@ class VideoPlayerHolder(
             onNewVideoStarted()
         }
         vlcLoadedUri = videoUri
+        vlcLoadedSubUri = externalSubUri
         this.repeatLoop = repeatLoop
         this.playbackSpeed = playbackSpeed
-        val controller = getOrCreateVlcController()
         controller.load(Uri.parse(videoUri), defaultStartPositionMs.coerceAtLeast(0L))
+        if (externalSubUri != null) {
+            controller.addExternalSubtitle(externalSubUri)
+        }
         controller.setRate(playbackSpeed)
         return true
     }
 
     fun switchToVlcFallback(
         videoUri: String,
+        externalSubUri: Uri?,
         startPositionMs: Long,
         shouldPlay: Boolean
     ): LibVlcVideoController {
@@ -162,8 +173,12 @@ class VideoPlayerHolder(
         releaseVlcControllerOnly()
         _engine.value = VideoEngine.VLC
         vlcLoadedUri = videoUri
+        vlcLoadedSubUri = externalSubUri
         val controller = getOrCreateVlcController()
         controller.load(Uri.parse(videoUri), startPositionMs.coerceAtLeast(0L))
+        if (externalSubUri != null) {
+            controller.addExternalSubtitle(externalSubUri)
+        }
         controller.setRate(playbackSpeed)
         if (!shouldPlay) {
             controller.pause()
@@ -309,6 +324,7 @@ class VideoPlayerHolder(
         val existing = _vlcController
         _vlcController = null
         vlcLoadedUri = null
+        vlcLoadedSubUri = null
         existing?.release()
     }
 

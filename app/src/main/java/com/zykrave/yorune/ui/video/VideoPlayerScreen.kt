@@ -303,6 +303,8 @@ fun VideoPlayerScreen(
     val vlcVideoHeight by (activeVlcController?.videoHeight ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0) }).collectAsStateWithLifecycle()
     val vlcHasEnded by (activeVlcController?.hasEnded ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsStateWithLifecycle()
     val vlcError by (activeVlcController?.error ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsStateWithLifecycle()
+    val vlcAudioTracks by (activeVlcController?.audioTracks ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsStateWithLifecycle()
+    val vlcSubtitleTracks by (activeVlcController?.subtitleTracks ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsStateWithLifecycle()
 
     // Latest state snapshots for listeners & PiP BroadcastReceiver
     val latestVideo by rememberUpdatedState(video)
@@ -906,6 +908,7 @@ fun VideoPlayerScreen(
                     showChaptersSection = false
                     videoPlayerHolder.switchToVlcFallback(
                         videoUri = latestVideo.uri,
+                        externalSubUri = externalSubUri,
                         startPositionMs = resumePos,
                         shouldPlay = shouldPlay
                     )
@@ -993,17 +996,45 @@ fun VideoPlayerScreen(
         }
     }
 
+    LaunchedEffect(engine, vlcAudioTracks, vlcSubtitleTracks) {
+        if (engine == VideoEngine.VLC) {
+            audioTracks = vlcAudioTracks.map { t ->
+                SelectableTrack(
+                    id = "vlc_a_${t.id}",
+                    label = t.label,
+                    group = null,
+                    trackIndex = t.id,
+                    selected = t.selected
+                )
+            }
+            val anySubSelected = vlcSubtitleTracks.any { it.selected }
+            subtitleTracks = buildList {
+                add(SelectableTrack("off", "Off", null, -1, selected = !anySubSelected))
+                vlcSubtitleTracks.forEach { t ->
+                    add(
+                        SelectableTrack(
+                            id = "vlc_s_${t.id}",
+                            label = t.label,
+                            group = null,
+                            trackIndex = t.id,
+                            selected = t.selected
+                        )
+                    )
+                }
+            }
+        }
+    }
+
     LaunchedEffect(video.uri, externalSubUri, activePlayer, engine) {
         val targetEngine = videoPlayerHolder.prepareEngineForVideo(video.uri, video.title)
         val defaultStartMs = (initialPositionOverrideMs ?: video.lastPositionMs).coerceAtLeast(0L)
 
         if (targetEngine == VideoEngine.VLC) {
-            audioTracks = emptyList()
-            subtitleTracks = emptyList()
             showChaptersSection = false
             viewModel.chapterSkipTracker.onVideoStarted(video.uri, defaultStartMs)
             val loaded = videoPlayerHolder.loadVlcIfNeeded(
                 videoUri = video.uri,
+                externalSubUri = externalSubUri,
                 defaultStartPositionMs = defaultStartMs,
                 repeatLoop = repeatLoop,
                 playbackSpeed = playbackSpeed,
@@ -1965,6 +1996,16 @@ fun VideoPlayerScreen(
                 val next = hiddenCtrls.toMutableSet()
                 if (show) next.remove(key) else next.add(key)
                 viewModel.updateSettings { it.copy(videoHiddenControlsCsv = next.joinToString(",")) }
+            },
+            onSelectAudioTrack = if (engine == VideoEngine.VLC) {
+                { track -> videoPlayerHolder.vlcController?.selectAudioTrack(track.trackIndex) }
+            } else {
+                null
+            },
+            onSelectSubtitleTrack = if (engine == VideoEngine.VLC) {
+                { track -> videoPlayerHolder.vlcController?.selectSubtitleTrack(track.trackIndex) }
+            } else {
+                null
             }
         )
     }
