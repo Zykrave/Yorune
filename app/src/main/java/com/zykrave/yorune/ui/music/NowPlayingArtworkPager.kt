@@ -45,6 +45,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -341,7 +343,8 @@ fun NowPlayingArtworkPager(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val effectiveRotation = artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
+    val isVinylNight = playerLayout == PlayerLayoutStyle.VINYL_NIGHT
+    val effectiveRotation = !isVinylNight && artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
 
     // Optional vinyl spin only when enabled, playing, visible, foregrounded, and motion allowed.
     // Kept as State<Float>? and read strictly inside graphicsLayer to prevent 60fps recomposition.
@@ -365,8 +368,30 @@ fun NowPlayingArtworkPager(
         null
     }
 
-    val useEdgeToEdgeHero = immersiveHero && !effectiveRotation
+    // Pause-preserving spin angle for VINYL_NIGHT: stops immediately when paused and resumes from the same angle.
+    var vinylSpinAngle by remember { mutableFloatStateOf(0f) }
+    val isVinylSpinning = isVinylNight &&
+        isPlaying &&
+        isVisible &&
+        isLifecycleResumed &&
+        !reducedMotion &&
+        !isLowPerformance &&
+        extras.enableComplexAnimations
+
+    LaunchedEffect(isVinylSpinning) {
+        if (!isVinylSpinning) return@LaunchedEffect
+        var lastFrameMs = withFrameMillis { it }
+        while (true) {
+            val nowMs = withFrameMillis { it }
+            val deltaMs = (nowMs - lastFrameMs).coerceIn(0L, 100L)
+            lastFrameMs = nowMs
+            vinylSpinAngle = (vinylSpinAngle + (deltaMs * 360f / 24_000f)) % 360f
+        }
+    }
+
+    val useEdgeToEdgeHero = immersiveHero && !effectiveRotation && !isVinylNight
     val canUseNeighborBlur = !useEdgeToEdgeHero &&
+        !isVinylNight &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         !isLowPerformance &&
         enableBlur &&
@@ -400,6 +425,7 @@ fun NowPlayingArtworkPager(
                 PlayerLayoutStyle.ARTWORK_FOCUS -> 0.74f
                 PlayerLayoutStyle.COMPACT_STUDIO -> 0.64f
                 PlayerLayoutStyle.SIDE_PEEK -> 0.72f
+                PlayerLayoutStyle.VINYL_NIGHT -> 0.80f
                 else -> 0.71f
             }
             val idealArtSize = viewportWidth * widthRatio
@@ -409,7 +435,11 @@ fun NowPlayingArtworkPager(
             val targetPeek = viewportWidth * NEIGHBOR_PEEK_WIDTH_FRACTION
             // Account for the 0.85f neighbor scale shrinking its edge inward by 7.5% of artSize
             val neighborScaleInset = artSize * ((1f - NEIGHBOR_SCALE) / 2f)
-            val pageSpacing = if (useEdgeToEdgeHero) 0.dp else (horizontalPadding - targetPeek - neighborScaleInset).coerceAtLeast(0.dp)
+            val pageSpacing = when {
+                useEdgeToEdgeHero -> 0.dp
+                isVinylNight -> viewportWidth
+                else -> (horizontalPadding - targetPeek - neighborScaleInset).coerceAtLeast(0.dp)
+            }
 
             HorizontalPager(
                 state = pagerState,
@@ -480,37 +510,47 @@ fun NowPlayingArtworkPager(
                         )
 
                     if (isCenterSlot) {
-                        // Smooth transition when the track changes via buttons, notification, or auto-advance
-                        AnimatedContent(
-                            targetState = entry.track?.uri to entry.track?.artworkUri,
-                            transitionSpec = {
-                                val fadeInMs = CreamInkMotion.scaledDurationMs(240, extras.animationSpeed)
-                                val fadeOutMs = CreamInkMotion.scaledDurationMs(200, extras.animationSpeed)
-                                if (lastChangeWasSwipe) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else if (reducedMotion) {
-                                    fadeIn(tween(fadeInMs)) togetherWith fadeOut(tween(fadeOutMs))
-                                } else {
-                                    (fadeIn(tween(fadeInMs, easing = FastOutSlowInEasing)) +
-                                        scaleIn(initialScale = 0.96f, animationSpec = tween(fadeInMs, easing = FastOutSlowInEasing))) togetherWith
-                                        (fadeOut(tween(fadeOutMs)) +
-                                            scaleOut(targetScale = 0.98f, animationSpec = tween(fadeOutMs)))
-                                }
-                            },
-                            label = "now_playing_artwork_transition",
-                            modifier = Modifier.fillMaxSize()
-                        ) { (_, artworkUri) ->
-                            MediaArtworkBox(
-                                artworkUri = artworkUri,
+                        if (isVinylNight) {
+                            VinylNightDisc(
+                                artworkUri = entry.track?.artworkUri,
                                 contentDescription = entry.track?.title ?: "Album Artwork",
-                                cornerRadius = cornerRadius,
-                                decodeSizePx = maxArtworkPx,
-                                crossfade = false,
-                                placeholderIconSize = 58.dp,
-                                modifier = artworkModifier
+                                maxArtworkPx = maxArtworkPx,
+                                rotationProvider = { vinylSpinAngle },
+                                modifier = Modifier.fillMaxSize()
                             )
+                        } else {
+                            // Smooth transition when the track changes via buttons, notification, or auto-advance
+                            AnimatedContent(
+                                targetState = entry.track?.uri to entry.track?.artworkUri,
+                                transitionSpec = {
+                                    val fadeInMs = CreamInkMotion.scaledDurationMs(240, extras.animationSpeed)
+                                    val fadeOutMs = CreamInkMotion.scaledDurationMs(200, extras.animationSpeed)
+                                    if (lastChangeWasSwipe) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else if (reducedMotion) {
+                                        fadeIn(tween(fadeInMs)) togetherWith fadeOut(tween(fadeOutMs))
+                                    } else {
+                                        (fadeIn(tween(fadeInMs, easing = FastOutSlowInEasing)) +
+                                            scaleIn(initialScale = 0.96f, animationSpec = tween(fadeInMs, easing = FastOutSlowInEasing))) togetherWith
+                                            (fadeOut(tween(fadeOutMs)) +
+                                                scaleOut(targetScale = 0.98f, animationSpec = tween(fadeOutMs)))
+                                    }
+                                },
+                                label = "now_playing_artwork_transition",
+                                modifier = Modifier.fillMaxSize()
+                            ) { (_, artworkUri) ->
+                                MediaArtworkBox(
+                                    artworkUri = artworkUri,
+                                    contentDescription = entry.track?.title ?: "Album Artwork",
+                                    cornerRadius = cornerRadius,
+                                    decodeSizePx = maxArtworkPx,
+                                    crossfade = false,
+                                    placeholderIconSize = 58.dp,
+                                    modifier = artworkModifier
+                                )
+                            }
                         }
-                    } else {
+                    } else if (!isVinylNight) {
                         // Side preview: downscaled cached bitmap + pre-blurred 64px bitmap crossfade (zero runtime RenderEffect blur)
                         MediaArtworkBox(
                             artworkUri = entry.track?.artworkUri,

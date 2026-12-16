@@ -180,9 +180,10 @@ fun NowPlayingScreen(
     val resolvedDurationMs = playbackState.durationMs.takeIf { it > 0L } ?: liveTrack?.durationMs ?: 0L
     val isLyricsFirstMode = settings.playerLayout == PlayerLayoutStyle.LYRICS_FIRST && parsedLyrics.isNotEmpty()
     val isSidePeekMode = settings.playerLayout == PlayerLayoutStyle.SIDE_PEEK
+    val isVinylNightMode = settings.playerLayout == PlayerLayoutStyle.VINYL_NIGHT
 
     // Ensure status bar icons stay light & legible over the dark top hero scrim on any artwork
-    CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode)
+    CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode && !isVinylNightMode)
 
     Box(
         modifier = Modifier
@@ -197,9 +198,10 @@ fun NowPlayingScreen(
                 PlayerLayoutStyle.ARTWORK_FOCUS -> if (isCompactHeight) 0.48f else 0.52f
                 PlayerLayoutStyle.COMPACT_STUDIO -> if (isCompactHeight) 0.36f else 0.40f
                 PlayerLayoutStyle.SIDE_PEEK -> if (isCompactHeight) 0.36f else 0.43f
+                PlayerLayoutStyle.VINYL_NIGHT -> if (isCompactHeight) 0.36f else 0.44f
                 else -> if (isCompactHeight) 0.43f else 0.47f
             }
-            val heroArtHeight = if (isSidePeekMode) {
+            val heroArtHeight = if (isSidePeekMode || isVinylNightMode) {
                 (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
             } else {
                 (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
@@ -323,7 +325,7 @@ fun NowPlayingScreen(
                                 .padding(end = 6.dp)
                         )
                     }
-                } else if (isSidePeekMode) {
+                } else if (isSidePeekMode || isVinylNightMode) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -421,6 +423,16 @@ fun NowPlayingScreen(
                             onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
                             modifier = Modifier.fillMaxWidth()
                         )
+                        if (isVinylNightMode) {
+                            VinylTonearm(
+                                isPlaying = playbackState.isPlaying,
+                                reducedMotion = settings.reducedMotion,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(end = 20.dp)
+                                    .size(width = 112.dp, height = 140.dp)
+                            )
+                        }
                     }
                 } else {
                     Box(
@@ -2008,6 +2020,39 @@ private fun LayoutSchematicPreview(
                             .height(34.dp)
                             .clip(RoundedCornerShape(4.dp))
                             .background(blockColor.copy(alpha = 0.08f))
+                    )
+                }
+            }
+            PlayerLayoutStyle.VINYL_NIGHT -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(blockColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(lineColor)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(end = 14.dp, top = 2.dp)
+                            .width(3.dp)
+                            .height(22.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(accent.copy(alpha = 0.8f))
                     )
                 }
             }
