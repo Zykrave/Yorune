@@ -214,6 +214,16 @@ Yorune is open source, and forks are welcome. If you fork Yorune or reuse its co
 
 The [LICENSE](LICENSE) and [NOTICE](NOTICE) files set the full terms.
 
+### Third-party notices
+
+- **libVLC for Android (`org.videolan.android:libvlc-all`), version 3.7.8**
+  - **Copyright:** VideoLAN and the VLC authors
+  - **License:** GNU Lesser General Public License, version 2.1 or later (LGPL-2.1+)
+  - libVLC is used as a separate shared native library and is not modified by Yorune. You may replace it with your own build of libVLC.
+  - **libVLC source:** [code.videolan.org/videolan/vlc-android](https://code.videolan.org/videolan/vlc-android) ([videolan.org/vlc/libvlc.html](https://www.videolan.org/vlc/libvlc.html))
+  - **LGPL-2.1 text:** [gnu.org/licenses/old-licenses/lgpl-2.1.html](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html)
+  - **Yorune source:** [github.com/Zykrave/Yorune](https://github.com/Zykrave/Yorune)
+
 ---
 
 ## 🐞 Feedback

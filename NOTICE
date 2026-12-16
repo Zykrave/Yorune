@@ -16,3 +16,15 @@ The names "Yorune" and "Zykrave", and the Yorune logo and icons, are
 not licensed for use as the name, branding or icon of any derivative
 app. Forks must use their own name and logo, and must not suggest that
 they are the official Yorune app or are endorsed by Zykrave.
+
+Third-party libraries:
+
+libVLC for Android (org.videolan.android:libvlc-all), version 3.7.8
+Copyright: VideoLAN and the VLC authors
+License: GNU Lesser General Public License, version 2.1 or later (LGPL-2.1+)
+libVLC is used as a separate shared native library and is not modified by
+Yorune. You may replace it with your own build of libVLC.
+Official libVLC / VideoLAN source: https://code.videolan.org/videolan/vlc-android
+libVLC project page: https://www.videolan.org/vlc/libvlc.html
+LGPL-2.1 license text: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Yorune source repository: https://github.com/Zykrave/Yorune
