@@ -222,7 +222,7 @@ object EmbeddedLyricsReader {
             val blockLen = ((blockHeader[1].toInt() and 0xFF) shl 16) or
                 ((blockHeader[2].toInt() and 0xFF) shl 8) or
                 (blockHeader[3].toInt() and 0xFF)
-            if (blockLen < 0 || blockLen > MAX_TAG_BYTES) return null
+            if (blockLen > MAX_TAG_BYTES) return null
 
             if (blockType == 4) {
                 val commentBytes = readExact(input, blockLen) ?: return null
@@ -240,8 +240,9 @@ object EmbeddedLyricsReader {
         var packetIndex = 0
         val currentPacket = ByteArrayOutputStream()
         var pagesRead = 0
+        var totalBytesRead = 0
 
-        while (pagesRead < MAX_OGG_PAGES) {
+        while (pagesRead < MAX_OGG_PAGES && totalBytesRead < MAX_TAG_BYTES) {
             val pageHeader = readExact(input, 27) ?: break
             if (pageHeader[0] != 'O'.code.toByte() ||
                 pageHeader[1] != 'g'.code.toByte() ||
@@ -251,14 +252,23 @@ object EmbeddedLyricsReader {
                 break
             }
             pagesRead++
+            totalBytesRead += 27
+            val headerType = pageHeader[5].toInt() and 0xFF
+            val isContinued = (headerType and 0x01) != 0
+            if (currentPacket.size() > 0 && !isContinued) {
+                currentPacket.reset()
+            }
+
             val numSegments = pageHeader[26].toInt() and 0xFF
             val segTable = readExact(input, numSegments) ?: break
+            totalBytesRead += numSegments
             var pageBodySize = 0
             for (s in segTable) {
                 pageBodySize += (s.toInt() and 0xFF)
             }
-            if (pageBodySize < 0 || pageBodySize > MAX_TAG_BYTES) break
+            if (pageBodySize > MAX_TAG_BYTES || totalBytesRead + pageBodySize > MAX_TAG_BYTES) break
             val pageBody = readExact(input, pageBodySize) ?: break
+            totalBytesRead += pageBodySize
 
             var offset = 0
             for (seg in segTable) {
@@ -271,7 +281,13 @@ object EmbeddedLyricsReader {
                 if (segLen < 255) {
                     val packet = currentPacket.toByteArray()
                     currentPacket.reset()
-                    if (packetIndex == 1) {
+                    if (packetIndex == 0) {
+                        val isOpus = packet.size >= 8 &&
+                            String(packet, 0, 8, Charsets.ISO_8859_1) == "OpusHead"
+                        val isVorbis = packet.size >= 7 && packet[0] == 1.toByte() &&
+                            String(packet, 1, 6, Charsets.ISO_8859_1) == "vorbis"
+                        if (!isOpus && !isVorbis) return null
+                    } else if (packetIndex == 1) {
                         val commentOffset = when {
                             packet.size >= 7 && packet[0] == 3.toByte() &&
                                 String(packet, 1, 6, Charsets.ISO_8859_1) == "vorbis" -> 7
@@ -285,7 +301,6 @@ object EmbeddedLyricsReader {
                         return null
                     }
                     packetIndex++
-                    if (packetIndex > 1) return null
                 }
             }
         }
@@ -317,13 +332,19 @@ object EmbeddedLyricsReader {
                 val eq = entry.indexOf('=')
                 if (eq > 0) {
                     val key = entry.substring(0, eq).uppercase()
-                    if (key == "LYRICS" || key == "UNSYNCEDLYRICS") {
+                    if (key == "LYRICS" ||
+                        key == "UNSYNCEDLYRICS" ||
+                        key == "UNSYNCED LYRICS" ||
+                        key == "SYNCEDLYRICS"
+                    ) {
                         val value = entry.substring(eq + 1)
                             .replace("\r\n", "\n")
                             .replace("\r", "\n")
                             .trim()
                         if (value.isNotEmpty()) {
-                            if (LyricsParser.isSynced(LyricsParser.parse(value))) {
+                            val isSyncedValue = key == "SYNCEDLYRICS" ||
+                                LyricsParser.isSynced(LyricsParser.parse(value))
+                            if (isSyncedValue) {
                                 if (synced == null) synced = value
                             } else if (plain == null) {
                                 plain = value
