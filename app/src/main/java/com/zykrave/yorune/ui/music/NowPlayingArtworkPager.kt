@@ -341,10 +341,12 @@ fun NowPlayingArtworkPager(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val effectiveRotation = artworkRotation && playerLayout != PlayerLayoutStyle.SIDE_PEEK
+
     // Optional vinyl spin only when enabled, playing, visible, foregrounded, and motion allowed.
     // Kept as State<Float>? and read strictly inside graphicsLayer to prevent 60fps recomposition.
     val spinState: State<Float>? = if (
-        artworkRotation &&
+        effectiveRotation &&
         isPlaying &&
         isVisible &&
         isLifecycleResumed &&
@@ -363,14 +365,14 @@ fun NowPlayingArtworkPager(
         null
     }
 
-    val useEdgeToEdgeHero = immersiveHero && !artworkRotation
+    val useEdgeToEdgeHero = immersiveHero && !effectiveRotation
     val canUseNeighborBlur = !useEdgeToEdgeHero &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
         !isLowPerformance &&
         enableBlur &&
         extras.enableBlur
     val cornerRadius = when {
-        artworkRotation -> 999.dp
+        effectiveRotation -> 999.dp
         useEdgeToEdgeHero -> 0.dp
         else -> extras.modalRadius
     }
@@ -397,6 +399,7 @@ fun NowPlayingArtworkPager(
             val widthRatio = when (playerLayout) {
                 PlayerLayoutStyle.ARTWORK_FOCUS -> 0.74f
                 PlayerLayoutStyle.COMPACT_STUDIO -> 0.64f
+                PlayerLayoutStyle.SIDE_PEEK -> 0.72f
                 else -> 0.71f
             }
             val idealArtSize = viewportWidth * widthRatio
@@ -459,7 +462,7 @@ fun NowPlayingArtworkPager(
                     val artworkModifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (effectiveParallax || (isCenterSlot && artworkRotation)) {
+                            if (effectiveParallax || (isCenterSlot && effectiveRotation)) {
                                 Modifier.graphicsLayer {
                                     if (effectiveParallax) {
                                         val rawOffset = parallaxOffsetPx().coerceAtLeast(0f)
@@ -467,7 +470,7 @@ fun NowPlayingArtworkPager(
                                         scaleX = 1.04f
                                         scaleY = 1.04f
                                     }
-                                    if (isCenterSlot && artworkRotation) {
+                                    if (isCenterSlot && effectiveRotation) {
                                         rotationZ = spinState?.value ?: 0f
                                     }
                                 }

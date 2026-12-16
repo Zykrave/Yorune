@@ -179,9 +179,10 @@ fun NowPlayingScreen(
     val isLowPerformance = perfTier.tier == PerformanceMode.LOW || settings.lowRamMode
     val resolvedDurationMs = playbackState.durationMs.takeIf { it > 0L } ?: liveTrack?.durationMs ?: 0L
     val isLyricsFirstMode = settings.playerLayout == PlayerLayoutStyle.LYRICS_FIRST && parsedLyrics.isNotEmpty()
+    val isSidePeekMode = settings.playerLayout == PlayerLayoutStyle.SIDE_PEEK
 
     // Ensure status bar icons stay light & legible over the dark top hero scrim on any artwork
-    CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode)
+    CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode)
 
     Box(
         modifier = Modifier
@@ -195,9 +196,14 @@ fun NowPlayingScreen(
             val artHeightRatio = when (settings.playerLayout) {
                 PlayerLayoutStyle.ARTWORK_FOCUS -> if (isCompactHeight) 0.48f else 0.52f
                 PlayerLayoutStyle.COMPACT_STUDIO -> if (isCompactHeight) 0.36f else 0.40f
+                PlayerLayoutStyle.SIDE_PEEK -> if (isCompactHeight) 0.36f else 0.43f
                 else -> if (isCompactHeight) 0.43f else 0.47f
             }
-            val heroArtHeight = (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
+            val heroArtHeight = if (isSidePeekMode) {
+                (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
+            } else {
+                (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
+            }
             val sectionGap = if (isCompactHeight) 12.dp else 16.dp
             val contentWidthModifier = Modifier
                 .fillMaxWidth()
@@ -315,6 +321,105 @@ fun NowPlayingScreen(
                             modifier = Modifier
                                 .align(Alignment.CenterEnd)
                                 .padding(end = 6.dp)
+                        )
+                    }
+                } else if (isSidePeekMode) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(top = 4.dp)
+                            .then(headerDragModifier)
+                            .testTag("now_playing_header_drag_zone"),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(vertical = 4.dp)
+                                .size(width = 36.dp, height = 4.dp)
+                                .clip(RoundedCornerShape(extras.smallRadius))
+                                .background(colors.hairline)
+                                .semantics { contentDescription = dragHandleCd }
+                        )
+                        Row(
+                            modifier = contentWidthModifier,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CreamInkBackIconPlate(
+                                onClick = onCollapse,
+                                icon = YoruneIcons.KeyboardArrowDown,
+                                contentDescription = "Collapse player",
+                                modifier = Modifier.testTag("now_playing_collapse")
+                            )
+                            Text(
+                                text = playbackState.activeAudioOutput,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.mutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Box {
+                                CreamInkPlainIconButton(
+                                    icon = YoruneIcons.MoreVert,
+                                    contentDescription = "More options",
+                                    onClick = { showMoreMenu = true },
+                                    tint = colors.onBackground,
+                                    modifier = Modifier.testTag("now_playing_more")
+                                )
+                                NowPlayingOverflowMenu(
+                                    expanded = showMoreMenu,
+                                    onDismiss = { showMoreMenu = false },
+                                    currentLayout = settings.playerLayout,
+                                    liveTrack = liveTrack,
+                                    onOpenLayoutPicker = { showLayoutSheet = true },
+                                    onOpenAudioOutput = { showAudioOutputDialog = true },
+                                    onShareTrack = { track ->
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent.createChooser(
+                                                    viewModel.fileManager.buildShareIntent(Uri.parse(track.uri), track.mimeType),
+                                                    "Share Track"
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 14.dp))
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(artworkDragModifier)
+                            .testTag("now_playing_artwork_drag_zone"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        NowPlayingArtworkPager(
+                            previousTrack = playbackState.previousTrack,
+                            currentTrack = liveTrack,
+                            nextTrack = playbackState.nextTrack,
+                            currentQueueIndex = playbackState.currentIndex,
+                            isPlaying = playbackState.isPlaying,
+                            isVisible = isVisible,
+                            playerLayout = settings.playerLayout,
+                            artworkRotation = false,
+                            reducedMotion = settings.reducedMotion,
+                            isLowPerformance = isLowPerformance,
+                            enableBlur = perfTier.enableBlur,
+                            maxArtworkPx = perfTier.maxArtworkPx,
+                            maxArtHeightDp = heroArtHeight,
+                            immersiveHero = false,
+                            parallaxEnabled = false,
+                            parallaxOffsetPx = { 0f },
+                            onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                            onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                            onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                            onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 } else {
@@ -1874,6 +1979,37 @@ private fun LayoutSchematicPreview(
                         .background(blockColor)
                 )
                 Spacer(modifier = Modifier.height(4.dp))
+            }
+            PlayerLayoutStyle.SIDE_PEEK -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(blockColor.copy(alpha = 0.08f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(blockColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(10.dp)
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(blockColor.copy(alpha = 0.08f))
+                    )
+                }
             }
             else -> {
                 Box(

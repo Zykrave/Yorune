@@ -35,7 +35,8 @@ enum class PlayerLayoutStyle(val label: String) {
     CREAM_BALANCED("Cream Ink Balanced"),
     ARTWORK_FOCUS("Artwork Focus"),
     COMPACT_STUDIO("Compact Studio"),
-    LYRICS_FIRST("Lyrics First")
+    LYRICS_FIRST("Lyrics First"),
+    SIDE_PEEK("Side Peek")
 }
 
 enum class LyricsDisplayMode(val label: String) {
