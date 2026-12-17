@@ -45,6 +45,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +79,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Outline
@@ -641,6 +644,119 @@ fun rememberYoruneOpeningProgress(
         }
     }
     return { progress.value }
+}
+
+private fun GraphicsLayerScope.applyYoruneEdgeFade(
+    itemTop: Float,
+    itemHeight: Float,
+    visibleTop: Float,
+    visibleBottom: Float,
+    strength: Int
+) {
+    val visibleHeight = (visibleBottom - visibleTop).coerceAtLeast(1f)
+    val baseZone = minOf(120.dp.toPx(), visibleHeight * 0.25f)
+    val zone = maxOf(baseZone, itemHeight * 0.60f).coerceAtLeast(1f)
+    val centerY = itemTop + itemHeight * 0.5f
+    val nearestDist = minOf(centerY - visibleTop, visibleBottom - centerY)
+    val rawEdge = ((zone - nearestDist) / zone).coerceIn(0f, 1f)
+    if (rawEdge <= 0f) {
+        alpha = 1f
+        scaleX = 1f
+        scaleY = 1f
+        translationX = 0f
+        return
+    }
+    val edge = rawEdge * rawEdge * (3f - 2f * rawEdge)
+    val minAlpha: Float
+    val minScale: Float
+    val maxSwayDp: Float
+    when (strength) {
+        0 -> {
+            minAlpha = 0.60f
+            minScale = 0.97f
+            maxSwayDp = 4f
+        }
+        2 -> {
+            minAlpha = 0.15f
+            minScale = 0.90f
+            maxSwayDp = 12f
+        }
+        else -> {
+            minAlpha = 0.35f
+            minScale = 0.94f
+            maxSwayDp = 8f
+        }
+    }
+    alpha = (1f + (minAlpha - 1f) * edge).coerceIn(minAlpha, 1f)
+    val scale = 1f + (minScale - 1f) * edge
+    scaleX = scale
+    scaleY = scale
+    transformOrigin = TransformOrigin.Center
+    translationX = sin(centerY / 90.dp.toPx()) * maxSwayDp.dp.toPx() * edge
+}
+
+/**
+ * Water-like edge fade/scale/sway applied purely in [graphicsLayer] for [LazyListState] items.
+ * Does nothing at all (no graphicsLayer) when `motionEdgeFadeOn` or [enabled] is false.
+ */
+@Composable
+fun Modifier.yoruneEdgeFade(
+    itemKey: Any,
+    listState: LazyListState,
+    enabled: Boolean = true
+): Modifier {
+    val extras = LocalYoruneExtras.current
+    if (!enabled || !extras.motionEdgeFadeOn) return this
+    val strength = extras.edgeFadeStrength
+    return this.graphicsLayer {
+        val layoutInfo = listState.layoutInfo
+        val items = layoutInfo.visibleItemsInfo
+        for (i in items.indices) {
+            val info = items[i]
+            if (info.key == itemKey) {
+                applyYoruneEdgeFade(
+                    itemTop = info.offset.toFloat(),
+                    itemHeight = info.size.toFloat(),
+                    visibleTop = (layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding).toFloat(),
+                    visibleBottom = (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding).toFloat(),
+                    strength = strength
+                )
+                break
+            }
+        }
+    }
+}
+
+/**
+ * Water-like edge fade/scale/sway applied purely in [graphicsLayer] for [LazyGridState] items.
+ * Does nothing at all (no graphicsLayer) when `motionEdgeFadeOn` or [enabled] is false.
+ */
+@Composable
+fun Modifier.yoruneEdgeFade(
+    itemKey: Any,
+    gridState: LazyGridState,
+    enabled: Boolean = true
+): Modifier {
+    val extras = LocalYoruneExtras.current
+    if (!enabled || !extras.motionEdgeFadeOn) return this
+    val strength = extras.edgeFadeStrength
+    return this.graphicsLayer {
+        val layoutInfo = gridState.layoutInfo
+        val items = layoutInfo.visibleItemsInfo
+        for (i in items.indices) {
+            val info = items[i]
+            if (info.key == itemKey) {
+                applyYoruneEdgeFade(
+                    itemTop = info.offset.y.toFloat(),
+                    itemHeight = info.size.height.toFloat(),
+                    visibleTop = (layoutInfo.viewportStartOffset + layoutInfo.beforeContentPadding).toFloat(),
+                    visibleBottom = (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding).toFloat(),
+                    strength = strength
+                )
+                break
+            }
+        }
+    }
 }
 
 /**

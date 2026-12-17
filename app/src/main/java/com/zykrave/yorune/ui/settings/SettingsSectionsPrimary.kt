@@ -410,6 +410,29 @@ fun AppearanceSubScreen(
                     enabled = settings.motionMaster,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionArtScale = v) } }
                 )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Edge fade while scrolling",
+                    subtitle = "Items fade and float at the top and bottom edges. Uses more battery. Best for fast phones.",
+                    checked = settings.motionEdgeFade,
+                    enabled = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionEdgeFade = v) } }
+                )
+                SettingsDivider()
+                SettingsChoiceChipsRow(
+                    title = "Strength",
+                    options = listOf(0, 1, 2),
+                    selected = if (settings.motionEdgeFadeStrength in 0..2) settings.motionEdgeFadeStrength else 1,
+                    labelProvider = {
+                        when (it) {
+                            0 -> "Soft"
+                            2 -> "Strong"
+                            else -> "Medium"
+                        }
+                    },
+                    onSelect = { s -> viewModel.updateSettings { it.copy(motionEdgeFadeStrength = s) } },
+                    enabled = settings.motionMaster && settings.motionEdgeFade
+                )
                 if (settings.reducedMotion || extras.isLowPerformance) {
                     SettingsDivider()
                     Text(

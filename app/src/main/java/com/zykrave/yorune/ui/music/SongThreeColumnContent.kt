@@ -51,6 +51,7 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 
@@ -68,7 +69,8 @@ fun SongThreeColumnContent(
     gridState: LazyGridState = rememberLazyGridState(),
     emptyMessage: String = "No songs yet",
     onPickSafFolder: (() -> Unit)? = null,
-    entranceListKey: Any = "song_three_col"
+    entranceListKey: Any = "song_three_col",
+    edgeFade: Boolean = false
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
@@ -135,6 +137,11 @@ fun SongThreeColumnContent(
 
             Column(
                 modifier = Modifier
+                    .yoruneEdgeFade(
+                        itemKey = track.uri,
+                        gridState = gridState,
+                        enabled = edgeFade
+                    )
                     .yoruneItemEntrance(
                         state = entranceState,
                         itemKey = track.uri,

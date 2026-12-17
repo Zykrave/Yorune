@@ -270,6 +270,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         keywords = listOf("album", "art", "scale", "parallax", "scroll", "motion")
     ),
     SettingsSearchEntry(
+        id = "motion_edge_fade",
+        title = "Edge fade while scrolling",
+        subtitle = "Items fade and float smoothly at the top and bottom edges",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("fade", "edge", "scroll", "float", "water", "animation", "strength")
+    ),
+    SettingsSearchEntry(
         id = "song_view_style",
         title = "Song view style",
         subtitle = "Choose how songs are displayed in the Music tab",

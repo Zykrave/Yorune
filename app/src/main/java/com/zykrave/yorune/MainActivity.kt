@@ -195,6 +195,8 @@ class MainActivity : ComponentActivity() {
                 motionItemEntranceOnScroll = settings.motionItemEntranceOnScroll,
                 motionTopBar = settings.motionTopBar,
                 motionArtScale = settings.motionArtScale,
+                motionEdgeFade = settings.motionEdgeFade,
+                motionEdgeFadeStrength = settings.motionEdgeFadeStrength,
                 dynamicArtworkAccent = dynamicArtworkColor,
                 customAccentColor = settings.activeCustomAccentFor(isDark)?.let { Color(it) }
             ) {

@@ -500,6 +500,7 @@ fun <T> SettingsChoiceChipsRow(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    enabled: Boolean = true,
     chipTestTag: ((T) -> String)? = null
 ) {
     val colors = LocalYoruneColors.current
@@ -513,7 +514,7 @@ fun <T> SettingsChoiceChipsRow(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = colors.onSurface,
+                color = if (enabled) colors.onSurface else colors.mutedText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -539,6 +540,7 @@ fun <T> SettingsChoiceChipsRow(
                 FilterChip(
                     selected = isSelected,
                     onClick = { onSelect(option) },
+                    enabled = enabled,
                     label = {
                         Text(
                             text = labelProvider(option),
@@ -553,7 +555,7 @@ fun <T> SettingsChoiceChipsRow(
                     border = yoruneFilterChipBorder(selected = isSelected),
                     modifier = Modifier
                         .heightIn(min = CreamInkChipMinHeight)
-                        .yorunePressScale(chipInteractionSource, pressedScale = 0.96f)
+                        .yorunePressScale(chipInteractionSource, pressedScale = 0.96f, enabled = enabled)
                         .let { if (tag != null) it.testTag(tag) else it }
                 )
             }

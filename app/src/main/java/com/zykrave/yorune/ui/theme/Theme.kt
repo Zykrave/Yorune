@@ -106,7 +106,9 @@ data class YoruneThemeExtras(
     val motionItemEntranceOn: Boolean = false,
     val motionItemEntranceOnScrollOn: Boolean = false,
     val motionTopBarOn: Boolean = false,
-    val motionArtScaleOn: Boolean = false
+    val motionArtScaleOn: Boolean = false,
+    val motionEdgeFadeOn: Boolean = false,
+    val edgeFadeStrength: Int = 1
 )
 
 /**
@@ -468,6 +470,8 @@ fun YoruneTheme(
     motionItemEntranceOnScroll: Boolean = false,
     motionTopBar: Boolean = false,
     motionArtScale: Boolean = false,
+    motionEdgeFade: Boolean = false,
+    motionEdgeFadeStrength: Int = 1,
     dynamicArtworkAccent: Color? = null,
     customAccentColor: Color? = null,
     content: @Composable () -> Unit
@@ -519,7 +523,9 @@ fun YoruneTheme(
         motionItemEntrance,
         motionItemEntranceOnScroll,
         motionTopBar,
-        motionArtScale
+        motionArtScale,
+        motionEdgeFade,
+        motionEdgeFadeStrength
     ) {
         val effectiveComplex = enableComplexAnimations && !isLowPerformance
         val baseMotion = motionMaster && !reducedMotion && !isLowPerformance
@@ -545,7 +551,9 @@ fun YoruneTheme(
             motionItemEntranceOn = motionItemEntrance && baseMotion,
             motionItemEntranceOnScrollOn = motionItemEntranceOnScroll && motionItemEntrance && baseMotion && effectiveComplex,
             motionTopBarOn = motionTopBar && baseMotion,
-            motionArtScaleOn = motionArtScale && baseMotion && effectiveComplex
+            motionArtScaleOn = motionArtScale && baseMotion && effectiveComplex,
+            motionEdgeFadeOn = motionEdgeFade && baseMotion && effectiveComplex,
+            edgeFadeStrength = if (motionEdgeFadeStrength in 0..2) motionEdgeFadeStrength else 1
         )
     }
     val typography = remember(fontChoice) { createYoruneTypography(fontChoice) }

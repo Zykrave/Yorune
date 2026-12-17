@@ -124,6 +124,7 @@ import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
@@ -542,7 +543,8 @@ fun MusicLibraryScreen(
                                 topPadding = expandedContentTopPadding,
                                 bottomPadding = bottomPadding,
                                 onTrackClick = { idx -> viewModel.playback.playTrackList(list, idx) },
-                                entranceListKey = songEntranceKey
+                                entranceListKey = songEntranceKey,
+                                edgeFade = true
                             )
                             SongViewStyle.THREE_COLUMN -> SongThreeColumnContent(
                                 tracks = list,
@@ -558,7 +560,8 @@ fun MusicLibraryScreen(
                                 topPadding = expandedContentTopPadding,
                                 gridState = songsGridState,
                                 onPickSafFolder = onPickSafFolder,
-                                entranceListKey = songEntranceKey
+                                entranceListKey = songEntranceKey,
+                                edgeFade = true
                             )
                             SongViewStyle.MOSAIC -> SongMosaicContent(
                                 tracks = list,
@@ -574,7 +577,8 @@ fun MusicLibraryScreen(
                                 topPadding = expandedContentTopPadding,
                                 listState = songsListState,
                                 onPickSafFolder = onPickSafFolder,
-                                entranceListKey = songEntranceKey
+                                entranceListKey = songEntranceKey,
+                                edgeFade = true
                             )
                             SongViewStyle.COVER_FLOW -> SongCoverFlowContent(
                                 tracks = list,
@@ -627,7 +631,8 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
                                 listState = songsListState,
-                                entranceListKey = songEntranceKey
+                                entranceListKey = songEntranceKey,
+                                edgeFade = true
                             )
                         }
                     }
@@ -1258,7 +1263,8 @@ private fun SongGridContent(
     topPadding: Dp,
     bottomPadding: PaddingValues,
     onTrackClick: (Int) -> Unit,
-    entranceListKey: Any = "song_grid"
+    entranceListKey: Any = "song_grid",
+    edgeFade: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
@@ -1291,6 +1297,7 @@ private fun SongGridContent(
             val interactionSource = remember(track.uri) { MutableInteractionSource() }
             Column(
                 modifier = Modifier
+                    .yoruneEdgeFade(track.uri, gridState, enabled = edgeFade)
                     .yoruneItemEntrance(entranceState, track.uri, idx)
                     .yorunePressScale(interactionSource, pressedScale = 0.96f)
                     .creamInkCard(RoundedCornerShape(extras.cardRadius))
@@ -1331,7 +1338,8 @@ private fun TrackListContent(
     bottomPadding: PaddingValues,
     topPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
-    entranceListKey: Any = "track_list"
+    entranceListKey: Any = "track_list",
+    edgeFade: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
@@ -1372,6 +1380,7 @@ private fun TrackListContent(
             }
             Row(
                 modifier = Modifier
+                    .yoruneEdgeFade(track.uri, listState, enabled = edgeFade)
                     .yoruneItemEntrance(entranceState, track.uri, idx)
                     .fillMaxWidth()
                     .yorunePressScale(

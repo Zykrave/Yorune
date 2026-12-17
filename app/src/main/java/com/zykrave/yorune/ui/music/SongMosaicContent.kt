@@ -56,6 +56,7 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 
@@ -72,7 +73,8 @@ fun SongMosaicContent(
     listState: LazyListState = rememberLazyListState(),
     emptyMessage: String = "No songs yet",
     onPickSafFolder: (() -> Unit)? = null,
-    entranceListKey: Any = "song_mosaic"
+    entranceListKey: Any = "song_mosaic",
+    edgeFade: Boolean = false
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
@@ -123,6 +125,11 @@ fun SongMosaicContent(
 
                 Column(
                     modifier = Modifier
+                        .yoruneEdgeFade(
+                            itemKey = block.first().uri,
+                            listState = listState,
+                            enabled = edgeFade
+                        )
                         .yoruneItemEntrance(
                             state = entranceState,
                             itemKey = block.first().uri,
