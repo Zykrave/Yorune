@@ -104,6 +104,7 @@ import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
@@ -519,7 +520,9 @@ fun VideoLibraryScreen(
                                     folder = sub,
                                     onClick = { openedFolderPath = sub.path },
                                     onOpenMenu = { contextFolder = sub },
-                                    modifier = Modifier.yoruneItemEntrance(folderGridEntrance, "folder:${sub.path}", idx)
+                                    modifier = Modifier
+                                        .yoruneEdgeFade("folder:${sub.path}", openedFolderGridState)
+                                        .yoruneItemEntrance(folderGridEntrance, "folder:${sub.path}", idx)
                                 )
                             }
                             if (folder.subfolders.isNotEmpty() && folder.directVideos.isNotEmpty()) {
@@ -539,7 +542,9 @@ fun VideoLibraryScreen(
                                     onClick = { handleVideoClick(video) },
                                     onLongClick = { handleVideoLongClick(video) },
                                     onOpenMenu = { contextVideo = video },
-                                    modifier = Modifier.yoruneItemEntrance(folderGridEntrance, "video:${video.uri}", folder.subfolders.size + idx)
+                                    modifier = Modifier
+                                        .yoruneEdgeFade("video:${video.uri}", openedFolderGridState)
+                                        .yoruneItemEntrance(folderGridEntrance, "video:${video.uri}", folder.subfolders.size + idx)
                                 )
                             }
                         }
@@ -572,7 +577,9 @@ fun VideoLibraryScreen(
                                     folder = sub,
                                     onClick = { openedFolderPath = sub.path },
                                     onOpenMenu = { contextFolder = sub },
-                                    modifier = Modifier.yoruneItemEntrance(folderListEntrance, "folder:${sub.path}", idx)
+                                    modifier = Modifier
+                                        .yoruneEdgeFade("folder:${sub.path}", openedFolderListState)
+                                        .yoruneItemEntrance(folderListEntrance, "folder:${sub.path}", idx)
                                 )
                             }
                             if (folder.subfolders.isNotEmpty() && folder.directVideos.isNotEmpty()) {
@@ -592,7 +599,9 @@ fun VideoLibraryScreen(
                                     onClick = { handleVideoClick(video) },
                                     onLongClick = { handleVideoLongClick(video) },
                                     onOpenMenu = { contextVideo = video },
-                                    modifier = Modifier.yoruneItemEntrance(folderListEntrance, "video:${video.uri}", folder.subfolders.size + idx)
+                                    modifier = Modifier
+                                        .yoruneEdgeFade("video:${video.uri}", openedFolderListState)
+                                        .yoruneItemEntrance(folderListEntrance, "video:${video.uri}", folder.subfolders.size + idx)
                                 )
                             }
                         }
@@ -650,7 +659,9 @@ fun VideoLibraryScreen(
                                     folder = folder,
                                     onClick = { openedFolderPath = folder.path },
                                     onOpenMenu = { contextFolder = folder },
-                                    modifier = Modifier.yoruneItemEntrance(rootFoldersGridEntrance, folder.path, idx)
+                                    modifier = Modifier
+                                        .yoruneEdgeFade(folder.path, rootFoldersGridState)
+                                        .yoruneItemEntrance(rootFoldersGridEntrance, folder.path, idx)
                                 )
                             }
                         }
@@ -686,7 +697,9 @@ fun VideoLibraryScreen(
                                     folder = folder,
                                     onClick = { openedFolderPath = folder.path },
                                     onOpenMenu = { contextFolder = folder },
-                                    modifier = Modifier.yoruneItemEntrance(rootFoldersListEntrance, folder.path, idx)
+                                    modifier = Modifier
+                                        .yoruneEdgeFade(folder.path, rootFoldersListState)
+                                        .yoruneItemEntrance(rootFoldersListEntrance, folder.path, idx)
                                 )
                             }
                         }
@@ -840,7 +853,9 @@ fun VideoLibraryScreen(
                                 onClick = { handleVideoClick(video) },
                                 onLongClick = { handleVideoLongClick(video) },
                                 onOpenMenu = { contextVideo = video },
-                                modifier = Modifier.yoruneItemEntrance(categoryGridEntrance, video.uri, idx)
+                                modifier = Modifier
+                                    .yoruneEdgeFade(video.uri, categoryGridState)
+                                    .yoruneItemEntrance(categoryGridEntrance, video.uri, idx)
                             )
                         }
                     }
@@ -870,7 +885,9 @@ fun VideoLibraryScreen(
                                 onClick = { handleVideoClick(video) },
                                 onLongClick = { handleVideoLongClick(video) },
                                 onOpenMenu = { contextVideo = video },
-                                modifier = Modifier.yoruneItemEntrance(categoryListEntrance, video.uri, idx)
+                                modifier = Modifier
+                                    .yoruneEdgeFade(video.uri, categoryListState)
+                                    .yoruneItemEntrance(categoryListEntrance, video.uri, idx)
                             )
                         }
                     }

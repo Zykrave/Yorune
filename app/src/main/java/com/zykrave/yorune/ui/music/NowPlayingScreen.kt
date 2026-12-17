@@ -130,6 +130,7 @@ import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yorunePlayerReveal
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSliderColors
@@ -1327,6 +1328,7 @@ fun NowPlayingScreen(
                         val isCurrent = idx == playbackState.currentIndex
                         Row(
                             modifier = Modifier
+                                .yoruneEdgeFade("${track.uri}_$idx", queueListState)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(extras.smallRadius))
                                 .then(

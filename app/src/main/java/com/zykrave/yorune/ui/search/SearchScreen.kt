@@ -58,6 +58,7 @@ import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
@@ -203,6 +204,7 @@ fun SearchScreen(
                         leadingContent = { Icon(YoruneIcons.History, contentDescription = null) },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneEdgeFade(item.query, resultsListState)
                             .yoruneItemEntrance(searchEntranceState, "hist_${item.query}", idx)
                             .yorunePressScale(historyInteraction, pressedScale = 0.98f)
                             .clickable(
@@ -253,6 +255,7 @@ fun SearchScreen(
                         },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneEdgeFade(track.uri, resultsListState)
                             .yoruneItemEntrance(searchEntranceState, "audio_${track.uri}", idx)
                             .yorunePressScale(trackInteraction, pressedScale = 0.98f)
                             .clickable(
@@ -299,6 +302,7 @@ fun SearchScreen(
                         },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneEdgeFade(video.uri, resultsListState)
                             .yoruneItemEntrance(searchEntranceState, "video_${video.uri}", visibleAudio.size + idx)
                             .yorunePressScale(videoInteraction, pressedScale = 0.98f)
                             .clickable(
@@ -331,6 +335,7 @@ fun SearchScreen(
                         leadingContent = { Icon(YoruneIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneEdgeFade(folder, resultsListState)
                             .yoruneItemEntrance(searchEntranceState, "folder_$folder", visibleAudio.size + visibleVideos.size + idx)
                             .yorunePressScale(folderInteraction, pressedScale = 0.98f)
                             .clickable(

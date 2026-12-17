@@ -98,6 +98,7 @@ import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneCheckboxColors
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
@@ -767,6 +768,7 @@ private fun PlaylistDetailView(
             val trackInteraction = remember(idx, track.uri) { MutableInteractionSource() }
             Row(
                 modifier = Modifier
+                    .yoruneEdgeFade("${track.uri}_$idx", detailListState)
                     .yoruneItemEntrance(detailEntranceState, "${track.uri}_$idx", idx)
                     .fillMaxWidth()
                     .yorunePressScale(trackInteraction, pressedScale = 0.98f)

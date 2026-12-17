@@ -448,7 +448,8 @@ fun MusicLibraryScreen(
                             },
                             bottomPadding = bottomPadding,
                             listState = subListState,
-                            entranceListKey = genreName?.let { "music_genre_$it" } ?: "music_folder_${folderPath.orEmpty()}"
+                            entranceListKey = genreName?.let { "music_genre_$it" } ?: "music_folder_${folderPath.orEmpty()}",
+                            edgeFade = true
                         )
                     }
                 }
@@ -799,6 +800,7 @@ fun MusicLibraryScreen(
                                     },
                                     colors = yoruneListItemColors(),
                                     modifier = Modifier
+                                        .yoruneEdgeFade(g.genre, genresListState)
                                         .yoruneItemEntrance(genresEntranceState, g.genre, idx)
                                         .clickable { selectedGenre = g.genre }
                                 )
@@ -847,6 +849,7 @@ fun MusicLibraryScreen(
                                     leadingContent = { Icon(YoruneIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                                     colors = yoruneListItemColors(),
                                     modifier = Modifier
+                                        .yoruneEdgeFade(f.folderPath, foldersListState)
                                         .yoruneItemEntrance(foldersEntranceState, f.folderPath, idx)
                                         .clickable { selectedFolder = f.folderPath }
                                 )
@@ -1628,6 +1631,7 @@ private fun AlbumDetailView(
             val numText = if (num < 10) "0$num" else "$num"
             Row(
                 modifier = Modifier
+                    .yoruneEdgeFade(track.uri, listState)
                     .yoruneItemEntrance(albumEntranceState, track.uri, idx)
                     .fillMaxWidth()
                     .clickable { onTrackClick(idx) }
@@ -1901,6 +1905,7 @@ private fun ArtistDetailView(
                 },
                 colors = yoruneListItemColors(),
                 modifier = Modifier
+                    .yoruneEdgeFade(track.uri, listState)
                     .yoruneItemEntrance(artistEntranceState, track.uri, idx)
                     .clickable { onTrackClick(idx) }
             )

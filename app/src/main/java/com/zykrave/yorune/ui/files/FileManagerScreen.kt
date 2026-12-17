@@ -66,6 +66,7 @@ import com.zykrave.yorune.ui.theme.creamInkModalBorder
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
+import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
@@ -302,6 +303,7 @@ fun FileManagerScreen(
                     val rowInteraction = remember(entry.uri) { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
+                            .yoruneEdgeFade(entry.uri.toString(), filesListState)
                             .yoruneItemEntrance(filesEntranceState, entry.uri.toString(), idx)
                             .fillMaxWidth()
                             .yorunePressScale(rowInteraction, pressedScale = 0.98f)
