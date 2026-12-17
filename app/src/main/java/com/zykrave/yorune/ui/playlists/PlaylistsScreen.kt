@@ -10,8 +10,10 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,6 +89,7 @@ import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.CreamInkTopBarSearchAndSettingsActions
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkCard
@@ -94,8 +97,10 @@ import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneCheckboxColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
 import kotlin.math.roundToInt
@@ -348,12 +353,18 @@ fun PlaylistsScreen(
                                 } else {
                                     Modifier
                                 }
+                                val plInteraction = remember(pl.id) { MutableInteractionSource() }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 24.dp)
+                                        .yorunePressScale(plInteraction, pressedScale = 0.96f)
                                         .creamInkCard(RoundedCornerShape(screenExtras.cardRadius))
-                                        .clickable { activePlaylist = pl }
+                                        .clickable(
+                                            interactionSource = plInteraction,
+                                            indication = LocalIndication.current,
+                                            onClick = { activePlaylist = pl }
+                                        )
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -516,11 +527,17 @@ fun PlaylistsScreen(
 private fun SmartPlaylistRow(title: String, subtitle: String, onClick: () -> Unit) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
+    val rowInteraction = remember { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .yorunePressScale(rowInteraction, pressedScale = 0.98f)
             .creamInkCard(RoundedCornerShape(extras.cardRadius))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -621,14 +638,15 @@ private fun PlaylistDetailView(
                         icon = YoruneIcons.ArrowBack,
                         contentDescription = "Back",
                         onClick = onBack,
+                        motion = YoruneIconMotion.NUDGE_LEFT,
                         modifier = Modifier.testTag("playlist_detail_back")
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Image, contentDescription = "Set cover", onClick = onPickCover)
-                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Edit, contentDescription = "Edit playlist", onClick = onEditInfo)
-                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Sort, contentDescription = "Sort tracks", onClick = onSortByTitle)
-                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.FileDownload, contentDescription = "Export M3U", onClick = onExportM3u)
-                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Delete, contentDescription = "Delete playlist", onClick = onDeletePlaylist, tint = Color(0xFFFFB4AB))
+                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Image, contentDescription = "Set cover", onClick = onPickCover, motion = YoruneIconMotion.BOUNCE)
+                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Edit, contentDescription = "Edit playlist", onClick = onEditInfo, motion = YoruneIconMotion.TILT)
+                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Sort, contentDescription = "Sort tracks", onClick = onSortByTitle, motion = YoruneIconMotion.BOUNCE)
+                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.FileDownload, contentDescription = "Export M3U", onClick = onExportM3u, motion = YoruneIconMotion.TILT)
+                        CreamInkHeroOverlayIconButton(icon = YoruneIcons.Delete, contentDescription = "Delete playlist", onClick = onDeletePlaylist, tint = Color(0xFFFFB4AB), motion = YoruneIconMotion.WIGGLE)
                     }
                 }
 
@@ -730,10 +748,16 @@ private fun PlaylistDetailView(
         ) { idx, track ->
             val isPlaying = track.uri == playingUri
             val trackNumber = if (idx + 1 < 10) "0${idx + 1}" else "${idx + 1}"
+            val trackInteraction = remember(idx, track.uri) { MutableInteractionSource() }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onTrackClick(idx) }
+                    .yorunePressScale(trackInteraction, pressedScale = 0.98f)
+                    .clickable(
+                        interactionSource = trackInteraction,
+                        indication = LocalIndication.current,
+                        onClick = { onTrackClick(idx) }
+                    )
                     .padding(start = 24.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -765,8 +789,20 @@ private fun PlaylistDetailView(
                 IconButton(enabled = idx < tracks.lastIndex, onClick = { onMoveTrack(idx, idx + 1) }) {
                     Icon(YoruneIcons.ArrowDownward, contentDescription = "Move down", tint = if (idx < tracks.lastIndex) colors.onBackground else colors.mutedText.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
                 }
-                IconButton(onClick = { onRemoveTrack(idx) }) {
-                    Icon(YoruneIcons.Close, contentDescription = "Remove", tint = colors.mutedText, modifier = Modifier.size(20.dp))
+                val removeInteraction = remember(idx, track.uri) { MutableInteractionSource() }
+                IconButton(
+                    onClick = { onRemoveTrack(idx) },
+                    interactionSource = removeInteraction,
+                    modifier = Modifier.yorunePressScale(removeInteraction, pressedScale = 0.92f)
+                ) {
+                    Icon(
+                        YoruneIcons.Close,
+                        contentDescription = "Remove",
+                        tint = colors.mutedText,
+                        modifier = Modifier
+                            .size(20.dp)
+                            .yoruneIconMotion(removeInteraction, YoruneIconMotion.WIGGLE)
+                    )
                 }
             }
         }

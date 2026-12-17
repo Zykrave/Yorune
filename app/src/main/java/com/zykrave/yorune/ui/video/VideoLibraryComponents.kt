@@ -6,9 +6,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +40,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,12 +69,15 @@ import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
 import com.zykrave.yorune.ui.theme.CreamInkMotion
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalBorder
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -81,14 +92,32 @@ fun VideoFolderGridTile(
     val extras = LocalYoruneExtras.current
     val tileShape = RoundedCornerShape(extras.cardRadius)
     val badgeShape = RoundedCornerShape(extras.smallRadius)
+    val tileInteraction = remember(folder.path) { MutableInteractionSource() }
+    var longPressTriggered by remember(folder.path) { mutableStateOf(false) }
+    LaunchedEffect(tileInteraction) {
+        tileInteraction.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press ||
+                interaction is PressInteraction.Release ||
+                interaction is PressInteraction.Cancel
+            ) {
+                longPressTriggered = false
+            }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .yorunePressScale(tileInteraction, pressedScale = 0.96f, enabled = !longPressTriggered)
             .clip(tileShape)
             .combinedClickable(
+                interactionSource = tileInteraction,
+                indication = LocalIndication.current,
                 onClick = onClick,
-                onLongClick = onOpenMenu
+                onLongClick = {
+                    longPressTriggered = true
+                    onOpenMenu()
+                }
             )
             .testTag("video_folder_tile_${folder.path}")
     ) {
@@ -113,10 +142,13 @@ fun VideoFolderGridTile(
                     modifier = Modifier.size(28.dp)
                 )
             }
+            val menuInteraction = remember(folder.path) { MutableInteractionSource() }
             IconButton(
                 onClick = onOpenMenu,
+                interactionSource = menuInteraction,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
+                    .yorunePressScale(menuInteraction, pressedScale = 0.92f)
                     .size(48.dp)
                     .testTag("video_folder_menu_${folder.path}")
             ) {
@@ -124,7 +156,9 @@ fun VideoFolderGridTile(
                     imageVector = YoruneIcons.MoreVert,
                     contentDescription = stringResource(id = R.string.cd_folder_options),
                     tint = colors.mutedText,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .yoruneIconMotion(menuInteraction, YoruneIconMotion.BOUNCE)
                 )
             }
         }
@@ -160,15 +194,33 @@ fun VideoFolderListRow(
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val rowShape = RoundedCornerShape(extras.cardRadius)
+    val rowInteraction = remember(folder.path) { MutableInteractionSource() }
+    var longPressTriggered by remember(folder.path) { mutableStateOf(false) }
+    LaunchedEffect(rowInteraction) {
+        rowInteraction.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press ||
+                interaction is PressInteraction.Release ||
+                interaction is PressInteraction.Cancel
+            ) {
+                longPressTriggered = false
+            }
+        }
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp)
+            .yorunePressScale(rowInteraction, pressedScale = 0.98f, enabled = !longPressTriggered)
             .creamInkCard(rowShape)
             .combinedClickable(
+                interactionSource = rowInteraction,
+                indication = LocalIndication.current,
                 onClick = onClick,
-                onLongClick = onOpenMenu
+                onLongClick = {
+                    longPressTriggered = true
+                    onOpenMenu()
+                }
             )
             .padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
             .testTag("video_folder_row_${folder.path}"),
@@ -206,9 +258,12 @@ fun VideoFolderListRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        val menuInteraction = remember(folder.path) { MutableInteractionSource() }
         IconButton(
             onClick = onOpenMenu,
+            interactionSource = menuInteraction,
             modifier = Modifier
+                .yorunePressScale(menuInteraction, pressedScale = 0.92f)
                 .size(48.dp)
                 .testTag("video_folder_menu_${folder.path}")
         ) {
@@ -216,7 +271,9 @@ fun VideoFolderListRow(
                 imageVector = YoruneIcons.MoreVert,
                 contentDescription = stringResource(id = R.string.cd_folder_options),
                 tint = colors.mutedText,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .size(24.dp)
+                    .yoruneIconMotion(menuInteraction, YoruneIconMotion.BOUNCE)
             )
         }
     }
@@ -235,16 +292,34 @@ fun VideoGridCard(
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val shape = RoundedCornerShape(extras.cardRadius)
+    val cardInteraction = remember(video.uri) { MutableInteractionSource() }
+    var longPressTriggered by remember(video.uri) { mutableStateOf(false) }
+    LaunchedEffect(cardInteraction) {
+        cardInteraction.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press ||
+                interaction is PressInteraction.Release ||
+                interaction is PressInteraction.Cancel
+            ) {
+                longPressTriggered = false
+            }
+        }
+    }
 
     Column(
         modifier = modifier
+            .yorunePressScale(cardInteraction, pressedScale = 0.96f, enabled = !longPressTriggered)
             .creamInkCard(
                 shape = shape,
                 backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else colors.cardSurface
             )
             .combinedClickable(
+                interactionSource = cardInteraction,
+                indication = LocalIndication.current,
                 onClick = onClick,
-                onLongClick = onLongClick
+                onLongClick = {
+                    longPressTriggered = true
+                    onLongClick()
+                }
             )
             .testTag("video_grid_card_${video.mediaStoreId}")
     ) {
@@ -316,15 +391,21 @@ fun VideoGridCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+            val menuInteraction = remember(video.uri) { MutableInteractionSource() }
             IconButton(
                 onClick = onOpenMenu,
-                modifier = Modifier.size(48.dp)
+                interactionSource = menuInteraction,
+                modifier = Modifier
+                    .yorunePressScale(menuInteraction, pressedScale = 0.92f)
+                    .size(48.dp)
             ) {
                 Icon(
                     imageVector = YoruneIcons.MoreVert,
                     contentDescription = stringResource(id = R.string.cd_more_options),
                     tint = colors.mutedText,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .yoruneIconMotion(menuInteraction, YoruneIconMotion.BOUNCE)
                 )
             }
         }
@@ -344,17 +425,35 @@ fun VideoListRow(
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val thumbShape = RoundedCornerShape(extras.smallRadius)
+    val rowInteraction = remember(video.uri) { MutableInteractionSource() }
+    var longPressTriggered by remember(video.uri) { mutableStateOf(false) }
+    LaunchedEffect(rowInteraction) {
+        rowInteraction.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press ||
+                interaction is PressInteraction.Release ||
+                interaction is PressInteraction.Cancel
+            ) {
+                longPressTriggered = false
+            }
+        }
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .yorunePressScale(rowInteraction, pressedScale = 0.98f, enabled = !longPressTriggered)
             .background(
                 if (isSelected) MaterialTheme.colorScheme.primaryContainer
                 else colors.background
             )
             .combinedClickable(
+                interactionSource = rowInteraction,
+                indication = LocalIndication.current,
                 onClick = onClick,
-                onLongClick = onLongClick
+                onLongClick = {
+                    longPressTriggered = true
+                    onLongClick()
+                }
             )
             .padding(horizontal = 24.dp, vertical = 8.dp)
             .testTag("video_list_row_${video.mediaStoreId}"),
@@ -434,15 +533,21 @@ fun VideoListRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        val menuInteraction = remember(video.uri) { MutableInteractionSource() }
         IconButton(
             onClick = onOpenMenu,
-            modifier = Modifier.size(48.dp)
+            interactionSource = menuInteraction,
+            modifier = Modifier
+                .yorunePressScale(menuInteraction, pressedScale = 0.92f)
+                .size(48.dp)
         ) {
             Icon(
                 imageVector = YoruneIcons.MoreVert,
                 contentDescription = stringResource(id = R.string.cd_more_options),
                 tint = colors.mutedText,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .size(24.dp)
+                    .yoruneIconMotion(menuInteraction, YoruneIconMotion.BOUNCE)
             )
         }
     }

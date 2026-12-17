@@ -3,8 +3,10 @@ package com.zykrave.yorune.ui.video
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,6 +92,7 @@ import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.CreamInkTopBarSearchAndSettingsActions
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
@@ -98,6 +101,8 @@ import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
@@ -314,11 +319,19 @@ fun VideoLibraryScreen(
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = { selectedUris.clear() }, modifier = Modifier.size(48.dp)) {
+                    val closeSelInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { selectedUris.clear() },
+                        interactionSource = closeSelInteraction,
+                        modifier = Modifier
+                            .yorunePressScale(closeSelInteraction, pressedScale = 0.92f)
+                            .size(48.dp)
+                    ) {
                         Icon(
                             YoruneIcons.Close,
                             contentDescription = "Cancel selection",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.yoruneIconMotion(closeSelInteraction, YoruneIconMotion.BOUNCE)
                         )
                     }
                     Text(
@@ -327,6 +340,7 @@ fun VideoLibraryScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
+                    val favSelInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = {
                             triggerHaptic()
@@ -335,25 +349,34 @@ fun VideoLibraryScreen(
                             }
                             selectedUris.clear()
                         },
-                        modifier = Modifier.size(48.dp)
+                        interactionSource = favSelInteraction,
+                        modifier = Modifier
+                            .yorunePressScale(favSelInteraction, pressedScale = 0.92f)
+                            .size(48.dp)
                     ) {
                         Icon(
                             YoruneIcons.FavoriteBorder,
                             contentDescription = "Favorite selected",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.yoruneIconMotion(favSelInteraction, YoruneIconMotion.BOUNCE)
                         )
                     }
+                    val delSelInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = {
                             selectedUris.forEach { viewModel.deleteVideoFromLibrary(it) }
                             selectedUris.clear()
                         },
-                        modifier = Modifier.size(48.dp)
+                        interactionSource = delSelInteraction,
+                        modifier = Modifier
+                            .yorunePressScale(delSelInteraction, pressedScale = 0.92f)
+                            .size(48.dp)
                     ) {
                         Icon(
                             YoruneIcons.Delete,
                             contentDescription = "Remove selected",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.yoruneIconMotion(delSelInteraction, YoruneIconMotion.WIGGLE)
                         )
                     }
                 }
@@ -404,6 +427,7 @@ fun VideoLibraryScreen(
                                     contentDescription = stringResource(id = R.string.cd_sort_videos),
                                     onClick = { showSortMenu = true },
                                     tint = colors.onBackground,
+                                    motion = YoruneIconMotion.BOUNCE,
                                     modifier = Modifier.testTag("video_sort_button")
                                 )
                                 VideoSortDropdownMenu(
@@ -420,6 +444,7 @@ fun VideoLibraryScreen(
                             contentDescription = "Switch grid or list layout",
                             onClick = { viewModel.setVideoLibraryGridView(!isGrid) },
                             tint = colors.onBackground,
+                            motion = YoruneIconMotion.FLIP,
                             modifier = Modifier.testTag("video_layout_toggle_button")
                         )
 
@@ -429,6 +454,7 @@ fun VideoLibraryScreen(
                                 contentDescription = stringResource(id = R.string.cd_folder_options),
                                 onClick = { contextFolder = currentFolder },
                                 tint = colors.onBackground,
+                                motion = YoruneIconMotion.BOUNCE,
                                 modifier = Modifier.testTag("video_folder_page_more_button")
                             )
                         }
@@ -674,6 +700,8 @@ fun VideoLibraryScreen(
                             ) { bmItem ->
                                 val bm = bmItem.bookmark
                                 val video = bmItem.video
+                                val bmRowInteraction = remember(bm.id) { MutableInteractionSource() }
+                                val bmDelInteraction = remember(bm.id) { MutableInteractionSource() }
                                 ListItem(
                                     headlineContent = { Text(bm.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = {
@@ -687,18 +715,30 @@ fun VideoLibraryScreen(
                                         )
                                     },
                                     trailingContent = {
-                                        IconButton(onClick = { viewModel.deleteBookmark(bm.id) }, modifier = Modifier.size(48.dp)) {
+                                        IconButton(
+                                            onClick = { viewModel.deleteBookmark(bm.id) },
+                                            interactionSource = bmDelInteraction,
+                                            modifier = Modifier
+                                                .yorunePressScale(bmDelInteraction, pressedScale = 0.92f)
+                                                .size(48.dp)
+                                        ) {
                                             Icon(
                                                 YoruneIcons.Delete,
                                                 contentDescription = "Delete bookmark",
-                                                tint = colors.mutedText
+                                                tint = colors.mutedText,
+                                                modifier = Modifier.yoruneIconMotion(bmDelInteraction, YoruneIconMotion.WIGGLE)
                                             )
                                         }
                                     },
                                     colors = yoruneListItemColors(),
-                                    modifier = Modifier.clickable {
-                                        if (video != null) onOpenVideo(video, bm.timestampMs)
-                                    }
+                                    modifier = Modifier
+                                        .yorunePressScale(bmRowInteraction, pressedScale = 0.98f)
+                                        .clickable(
+                                            interactionSource = bmRowInteraction,
+                                            indication = LocalIndication.current
+                                        ) {
+                                            if (video != null) onOpenVideo(video, bm.timestampMs)
+                                        }
                                 )
                             }
                         }
@@ -812,6 +852,7 @@ fun VideoLibraryScreen(
                                 contentDescription = stringResource(id = R.string.cd_sort_videos),
                                 onClick = { showSortMenu = true },
                                 tint = colors.onBackground,
+                                motion = YoruneIconMotion.BOUNCE,
                                 modifier = Modifier.testTag("video_sort_button")
                             )
                             VideoSortDropdownMenu(
@@ -827,6 +868,8 @@ fun VideoLibraryScreen(
                         contentDescription = "Rescan videos",
                         onClick = { viewModel.scanLibrary() },
                         tint = colors.onBackground,
+                        motion = YoruneIconMotion.SPIN,
+                        continuousSpin = scanStatus.isScanning,
                         modifier = Modifier.testTag("video_rescan_button")
                     )
                     CreamInkPlainIconButton(
@@ -834,6 +877,7 @@ fun VideoLibraryScreen(
                         contentDescription = "Switch grid or list layout",
                         onClick = { viewModel.setVideoLibraryGridView(!isGrid) },
                         tint = colors.onBackground,
+                        motion = YoruneIconMotion.FLIP,
                         modifier = Modifier.testTag("video_layout_toggle_button")
                     )
                     CreamInkTopBarSearchAndSettingsActions(

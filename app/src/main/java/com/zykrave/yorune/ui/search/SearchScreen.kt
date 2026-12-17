@@ -1,8 +1,10 @@
 package com.zykrave.yorune.ui.search
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -50,10 +52,13 @@ import com.zykrave.yorune.ui.theme.CreamInkChipMinHeight
 import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
 import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.viewmodel.YoruneViewModel
 
 @Composable
@@ -110,8 +115,19 @@ fun SearchScreen(
                 leadingIcon = { Icon(YoruneIcons.Search, contentDescription = null) },
                 trailingIcon = {
                     if (query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.updateSearchQuery("") }, modifier = Modifier.size(48.dp)) {
-                            Icon(YoruneIcons.Close, contentDescription = "Clear")
+                        val clearInteraction = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = { viewModel.updateSearchQuery("") },
+                            interactionSource = clearInteraction,
+                            modifier = Modifier
+                                .yorunePressScale(clearInteraction, pressedScale = 0.92f)
+                                .size(48.dp)
+                        ) {
+                            Icon(
+                                YoruneIcons.Close,
+                                contentDescription = "Clear",
+                                modifier = Modifier.yoruneIconMotion(clearInteraction, YoruneIconMotion.BOUNCE)
+                            )
                         }
                     }
                 },
@@ -174,11 +190,18 @@ fun SearchScreen(
                     )
                 }
                 items(history, key = { it.query }, contentType = { "history_row" }) { item ->
+                    val historyInteraction = remember(item.query) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(item.query, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Icon(YoruneIcons.History, contentDescription = null) },
                         colors = yoruneListItemColors(),
-                        modifier = Modifier.clickable { viewModel.updateSearchQuery(item.query) }
+                        modifier = Modifier
+                            .yorunePressScale(historyInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = historyInteraction,
+                                indication = LocalIndication.current,
+                                onClick = { viewModel.updateSearchQuery(item.query) }
+                            )
                     )
                 }
             }
@@ -206,6 +229,7 @@ fun SearchScreen(
                 }
                 val visibleAudio = results.audioTracks.take(40)
                 itemsIndexed(visibleAudio, key = { _, t -> t.uri }, contentType = { _, _ -> "audio_result" }) { idx, track ->
+                    val trackInteraction = remember(track.uri) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text("${track.artist} · ${formatDuration(track.durationMs)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -219,10 +243,15 @@ fun SearchScreen(
                             )
                         },
                         colors = yoruneListItemColors(),
-                        modifier = Modifier.clickable {
-                            viewModel.recordSearchQuery(query, scope.name)
-                            viewModel.playback.playTrackList(results.audioTracks, idx)
-                        }
+                        modifier = Modifier
+                            .yorunePressScale(trackInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = trackInteraction,
+                                indication = LocalIndication.current
+                            ) {
+                                viewModel.recordSearchQuery(query, scope.name)
+                                viewModel.playback.playTrackList(results.audioTracks, idx)
+                            }
                     )
                 }
             }
@@ -239,6 +268,7 @@ fun SearchScreen(
                     )
                 }
                 items(results.videos.take(30), key = { it.uri }, contentType = { "video_result" }) { video ->
+                    val videoInteraction = remember(video.uri) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text("${video.displayName} · ${formatDuration(video.durationMs)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -258,10 +288,15 @@ fun SearchScreen(
                             )
                         },
                         colors = yoruneListItemColors(),
-                        modifier = Modifier.clickable {
-                            viewModel.recordSearchQuery(query, scope.name)
-                            onOpenVideo(video)
-                        }
+                        modifier = Modifier
+                            .yorunePressScale(videoInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = videoInteraction,
+                                indication = LocalIndication.current
+                            ) {
+                                viewModel.recordSearchQuery(query, scope.name)
+                                onOpenVideo(video)
+                            }
                     )
                 }
             }
@@ -278,15 +313,21 @@ fun SearchScreen(
                     )
                 }
                 items(results.folders.take(15), key = { it }, contentType = { "folder_result" }) { folder ->
+                    val folderInteraction = remember(folder) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(folder.substringAfterLast('/').ifBlank { folder }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         supportingContent = { Text(folder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Icon(YoruneIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         colors = yoruneListItemColors(),
-                        modifier = Modifier.clickable {
-                            val folderTracks = viewModel.allTracks.value.filter { it.folderPath == folder }
-                            if (folderTracks.isNotEmpty()) viewModel.playback.playTrackList(folderTracks, 0)
-                        }
+                        modifier = Modifier
+                            .yorunePressScale(folderInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = folderInteraction,
+                                indication = LocalIndication.current
+                            ) {
+                                val folderTracks = viewModel.allTracks.value.filter { it.folderPath == folder }
+                                if (folderTracks.isNotEmpty()) viewModel.playback.playTrackList(folderTracks, 0)
+                            }
                     )
                 }
             }

@@ -11,12 +11,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -126,12 +128,16 @@ import com.zykrave.yorune.ui.theme.CreamInkChipMinHeight
 import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneAnimatedPlayPauseIcon
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSliderColors
 import com.zykrave.yorune.ui.theme.yoruneSwitchColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
@@ -531,6 +537,7 @@ internal fun VideoControlsOverlay(
                     icon = Icons.Rounded.LockOpen,
                     contentDescription = stringResource(R.string.cd_video_unlock),
                     enabled = interactive,
+                    motion = YoruneIconMotion.BOUNCE,
                     onClick = onUnlockScreen,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
@@ -559,6 +566,7 @@ internal fun VideoControlsOverlay(
                             icon = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.cd_video_exit),
                             enabled = interactive,
+                            motion = YoruneIconMotion.NUDGE_LEFT,
                             onClick = onExit,
                             modifier = Modifier.testTag("video_back_button")
                         )
@@ -587,13 +595,23 @@ internal fun VideoControlsOverlay(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if ("decoder" !in hiddenCtrls) {
+                            val decoderInteraction = remember { MutableInteractionSource() }
                             Box(
                                 modifier = Modifier
+                                    .yorunePressScale(decoderInteraction, pressedScale = 0.96f)
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(colors.overlay)
                                     .border(1.dp, colors.overlayBorder, RoundedCornerShape(999.dp))
                                     .then(
-                                        if (interactive) Modifier.clickable(onClick = onToggleDecoder) else Modifier
+                                        if (interactive) {
+                                            Modifier.clickable(
+                                                interactionSource = decoderInteraction,
+                                                indication = LocalIndication.current,
+                                                onClick = onToggleDecoder
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     .padding(horizontal = 14.dp, vertical = 12.dp)
                                     .testTag("video_decoder_toggle")
@@ -610,6 +628,7 @@ internal fun VideoControlsOverlay(
                                 icon = Icons.Rounded.MusicNote,
                                 contentDescription = stringResource(R.string.cd_video_audio_track),
                                 enabled = interactive,
+                                motion = YoruneIconMotion.BOUNCE,
                                 onClick = onOpenAudioSheet
                             )
                         }
@@ -618,6 +637,7 @@ internal fun VideoControlsOverlay(
                                 icon = Icons.Rounded.ClosedCaption,
                                 contentDescription = stringResource(R.string.cd_video_subtitles),
                                 enabled = interactive,
+                                motion = YoruneIconMotion.BOUNCE,
                                 onClick = onOpenSubSheet
                             )
                         }
@@ -625,6 +645,7 @@ internal fun VideoControlsOverlay(
                             icon = Icons.Rounded.MoreVert,
                             contentDescription = stringResource(R.string.cd_more_options),
                             enabled = interactive,
+                            motion = YoruneIconMotion.BOUNCE,
                             onClick = onOpenMoreSheet
                         )
                     }
@@ -640,26 +661,39 @@ internal fun VideoControlsOverlay(
                         contentDescription = stringResource(R.string.pip_action_previous),
                         enabled = interactive,
                         dimmed = !hasPrevious,
+                        motion = YoruneIconMotion.NUDGE_LEFT,
                         onClick = onPrevious,
                         modifier = Modifier.testTag("video_previous_button")
                     )
 
+                    val centerPlayInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(68.dp)
+                            .yorunePressScale(centerPlayInteraction, pressedScale = 0.92f)
                             .clip(CircleShape)
                             .background(colors.overlay)
                             .border(1.dp, colors.overlayBorder, CircleShape)
                             .then(
-                                if (interactive) Modifier.clickable(onClick = onTogglePlayPause) else Modifier
+                                if (interactive) {
+                                    Modifier.clickable(
+                                        interactionSource = centerPlayInteraction,
+                                        indication = LocalIndication.current,
+                                        onClick = onTogglePlayPause
+                                    )
+                                } else {
+                                    Modifier
+                                }
                             )
                             .testTag("video_center_play_pause"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
+                        YoruneAnimatedPlayPauseIcon(
+                            isPlaying = isPlaying,
                             tint = colors.onOverlay,
+                            contentDescription = stringResource(if (isPlaying) R.string.cd_pause else R.string.cd_play),
+                            playIcon = Icons.Rounded.PlayArrow,
+                            pauseIcon = Icons.Rounded.Pause,
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -669,6 +703,7 @@ internal fun VideoControlsOverlay(
                         contentDescription = stringResource(R.string.pip_action_next),
                         enabled = interactive,
                         dimmed = !hasNext,
+                        motion = YoruneIconMotion.NUDGE_RIGHT,
                         onClick = onNext,
                         modifier = Modifier.testTag("video_next_button")
                     )
@@ -695,6 +730,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_audio_only),
                                         active = audioOnlyMode,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onToggleAudioOnly
                                     )
                                 }
@@ -703,6 +739,7 @@ internal fun VideoControlsOverlay(
                                         icon = Icons.Rounded.Lock,
                                         contentDescription = stringResource(R.string.cd_video_lock),
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onLockScreen,
                                         modifier = Modifier.testTag("video_lock_button")
                                     )
@@ -713,6 +750,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_rotate),
                                         active = orientationOverridden,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onRotateScreen,
                                         modifier = Modifier.testTag("video_rotate_button")
                                     )
@@ -723,6 +761,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_chapters),
                                         active = chaptersSheetOpen,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.NUDGE_RIGHT,
                                         onClick = onOpenChapters,
                                         modifier = Modifier.testTag("video_chapters_button")
                                     )
@@ -733,6 +772,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_speed),
                                         active = kotlin.math.abs(playbackSpeed - 1f) > 0.02f,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onOpenSpeedSheet
                                     )
                                 }
@@ -742,6 +782,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_repeat),
                                         active = repeatLoop,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onToggleRepeat
                                     )
                                 }
@@ -751,6 +792,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_ab_repeat),
                                         active = abActive,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.SPIN,
                                         onClick = onCycleAbRepeat
                                     )
                                 }
@@ -764,6 +806,7 @@ internal fun VideoControlsOverlay(
                                         icon = Icons.Rounded.Camera,
                                         contentDescription = stringResource(R.string.cd_video_screenshot),
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onScreenshot
                                     )
                                 }
@@ -773,6 +816,7 @@ internal fun VideoControlsOverlay(
                                         contentDescription = stringResource(R.string.cd_video_zoom),
                                         active = kotlin.math.abs(zoomScale - 1f) > 0.02f,
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onCycleZoom
                                     )
                                 }
@@ -781,6 +825,7 @@ internal fun VideoControlsOverlay(
                                         icon = Icons.Rounded.PictureInPictureAlt,
                                         contentDescription = stringResource(R.string.cd_video_pip),
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onEnterPip,
                                         modifier = Modifier.testTag("video_pip_button")
                                     )
@@ -790,6 +835,7 @@ internal fun VideoControlsOverlay(
                                         icon = Icons.Rounded.Fullscreen,
                                         contentDescription = stringResource(R.string.cd_video_aspect),
                                         enabled = interactive,
+                                        motion = YoruneIconMotion.BOUNCE,
                                         onClick = onCycleAspect
                                     )
                                 }
@@ -840,10 +886,22 @@ private fun CurrentChapterLabel(
 ) {
     val colors = LocalYoruneColors.current
     val cdText = stringResource(R.string.cd_current_chapter, chapter.title)
+    val labelInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier)
+            .yorunePressScale(labelInteraction, pressedScale = 0.96f)
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = labelInteraction,
+                        indication = LocalIndication.current,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .semantics(mergeDescendants = true) { contentDescription = cdText }
             .testTag("video_current_chapter_label"),
         contentAlignment = Alignment.CenterStart
@@ -891,15 +949,28 @@ internal fun OverlayCircleButton(
     modifier: Modifier = Modifier,
     active: Boolean = false,
     enabled: Boolean = true,
-    dimmed: Boolean = false
+    dimmed: Boolean = false,
+    motion: YoruneIconMotion = YoruneIconMotion.NONE
 ) {
     val colors = LocalYoruneColors.current
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(48.dp)
+            .yorunePressScale(interactionSource, pressedScale = 0.92f)
             .graphicsLayer { alpha = if (dimmed) 0.38f else 1f }
             .clip(CircleShape)
-            .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (enabled) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -914,7 +985,9 @@ internal fun OverlayCircleButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = if (active) colors.onAccent else colors.onOverlay,
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier
+                    .size(21.dp)
+                    .yoruneIconMotion(interactionSource, motion)
             )
         }
     }

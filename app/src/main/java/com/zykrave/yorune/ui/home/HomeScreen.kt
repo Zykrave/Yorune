@@ -1,9 +1,11 @@
 package com.zykrave.yorune.ui.home
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,6 +85,7 @@ import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSwitchColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
 
@@ -320,12 +323,18 @@ fun HomeScreen(
                             )
                             if (audioFolders.isEmpty()) {
                                 val cardShape = RoundedCornerShape(extras.cardRadius)
+                                val emptyFolderInteraction = remember { MutableInteractionSource() }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 24.dp)
+                                        .yorunePressScale(emptyFolderInteraction, pressedScale = 0.96f)
                                         .creamInkCard(shape = cardShape)
-                                        .clickable(onClick = onPickSafFolder)
+                                        .clickable(
+                                            interactionSource = emptyFolderInteraction,
+                                            indication = LocalIndication.current,
+                                            onClick = onPickSafFolder
+                                        )
                                         .padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -346,11 +355,16 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     items(audioFolders.take(10), key = { it.folderPath }, contentType = { "folder_card" }) { folder ->
+                                        val folderInteraction = remember(folder.folderPath) { MutableInteractionSource() }
                                         Column(
                                             modifier = Modifier
                                                 .width(148.dp)
+                                                .yorunePressScale(folderInteraction, pressedScale = 0.96f)
                                                 .creamInkCard(shape = cardShape)
-                                                .clickable {
+                                                .clickable(
+                                                    interactionSource = folderInteraction,
+                                                    indication = LocalIndication.current
+                                                ) {
                                                     val folderTracks = viewModel.allTracks.value.filter { it.folderPath == folder.folderPath }
                                                     if (folderTracks.isNotEmpty()) viewModel.playback.playTrackList(folderTracks, 0)
                                                 }
@@ -404,12 +418,18 @@ fun HomeScreen(
                             )
                             if (playlists.isEmpty()) {
                                 val cardShape = RoundedCornerShape(extras.cardRadius)
+                                val emptyPlaylistInteraction = remember { MutableInteractionSource() }
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 24.dp)
+                                        .yorunePressScale(emptyPlaylistInteraction, pressedScale = 0.96f)
                                         .creamInkCard(shape = cardShape)
-                                        .clickable(onClick = onOpenPlaylistsTab)
+                                        .clickable(
+                                            interactionSource = emptyPlaylistInteraction,
+                                            indication = LocalIndication.current,
+                                            onClick = onOpenPlaylistsTab
+                                        )
                                         .padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -429,10 +449,17 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
                                     items(playlists, key = { it.id }, contentType = { "playlist_card" }) { pl ->
+                                        val plInteraction = remember(pl.id) { MutableInteractionSource() }
                                         Column(
                                             modifier = Modifier
                                                 .width(136.dp)
-                                                .clickable(onClick = onOpenPlaylistsTab)
+                                                .yorunePressScale(plInteraction, pressedScale = 0.96f)
+                                                .clip(RoundedCornerShape(extras.cardRadius))
+                                                .clickable(
+                                                    interactionSource = plInteraction,
+                                                    indication = LocalIndication.current,
+                                                    onClick = onOpenPlaylistsTab
+                                                )
                                         ) {
                                             MediaArtworkBox(
                                                 artworkUri = pl.coverUri,
@@ -481,12 +508,18 @@ fun HomeScreen(
                                 onActionClick = onOpenStats
                             )
                             val cardShape = RoundedCornerShape(extras.cardRadius)
+                            val statsCardInteraction = remember { MutableInteractionSource() }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 24.dp)
+                                    .yorunePressScale(statsCardInteraction, pressedScale = 0.96f)
                                     .creamInkCard(shape = cardShape)
-                                    .clickable(onClick = onOpenStats)
+                                    .clickable(
+                                        interactionSource = statsCardInteraction,
+                                        indication = LocalIndication.current,
+                                        onClick = onOpenStats
+                                    )
                                     .padding(16.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
@@ -716,12 +749,18 @@ private fun DailySummaryCard(
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
     val shape = RoundedCornerShape(extras.cardRadius)
+    val summaryInteraction = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
+            .yorunePressScale(summaryInteraction, pressedScale = 0.96f)
             .creamInkCard(shape = shape)
-            .clickable(onClick = onOpenStats)
+            .clickable(
+                interactionSource = summaryInteraction,
+                indication = LocalIndication.current,
+                onClick = onOpenStats
+            )
             .padding(24.dp)
     ) {
         Column {
@@ -809,10 +848,17 @@ private fun TrackCarouselSection(
                 key = { _, t -> t.uri },
                 contentType = { _, _ -> "track_card" }
             ) { idx, track ->
+                val trackInteraction = remember(track.uri) { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .width(136.dp)
-                        .clickable { onTrackClick(idx) }
+                        .yorunePressScale(trackInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(extras.cardRadius))
+                        .clickable(
+                            interactionSource = trackInteraction,
+                            indication = LocalIndication.current,
+                            onClick = { onTrackClick(idx) }
+                        )
                 ) {
                     MediaArtworkBox(
                         artworkUri = track.artworkUri,
@@ -860,10 +906,17 @@ private fun VideoCarouselSection(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(visibleVideos, key = { it.uri }, contentType = { "video_card" }) { video ->
+                val videoInteraction = remember(video.uri) { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
                         .width(196.dp)
-                        .clickable { onVideoClick(video) }
+                        .yorunePressScale(videoInteraction, pressedScale = 0.96f)
+                        .clip(RoundedCornerShape(extras.cardRadius))
+                        .clickable(
+                            interactionSource = videoInteraction,
+                            indication = LocalIndication.current,
+                            onClick = { onVideoClick(video) }
+                        )
                 ) {
                     Box(
                         modifier = Modifier

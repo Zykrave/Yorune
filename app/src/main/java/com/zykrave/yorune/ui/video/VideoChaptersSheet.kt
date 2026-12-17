@@ -15,6 +15,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -91,9 +92,12 @@ import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.theme.CreamInkMotion
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -632,10 +636,13 @@ private fun ChaptersPanelBody(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val prevChapterInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = onPreviousChapter,
                         enabled = hasPrevChapter,
+                        interactionSource = prevChapterInteraction,
                         modifier = Modifier
+                            .yorunePressScale(prevChapterInteraction, pressedScale = 0.92f)
                             .size(48.dp)
                             .testTag("chapters_prev_button")
                     ) {
@@ -643,13 +650,18 @@ private fun ChaptersPanelBody(
                             imageVector = YoruneIcons.SkipPrevious,
                             contentDescription = stringResource(R.string.cd_previous_chapter),
                             tint = if (hasPrevChapter) colors.onSurface else colors.mutedText.copy(alpha = 0.4f),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier
+                                .size(22.dp)
+                                .yoruneIconMotion(prevChapterInteraction, YoruneIconMotion.NUDGE_LEFT)
                         )
                     }
+                    val nextChapterInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = onNextChapter,
                         enabled = hasNextChapter,
+                        interactionSource = nextChapterInteraction,
                         modifier = Modifier
+                            .yorunePressScale(nextChapterInteraction, pressedScale = 0.92f)
                             .size(48.dp)
                             .testTag("chapters_next_button")
                     ) {
@@ -657,12 +669,17 @@ private fun ChaptersPanelBody(
                             imageVector = YoruneIcons.SkipNext,
                             contentDescription = stringResource(R.string.cd_next_chapter),
                             tint = if (hasNextChapter) colors.onSurface else colors.mutedText.copy(alpha = 0.4f),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier
+                                .size(22.dp)
+                                .yoruneIconMotion(nextChapterInteraction, YoruneIconMotion.NUDGE_RIGHT)
                         )
                     }
+                    val closeChapterInteraction = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = onDismiss,
+                        interactionSource = closeChapterInteraction,
                         modifier = Modifier
+                            .yorunePressScale(closeChapterInteraction, pressedScale = 0.92f)
                             .size(48.dp)
                             .testTag("chapters_close_button")
                     ) {
@@ -670,7 +687,9 @@ private fun ChaptersPanelBody(
                             imageVector = YoruneIcons.Close,
                             contentDescription = stringResource(R.string.cd_close_chapters),
                             tint = colors.mutedText,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier
+                                .size(20.dp)
+                                .yoruneIconMotion(closeChapterInteraction, YoruneIconMotion.BOUNCE)
                         )
                     }
                 }
@@ -732,14 +751,20 @@ private fun ChapterListRow(
     val rowBorderColor = if (isCurrent) colors.accent else colors.outlineSubtle
     val chapterDurationMs = (chapter.endMs - chapter.startMs).coerceAtLeast(0L)
 
+    val rowInteraction = remember(chapter.index) { MutableInteractionSource() }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp)
+            .yorunePressScale(rowInteraction, pressedScale = 0.98f)
             .clip(rowShape)
             .background(rowBg)
             .border(1.dp, rowBorderColor, rowShape)
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = LocalIndication.current,
+                onClick = onClick
+            )
             .padding(horizontal = 10.dp, vertical = 8.dp)
             .testTag("chapter_row_${chapter.index}"),
         verticalAlignment = Alignment.CenterVertically

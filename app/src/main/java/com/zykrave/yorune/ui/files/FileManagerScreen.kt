@@ -2,8 +2,10 @@ package com.zykrave.yorune.ui.files
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +67,7 @@ import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.data.media.StorageOverview
 import com.zykrave.yorune.viewmodel.YoruneViewModel
@@ -173,7 +176,8 @@ fun FileManagerScreen(
                         icon = YoruneIcons.CreateNewFolder,
                         contentDescription = "New folder",
                         onClick = { showCreateFolderDialog = true },
-                        tint = colors.onBackground
+                        tint = colors.onBackground,
+                        motion = YoruneIconMotion.BOUNCE
                     )
                 }
                 CreamInkPlainIconButton(
@@ -289,10 +293,15 @@ fun FileManagerScreen(
                     contentType = { if (it.isDirectory) "folder_entry" else "file_entry" }
                 ) { entry ->
                     var menuOpen by remember { mutableStateOf(false) }
+                    val rowInteraction = remember(entry.uri) { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
+                            .yorunePressScale(rowInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = rowInteraction,
+                                indication = LocalIndication.current
+                            ) {
                                 if (entry.isDirectory) {
                                     currentDirUri?.let { dirStack = dirStack + it }
                                     currentDirUri = entry.uri

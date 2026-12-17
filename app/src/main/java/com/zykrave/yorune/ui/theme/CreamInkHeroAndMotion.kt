@@ -642,13 +642,15 @@ fun YoruneAnimatedPlayPauseIcon(
     isPlaying: Boolean,
     tint: Color,
     contentDescription: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    playIcon: ImageVector = YoruneIcons.PlaySolid,
+    pauseIcon: ImageVector = YoruneIcons.PauseSolid
 ) {
     val extras = LocalYoruneExtras.current
     val allowMotion = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
     if (!allowMotion) {
         Icon(
-            imageVector = if (isPlaying) YoruneIcons.PauseSolid else YoruneIcons.PlaySolid,
+            imageVector = if (isPlaying) pauseIcon else playIcon,
             contentDescription = contentDescription,
             tint = tint,
             modifier = modifier
@@ -689,7 +691,7 @@ fun YoruneAnimatedPlayPauseIcon(
             }
         }
         Icon(
-            imageVector = if (playing) YoruneIcons.PauseSolid else YoruneIcons.PlaySolid,
+            imageVector = if (playing) pauseIcon else playIcon,
             contentDescription = contentDescription,
             tint = tint,
             modifier = modifier.graphicsLayer {

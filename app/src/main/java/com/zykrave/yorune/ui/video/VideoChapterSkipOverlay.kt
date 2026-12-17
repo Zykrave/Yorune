@@ -8,9 +8,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -58,6 +60,9 @@ import com.zykrave.yorune.R
 import com.zykrave.yorune.ui.theme.CreamInkMotion
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -224,9 +229,11 @@ private fun BoxScope.SkipChapterPillSlot(
         val label = resolveLocalizedSkipLabel(activePrompt)
 
         // Minimum 48dp interactive hit target wrapping the scrim-backed accent pill
+        val skipInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
                 .heightIn(min = 48.dp)
+                .yorunePressScale(skipInteraction, pressedScale = 0.96f)
                 .graphicsLayer {
                     scaleX = pillScale.value
                     scaleY = pillScale.value
@@ -234,7 +241,12 @@ private fun BoxScope.SkipChapterPillSlot(
                     transformOrigin = TransformOrigin(1f, 0.5f)
                 }
                 .clip(pillShape)
-                .clickable(role = Role.Button, onClick = onSkipClick)
+                .clickable(
+                    interactionSource = skipInteraction,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = onSkipClick
+                )
                 .semantics(mergeDescendants = true) { contentDescription = label }
                 .testTag("video_skip_chapter_button"),
             contentAlignment = Alignment.Center
@@ -278,7 +290,9 @@ private fun BoxScope.SkipChapterPillSlot(
                         imageVector = Icons.Rounded.SkipNext,
                         contentDescription = null,
                         tint = onAccent,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier
+                            .size(18.dp)
+                            .yoruneIconMotion(skipInteraction, YoruneIconMotion.NUDGE_RIGHT)
                     )
                 }
             }
@@ -360,11 +374,18 @@ private fun SkipUndoSnackbarSlot(
                 color = colors.onOverlay.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.labelLarge
             )
+            val undoInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
+                    .yorunePressScale(undoInteraction, pressedScale = 0.96f)
                     .clip(pillShape)
-                    .clickable(role = Role.Button, onClick = onUndoClick)
+                    .clickable(
+                        interactionSource = undoInteraction,
+                        indication = LocalIndication.current,
+                        role = Role.Button,
+                        onClick = onUndoClick
+                    )
                     .padding(horizontal = 10.dp)
                     .testTag("video_skip_undo_button"),
                 contentAlignment = Alignment.Center
