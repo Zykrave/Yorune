@@ -45,7 +45,7 @@ enum class PlayerLayoutStyle(val label: String) {
 enum class SongViewStyle(val label: String, val isAvailable: Boolean) {
     LIST("List", isAvailable = true),
     GRID("Grid", isAvailable = true),
-    COVER_FLOW("Cover Flow", isAvailable = false),
+    COVER_FLOW("Cover Flow", isAvailable = true),
     MOSAIC("Mosaic", isAvailable = true),
     THREE_COLUMN("Three Column Grid", isAvailable = true),
     STACKED_DECK("Stacked Deck", isAvailable = false);

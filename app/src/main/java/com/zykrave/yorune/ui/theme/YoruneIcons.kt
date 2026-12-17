@@ -83,6 +83,7 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
@@ -180,6 +181,7 @@ object YoruneIcons {
     val SystemUpdate: ImageVector get() = Icons.Outlined.SystemUpdate
     val TouchApp: ImageVector get() = Icons.Outlined.TouchApp
     val Tune: ImageVector get() = Icons.Outlined.Tune
+    val ViewCarousel: ImageVector get() = Icons.Outlined.ViewCarousel
     val ViewList: ImageVector get() = Icons.Outlined.ViewList
 
     val Telegram: ImageVector by lazy {

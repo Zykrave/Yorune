@@ -450,6 +450,7 @@ fun MusicLibraryScreen(
                 MusicCategory.FAVORITES,
                 MusicCategory.MOST_PLAYED -> {
                     when (songViewStyle) {
+                        SongViewStyle.COVER_FLOW -> 0f
                         SongViewStyle.GRID,
                         SongViewStyle.THREE_COLUMN -> songsGridState.collapsingTopBarFraction(collapseRangePx)
                         else -> songsListState.collapsingTopBarFraction(collapseRangePx)
@@ -543,8 +544,23 @@ fun MusicLibraryScreen(
                                 listState = songsListState,
                                 onPickSafFolder = onPickSafFolder
                             )
+                            SongViewStyle.COVER_FLOW -> SongCoverFlowContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onFavoriteClick = {
+                                    triggerHaptic()
+                                    viewModel.toggleTrackFavorite(it)
+                                },
+                                onMenuClick = { contextTrack = it },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                onPickSafFolder = onPickSafFolder
+                            )
                             SongViewStyle.LIST,
-                            SongViewStyle.COVER_FLOW,
                             SongViewStyle.STACKED_DECK -> TrackListContent(
                                 tracks = list,
                                 playingUri = playbackState.currentTrack?.uri,
@@ -1157,7 +1173,7 @@ private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphic
     SongViewStyle.GRID -> YoruneIcons.GridView
     SongViewStyle.MOSAIC -> YoruneIcons.Dashboard
     SongViewStyle.THREE_COLUMN -> YoruneIcons.Apps
-    SongViewStyle.COVER_FLOW,
+    SongViewStyle.COVER_FLOW -> YoruneIcons.ViewCarousel
     SongViewStyle.STACKED_DECK -> YoruneIcons.Image
 }
 
