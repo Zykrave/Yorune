@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.Edit
@@ -126,6 +127,7 @@ object YoruneIcons {
     val Close: ImageVector get() = Icons.Outlined.Close
     val ContentCopy: ImageVector get() = Icons.Outlined.ContentCopy
     val CreateNewFolder: ImageVector get() = Icons.Outlined.CreateNewFolder
+    val Dashboard: ImageVector get() = Icons.Outlined.Dashboard
     val Delete: ImageVector get() = Icons.Outlined.Delete
     val DriveFileMove: ImageVector get() = Icons.Outlined.DriveFileMove
     val Edit: ImageVector get() = Icons.Outlined.Edit

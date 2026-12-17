@@ -528,9 +528,23 @@ fun MusicLibraryScreen(
                                 gridState = songsGridState,
                                 onPickSafFolder = onPickSafFolder
                             )
+                            SongViewStyle.MOSAIC -> SongMosaicContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                selectedUris = selectedUris,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onToggleSelect = { uri -> if (uri in selectedUris) selectedUris.remove(uri) else selectedUris.add(uri) },
+                                onMenuClick = { contextTrack = it },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                listState = songsListState,
+                                onPickSafFolder = onPickSafFolder
+                            )
                             SongViewStyle.LIST,
                             SongViewStyle.COVER_FLOW,
-                            SongViewStyle.MOSAIC,
                             SongViewStyle.STACKED_DECK -> TrackListContent(
                                 tracks = list,
                                 playingUri = playbackState.currentTrack?.uri,
@@ -1140,8 +1154,8 @@ fun MusicLibraryScreen(
 
 private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphics.vector.ImageVector = when (style) {
     SongViewStyle.LIST -> YoruneIcons.ViewList
-    SongViewStyle.GRID,
-    SongViewStyle.MOSAIC -> YoruneIcons.GridView
+    SongViewStyle.GRID -> YoruneIcons.GridView
+    SongViewStyle.MOSAIC -> YoruneIcons.Dashboard
     SongViewStyle.THREE_COLUMN -> YoruneIcons.Apps
     SongViewStyle.COVER_FLOW,
     SongViewStyle.STACKED_DECK -> YoruneIcons.Image
