@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -351,8 +352,24 @@ fun CreamInkCollapsingTopBar(
     pinnedSubContent: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val topBarMotionOn = extras.motionTopBarOn
+    val shadowsEnabled = extras.enableShadows
     val density = LocalDensity.current
     val expandedDropPx = with(density) { CreamInkCollapsingTopBarDefaults.ExpandedDropHeight.toPx() }
+
+    val collapsedShadowLiftModifier = if (topBarMotionOn && shadowsEnabled) {
+        Modifier.graphicsLayer {
+            val f = collapseFraction().coerceIn(0f, 1f)
+            shadowElevation = 4.dp.toPx() * f
+            shape = RectangleShape
+            clip = false
+            ambientShadowColor = colors.shadowTint
+            spotShadowColor = colors.shadowTint
+        }
+    } else {
+        Modifier
+    }
 
     Box(
         modifier = modifier
@@ -369,12 +386,24 @@ fun CreamInkCollapsingTopBar(
         )
         Box(
             modifier = Modifier
+                .then(if (pinnedSubContent == null) collapsedShadowLiftModifier else Modifier)
                 .fillMaxWidth()
                 .graphicsLayer { alpha = collapseFraction().coerceIn(0f, 1f) }
                 .background(colors.surface)
                 .statusBarsPadding()
                 .height(CreamInkCollapsingTopBarDefaults.CompactBarHeight)
         ) {
+            if (topBarMotionOn) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val f = collapseFraction().coerceIn(0f, 1f)
+                            alpha = (if (shadowsEnabled) 0.16f else 0.42f) * f
+                        }
+                        .background(colors.cardSurface)
+                )
+            }
             if (pinnedSubContent == null) {
                 HorizontalDivider(
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -405,6 +434,20 @@ fun CreamInkCollapsingTopBar(
             // Pinned right-hand action icons (stationary at top-end, zero jitter)
             Row(
                 modifier = Modifier
+                    .then(
+                        if (topBarMotionOn) {
+                            Modifier.graphicsLayer {
+                                val f = collapseFraction().coerceIn(0f, 1f)
+                                val scale = 1f - 0.10f * f
+                                scaleX = scale
+                                scaleY = scale
+                                transformOrigin = TransformOrigin(1f, 0.5f)
+                                translationY = -2.dp.toPx() * f
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
                     .fillMaxWidth()
                     .height(CreamInkCollapsingTopBarDefaults.CompactBarHeight)
                     .padding(horizontal = 8.dp),
@@ -416,6 +459,21 @@ fun CreamInkCollapsingTopBar(
             // Large Headline + Brush Stroke that smoothly glides & scales up into the compact bar via graphicsLayer
             Row(
                 modifier = Modifier
+                    .then(
+                        if (topBarMotionOn) {
+                            Modifier.graphicsLayer {
+                                val f = collapseFraction().coerceIn(0f, 1f)
+                                alpha = when {
+                                    f <= 0.25f -> 1f - 0.08f * (f / 0.25f)
+                                    f < 0.60f -> 0.92f + 0.08f * ((f - 0.25f) / 0.35f)
+                                    else -> 1f
+                                }
+                                translationY = -1.dp.toPx() * f
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
                     .fillMaxWidth()
                     .heightIn(min = CreamInkCollapsingTopBarDefaults.CompactBarHeight)
                     .padding(start = 24.dp, end = 108.dp)
@@ -463,9 +521,38 @@ fun CreamInkCollapsingTopBar(
                             val f = collapseFraction().coerceIn(0f, 1f)
                             translationY = expandedDropPx * (1f - f)
                         }
+                        .then(collapsedShadowLiftModifier)
                         .background(colors.background)
                 ) {
-                    pinnedSubContent()
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        if (topBarMotionOn) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .graphicsLayer {
+                                        val f = collapseFraction().coerceIn(0f, 1f)
+                                        alpha = (if (shadowsEnabled) 0.14f else 0.36f) * f
+                                    }
+                                    .background(colors.cardSurface)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        val f = collapseFraction().coerceIn(0f, 1f)
+                                        val t = ((f - 0.85f) / 0.15f).coerceIn(0f, 1f)
+                                        val scale = 1f - 0.02f * t
+                                        scaleX = scale
+                                        scaleY = scale
+                                        alpha = 1f - 0.04f * t
+                                    }
+                            ) {
+                                pinnedSubContent()
+                            }
+                        } else {
+                            pinnedSubContent()
+                        }
+                    }
                     HorizontalDivider(
                         modifier = Modifier.graphicsLayer {
                             val f = collapseFraction().coerceIn(0f, 1f)

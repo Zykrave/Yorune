@@ -68,17 +68,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -96,8 +102,10 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zykrave.yorune.ui.common.MediaArtworkBox
@@ -1405,6 +1413,37 @@ fun CreamInkImmersiveHeroArtwork(
 ) {
     val extras = LocalYoruneExtras.current
     val effectiveParallax = parallaxEnabled && !extras.reducedMotion && extras.enableComplexAnimations
+    val artScaleOn = extras.motionArtScaleOn
+    val dynamicHeroCornerShape = remember(artScaleOn, heroHeight) {
+        if (!artScaleOn) {
+            RectangleShape
+        } else {
+            object : Shape {
+                override fun createOutline(
+                    size: Size,
+                    layoutDirection: LayoutDirection,
+                    density: Density
+                ): Outline {
+                    val rawOffset = scrollOffsetPx().coerceAtLeast(0f)
+                    val heroPx = with(density) { heroHeight.toPx() }.coerceAtLeast(1f)
+                    val t = (rawOffset / heroPx).coerceIn(0f, 1f)
+                    val radiusPx = with(density) { (12.dp * t).toPx() }
+                    return Outline.Rounded(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height,
+                            topLeftCornerRadius = CornerRadius(radiusPx, radiusPx),
+                            topRightCornerRadius = CornerRadius(radiusPx, radiusPx),
+                            bottomLeftCornerRadius = CornerRadius(radiusPx, radiusPx),
+                            bottomRightCornerRadius = CornerRadius(radiusPx, radiusPx)
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     CreamInkHeroStatusBarEffect(active = statusBarActive)
 
@@ -1425,7 +1464,25 @@ fun CreamInkImmersiveHeroArtwork(
             modifier = artworkModifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    if (effectiveParallax) {
+                    if (artScaleOn) {
+                        val rawOffset = scrollOffsetPx().coerceAtLeast(0f)
+                        val heroPx = heroHeight.toPx().coerceAtLeast(1f)
+                        val t = (rawOffset / heroPx).coerceIn(0f, 1f)
+                        if (effectiveParallax) {
+                            translationY = rawOffset * CreamInkMotion.PARALLAX_FACTOR
+                        }
+                        val scale = 1.04f + (0.88f - 1.04f) * t
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1.0f + (0.35f - 1.0f) * t
+                        if (t > 0.001f) {
+                            shape = dynamicHeroCornerShape
+                            clip = true
+                        } else {
+                            shape = RectangleShape
+                            clip = false
+                        }
+                    } else if (effectiveParallax) {
                         val rawOffset = scrollOffsetPx().coerceAtLeast(0f)
                         translationY = rawOffset * CreamInkMotion.PARALLAX_FACTOR
                         // Slight overscan prevents any gap at top during spring bounce
