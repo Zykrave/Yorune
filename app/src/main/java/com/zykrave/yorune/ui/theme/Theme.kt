@@ -100,7 +100,13 @@ data class YoruneThemeExtras(
     val imageCrossfadeMs: Int = 120,
     val cardRadius: Dp = 16.dp,
     val smallRadius: Dp = 12.dp,
-    val modalRadius: Dp = 28.dp
+    val modalRadius: Dp = 28.dp,
+    val motionScreenTransitionsOn: Boolean = false,
+    val motionPlayerOn: Boolean = false,
+    val motionItemEntranceOn: Boolean = false,
+    val motionItemEntranceOnScrollOn: Boolean = false,
+    val motionTopBarOn: Boolean = false,
+    val motionArtScaleOn: Boolean = false
 )
 
 /**
@@ -455,6 +461,13 @@ fun YoruneTheme(
     maxArtworkPx: Int = if (isLowPerformance) 256 else 512,
     thumbnailDecodeScale: Float = if (isLowPerformance) 0.65f else 0.85f,
     imageCrossfadeMs: Int = if (isLowPerformance) 0 else 120,
+    motionMaster: Boolean = false,
+    motionScreenTransitions: Boolean = false,
+    motionPlayer: Boolean = false,
+    motionItemEntrance: Boolean = false,
+    motionItemEntranceOnScroll: Boolean = false,
+    motionTopBar: Boolean = false,
+    motionArtScale: Boolean = false,
     dynamicArtworkAccent: Color? = null,
     customAccentColor: Color? = null,
     content: @Composable () -> Unit
@@ -499,8 +512,17 @@ fun YoruneTheme(
         enableComplexAnimations,
         maxArtworkPx,
         thumbnailDecodeScale,
-        imageCrossfadeMs
+        imageCrossfadeMs,
+        motionMaster,
+        motionScreenTransitions,
+        motionPlayer,
+        motionItemEntrance,
+        motionItemEntranceOnScroll,
+        motionTopBar,
+        motionArtScale
     ) {
+        val effectiveComplex = enableComplexAnimations && !isLowPerformance
+        val baseMotion = motionMaster && !reducedMotion && !isLowPerformance
         YoruneThemeExtras(
             isDark = isDark,
             cornerScale = clampedScale,
@@ -511,13 +533,19 @@ fun YoruneTheme(
             enableBlur = effectiveBlur,
             enableShadows = enableShadows && !isLowPerformance,
             enableWaveEffects = enableWaveEffects && !isLowPerformance,
-            enableComplexAnimations = enableComplexAnimations && !isLowPerformance,
+            enableComplexAnimations = effectiveComplex,
             maxArtworkPx = maxArtworkPx,
             thumbnailDecodeScale = thumbnailDecodeScale,
             imageCrossfadeMs = if (reducedMotion || isLowPerformance) 0 else imageCrossfadeMs,
             cardRadius = (16 * clampedScale).dp,
             smallRadius = (12 * clampedScale).dp,
-            modalRadius = (28 * clampedScale).dp
+            modalRadius = (28 * clampedScale).dp,
+            motionScreenTransitionsOn = motionScreenTransitions && baseMotion,
+            motionPlayerOn = motionPlayer && baseMotion,
+            motionItemEntranceOn = motionItemEntrance && baseMotion,
+            motionItemEntranceOnScrollOn = motionItemEntranceOnScroll && motionItemEntrance && baseMotion && effectiveComplex,
+            motionTopBarOn = motionTopBar && baseMotion,
+            motionArtScaleOn = motionArtScale && baseMotion && effectiveComplex
         )
     }
     val typography = remember(fontChoice) { createYoruneTypography(fontChoice) }

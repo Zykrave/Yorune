@@ -222,6 +222,54 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         keywords = listOf("corner", "radius", "animation", "speed", "motion", "reduced")
     ),
     SettingsSearchEntry(
+        id = "motion_effects",
+        title = "Motion effects",
+        subtitle = "Screen transitions, player motion, list item entrance, top bar, album art scale",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("animation", "motion", "transition", "scroll", "parallax", "player", "top bar", "album art")
+    ),
+    SettingsSearchEntry(
+        id = "motion_screen_transitions",
+        title = "Screen transitions",
+        subtitle = "Smooth transitions when switching tabs or screens",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("screen", "transition", "animation", "motion")
+    ),
+    SettingsSearchEntry(
+        id = "motion_player",
+        title = "Player open and close motion",
+        subtitle = "Animate opening and closing the Now Playing sheet",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("player", "sheet", "open", "close", "motion", "animation")
+    ),
+    SettingsSearchEntry(
+        id = "motion_item_entrance",
+        title = "List items animate in",
+        subtitle = "Animate list and grid items on open and scroll",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("list", "item", "entrance", "scroll", "motion", "animation")
+    ),
+    SettingsSearchEntry(
+        id = "motion_top_bar",
+        title = "Top bar effects",
+        subtitle = "Collapsing top bar motion effects",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("top bar", "collapse", "motion", "animation")
+    ),
+    SettingsSearchEntry(
+        id = "motion_art_scale",
+        title = "Album art scale on scroll",
+        subtitle = "Scale or parallax header artwork while scrolling",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "motion_effects",
+        keywords = listOf("album", "art", "scale", "parallax", "scroll", "motion")
+    ),
+    SettingsSearchEntry(
         id = "song_view_style",
         title = "Song view style",
         subtitle = "Choose how songs are displayed in the Music tab",

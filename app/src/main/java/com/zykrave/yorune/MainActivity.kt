@@ -188,6 +188,13 @@ class MainActivity : ComponentActivity() {
                 maxArtworkPx = perfTier.maxArtworkPx,
                 thumbnailDecodeScale = perfTier.thumbnailDecodeScale,
                 imageCrossfadeMs = perfTier.imageCrossfadeMs,
+                motionMaster = settings.motionMaster,
+                motionScreenTransitions = settings.motionScreenTransitions,
+                motionPlayer = settings.motionPlayer,
+                motionItemEntrance = settings.motionItemEntrance,
+                motionItemEntranceOnScroll = settings.motionItemEntranceOnScroll,
+                motionTopBar = settings.motionTopBar,
+                motionArtScale = settings.motionArtScale,
                 dynamicArtworkAccent = dynamicArtworkColor,
                 customAccentColor = settings.activeCustomAccentFor(isDark)?.let { Color(it) }
             ) {

@@ -131,6 +131,13 @@ data class YoruneSettings(
     val cornerScale: Float = 1.0f,
     val animationSpeed: Float = 1.0f,
     val reducedMotion: Boolean = false,
+    val motionMaster: Boolean = true,
+    val motionScreenTransitions: Boolean = true,
+    val motionPlayer: Boolean = true,
+    val motionItemEntrance: Boolean = true,
+    val motionItemEntranceOnScroll: Boolean = false,
+    val motionTopBar: Boolean = true,
+    val motionArtScale: Boolean = false,
     val launcherIconStyle: String = "DARK", // DARK or CREAM
     val customBackgroundUri: String = "",
 
@@ -249,6 +256,13 @@ class YorunePreferencesRepository(private val context: Context) {
         val CORNER_SCALE = floatPreferencesKey("corner_scale")
         val ANIM_SPEED = floatPreferencesKey("anim_speed")
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
+        val MOTION_MASTER = booleanPreferencesKey("motion_master")
+        val MOTION_SCREEN_TRANSITIONS = booleanPreferencesKey("motion_screen_transitions")
+        val MOTION_PLAYER = booleanPreferencesKey("motion_player")
+        val MOTION_ITEM_ENTRANCE = booleanPreferencesKey("motion_item_entrance")
+        val MOTION_ITEM_ENTRANCE_ON_SCROLL = booleanPreferencesKey("motion_item_entrance_on_scroll")
+        val MOTION_TOP_BAR = booleanPreferencesKey("motion_top_bar")
+        val MOTION_ART_SCALE = booleanPreferencesKey("motion_art_scale")
         val LAUNCHER_ICON = stringPreferencesKey("launcher_icon")
         val CUSTOM_BG_URI = stringPreferencesKey("custom_bg_uri")
 
@@ -332,6 +346,13 @@ class YorunePreferencesRepository(private val context: Context) {
             cornerScale = p[Keys.CORNER_SCALE] ?: 1.0f,
             animationSpeed = p[Keys.ANIM_SPEED] ?: 1.0f,
             reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
+            motionMaster = p[Keys.MOTION_MASTER] ?: true,
+            motionScreenTransitions = p[Keys.MOTION_SCREEN_TRANSITIONS] ?: true,
+            motionPlayer = p[Keys.MOTION_PLAYER] ?: true,
+            motionItemEntrance = p[Keys.MOTION_ITEM_ENTRANCE] ?: true,
+            motionItemEntranceOnScroll = p[Keys.MOTION_ITEM_ENTRANCE_ON_SCROLL] ?: false,
+            motionTopBar = p[Keys.MOTION_TOP_BAR] ?: true,
+            motionArtScale = p[Keys.MOTION_ART_SCALE] ?: false,
             launcherIconStyle = p[Keys.LAUNCHER_ICON] ?: "DARK",
             customBackgroundUri = p[Keys.CUSTOM_BG_URI] ?: "",
             navOrderCsv = p[Keys.NAV_ORDER] ?: NavTab.entries.joinToString(",") { it.route },
@@ -419,6 +440,13 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.CORNER_SCALE] = s.cornerScale
             p[Keys.ANIM_SPEED] = s.animationSpeed
             p[Keys.REDUCED_MOTION] = s.reducedMotion
+            p[Keys.MOTION_MASTER] = s.motionMaster
+            p[Keys.MOTION_SCREEN_TRANSITIONS] = s.motionScreenTransitions
+            p[Keys.MOTION_PLAYER] = s.motionPlayer
+            p[Keys.MOTION_ITEM_ENTRANCE] = s.motionItemEntrance
+            p[Keys.MOTION_ITEM_ENTRANCE_ON_SCROLL] = s.motionItemEntranceOnScroll
+            p[Keys.MOTION_TOP_BAR] = s.motionTopBar
+            p[Keys.MOTION_ART_SCALE] = s.motionArtScale
             p[Keys.LAUNCHER_ICON] = s.launcherIconStyle
             p[Keys.CUSTOM_BG_URI] = s.customBackgroundUri
             p[Keys.NAV_ORDER] = s.navOrderCsv
@@ -499,6 +527,13 @@ class YorunePreferencesRepository(private val context: Context) {
                 cornerScale = 1.0f,
                 animationSpeed = 1.0f,
                 reducedMotion = false,
+                motionMaster = true,
+                motionScreenTransitions = true,
+                motionPlayer = true,
+                motionItemEntrance = true,
+                motionItemEntranceOnScroll = false,
+                motionTopBar = true,
+                motionArtScale = false,
                 launcherIconStyle = "DARK",
                 splashEnabled = true,
                 customBackgroundUri = "",

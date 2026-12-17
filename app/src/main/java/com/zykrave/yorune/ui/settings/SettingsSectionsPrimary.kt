@@ -126,7 +126,7 @@ fun AppearanceSubScreen(
     val activeAccent = settings.activeAccentFor(extras.isDark)
     val activeCustomArgb = settings.activeCustomAccentFor(extras.isDark)
     var showCustomPicker by remember { mutableStateOf(false) }
-    val anchors = remember { listOf("theme_mode", "font_family", "shape_motion", "song_view_style", "reset_appearance") }
+    val anchors = remember { listOf("theme_mode", "font_family", "shape_motion", "motion_effects", "song_view_style", "reset_appearance") }
 
     SettingsSubScreenScaffold(
         title = SettingsSection.APPEARANCE.title,
@@ -348,6 +348,77 @@ fun AppearanceSubScreen(
                     checked = settings.reducedMotion,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(reducedMotion = v) } }
                 )
+            }
+        }
+
+        item(key = "motion_effects") {
+            SettingsSectionCard(
+                title = "Motion effects",
+                highlighted = highlighted == "motion_effects"
+            ) {
+                SettingsSwitchRow(
+                    title = "Motion effects",
+                    subtitle = "Turn all extra motion effects on or off",
+                    checked = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionMaster = v) } }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Screen transitions",
+                    subtitle = "Smooth transitions between tabs and screens",
+                    checked = settings.motionScreenTransitions,
+                    enabled = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionScreenTransitions = v) } }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Player open and close motion",
+                    subtitle = "Smooth motion when expanding or collapsing the player",
+                    checked = settings.motionPlayer,
+                    enabled = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionPlayer = v) } }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "List items animate in",
+                    subtitle = "Fade and slide items on screen open",
+                    checked = settings.motionItemEntrance,
+                    enabled = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionItemEntrance = v) } }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Animate items while scrolling",
+                    subtitle = "Uses more battery. Best for fast phones.",
+                    checked = settings.motionItemEntranceOnScroll,
+                    enabled = settings.motionMaster && settings.motionItemEntrance,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionItemEntranceOnScroll = v) } }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Top bar effects",
+                    subtitle = "Motion effects when collapsing the top bar",
+                    checked = settings.motionTopBar,
+                    enabled = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionTopBar = v) } }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Album art scale on scroll",
+                    subtitle = "Subtle artwork scale while scrolling headers",
+                    checked = settings.motionArtScale,
+                    enabled = settings.motionMaster,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(motionArtScale = v) } }
+                )
+                if (settings.reducedMotion || extras.isLowPerformance) {
+                    SettingsDivider()
+                    Text(
+                        text = "Some effects are off because Reduce motion or a low performance mode is on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mutedText,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
         }
 
