@@ -112,6 +112,7 @@ import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.CreamInkVerticalEdgeLabel
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalBorder
@@ -952,10 +953,11 @@ fun NowPlayingScreen(
                                 .size(48.dp)
                                 .testTag("now_playing_favorite")
                         ) {
-                            Icon(
-                                imageVector = if (liveTrack?.isFavorite == true) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
+                            YoruneFavoriteIcon(
+                                isFavorite = liveTrack?.isFavorite == true,
+                                tintOff = bodySecondaryColor,
                                 contentDescription = "Favorite",
-                                tint = if (liveTrack?.isFavorite == true) colors.redSpark else bodySecondaryColor,
+                                itemKey = liveTrack?.uri,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -1121,10 +1123,11 @@ fun NowPlayingScreen(
                                 .size(48.dp)
                                 .testTag("now_playing_favorite")
                         ) {
-                            Icon(
-                                imageVector = if (liveTrack?.isFavorite == true) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
+                            YoruneFavoriteIcon(
+                                isFavorite = liveTrack?.isFavorite == true,
+                                tintOff = bodyActionIconColor,
                                 contentDescription = "Favorite",
-                                tint = if (liveTrack?.isFavorite == true) colors.redSpark else bodyActionIconColor,
+                                itemKey = liveTrack?.uri,
                                 modifier = Modifier.size(24.dp)
                             )
                         }

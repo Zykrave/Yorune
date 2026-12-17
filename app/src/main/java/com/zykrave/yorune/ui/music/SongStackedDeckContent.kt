@@ -52,6 +52,7 @@ import com.zykrave.yorune.ui.theme.CreamInkPlainIconButton
 import com.zykrave.yorune.ui.theme.CreamInkPlayIconPlate
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import kotlinx.coroutines.launch
@@ -340,10 +341,10 @@ fun SongStackedDeckContent(
                 onClick = { onFavoriteClick(topTrack) },
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    imageVector = if (topTrack.isFavorite) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
-                    contentDescription = if (topTrack.isFavorite) "Remove from favorites" else "Add to favorites",
-                    tint = if (topTrack.isFavorite) colors.redSpark else colors.mutedText,
+                YoruneFavoriteIcon(
+                    isFavorite = topTrack.isFavorite,
+                    tintOff = colors.mutedText,
+                    itemKey = topTrack.uri,
                     modifier = Modifier.size(24.dp)
                 )
             }

@@ -16,10 +16,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -128,6 +130,7 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.ui.video.VideoLibraryScreen
 import com.zykrave.yorune.ui.video.VideoPlayerScreen
@@ -986,6 +989,7 @@ private fun CreamInkBottomNavBar(
                     )
                     val tabLabel = navLabelFor(tab)
                     val tabDescription = navContentDescriptionFor(tab)
+                    val tabInteractionSource = remember(tab) { MutableInteractionSource() }
 
                     Box(
                         modifier = Modifier
@@ -996,6 +1000,8 @@ private fun CreamInkBottomNavBar(
                                 if (interactive) {
                                     Modifier.selectable(
                                         selected = isSelected,
+                                        interactionSource = tabInteractionSource,
+                                        indication = LocalIndication.current,
                                         onClick = { onSelectTab(tab) },
                                         role = Role.Tab
                                     )
@@ -1030,7 +1036,9 @@ private fun CreamInkBottomNavBar(
                         )
 
                         Column(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp),
+                            modifier = Modifier
+                                .yorunePressScale(tabInteractionSource, pressedScale = 0.92f)
+                                .padding(horizontal = 6.dp, vertical = 5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {

@@ -19,7 +19,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import com.zykrave.yorune.ui.theme.CreamInkPlainIconButton
 import com.zykrave.yorune.ui.theme.CreamInkPlayIconPlate
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import kotlinx.coroutines.launch
@@ -233,10 +233,10 @@ fun SongCoverFlowContent(
                 onClick = { onFavoriteClick(centeredTrack) },
                 modifier = Modifier.size(48.dp)
             ) {
-                Icon(
-                    imageVector = if (centeredTrack.isFavorite) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
-                    contentDescription = if (centeredTrack.isFavorite) "Remove from favorites" else "Add to favorites",
-                    tint = if (centeredTrack.isFavorite) colors.redSpark else colors.mutedText,
+                YoruneFavoriteIcon(
+                    isFavorite = centeredTrack.isFavorite,
+                    tintOff = colors.mutedText,
+                    itemKey = centeredTrack.uri,
                     modifier = Modifier.size(24.dp)
                 )
             }

@@ -522,6 +522,7 @@ fun <T> SettingsChoiceChipsRow(
             options.forEach { option ->
                 val isSelected = option == selected
                 val tag = chipTestTag?.invoke(option)
+                val chipInteractionSource = remember(option) { MutableInteractionSource() }
                 FilterChip(
                     selected = isSelected,
                     onClick = { onSelect(option) },
@@ -533,11 +534,13 @@ fun <T> SettingsChoiceChipsRow(
                             overflow = TextOverflow.Ellipsis
                         )
                     },
+                    interactionSource = chipInteractionSource,
                     shape = RoundedCornerShape(999.dp),
                     colors = yoruneFilterChipColors(),
                     border = yoruneFilterChipBorder(selected = isSelected),
                     modifier = Modifier
                         .heightIn(min = CreamInkChipMinHeight)
+                        .yorunePressScale(chipInteractionSource, pressedScale = 0.96f)
                         .let { if (tag != null) it.testTag(tag) else it }
                 )
             }

@@ -117,6 +117,8 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.CreamInkToast
+import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
@@ -871,6 +873,7 @@ fun MusicLibraryScreen(
                         ) {
                             items(MusicCategory.entries, key = { it.name }, contentType = { "category_chip" }) { cat ->
                                 val selected = activeCategory == cat
+                                val chipInteractionSource = remember(cat.name) { MutableInteractionSource() }
                                 FilterChip(
                                     selected = selected,
                                     onClick = {
@@ -878,11 +881,13 @@ fun MusicLibraryScreen(
                                         else activeCategory = cat
                                     },
                                     label = { Text(cat.label, maxLines = 1, softWrap = false) },
+                                    interactionSource = chipInteractionSource,
                                     shape = RoundedCornerShape(999.dp),
                                     colors = yoruneFilterChipColors(),
                                     border = yoruneFilterChipBorder(selected = selected),
                                     modifier = Modifier
                                         .heightIn(min = CreamInkChipMinHeight)
+                                        .yorunePressScale(chipInteractionSource, pressedScale = 0.96f)
                                         .testTag("music_cat_${cat.name.lowercase()}")
                                 )
                             }
@@ -1377,10 +1382,10 @@ private fun TrackListContent(
                     )
                 }
                 IconButton(onClick = { onFavoriteClick(track) }, modifier = Modifier.size(48.dp)) {
-                    Icon(
-                        imageVector = if (track.isFavorite) YoruneIcons.FavoriteFilled else YoruneIcons.FavoriteBorder,
-                        contentDescription = if (track.isFavorite) "Remove from favorites" else "Add to favorites",
-                        tint = if (track.isFavorite) colors.redSpark else colors.mutedText,
+                    YoruneFavoriteIcon(
+                        isFavorite = track.isFavorite,
+                        tintOff = colors.mutedText,
+                        itemKey = track.uri,
                         modifier = Modifier.size(22.dp)
                     )
                 }
