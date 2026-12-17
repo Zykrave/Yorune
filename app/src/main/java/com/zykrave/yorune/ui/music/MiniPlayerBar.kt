@@ -6,9 +6,11 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +60,7 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
@@ -224,11 +227,15 @@ fun MiniPlayerBar(
             Spacer(modifier = Modifier.width(4.dp))
 
             // Previous (48dp touch target)
+            val prevInteractionSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .yorunePressScale(prevInteractionSource, pressedScale = 0.92f)
                     .clip(CircleShape)
                     .clickable(
+                        interactionSource = prevInteractionSource,
+                        indication = LocalIndication.current,
                         enabled = clickableEnabled,
                         role = Role.Button,
                         onClick = onSkipPrevious
@@ -246,11 +253,15 @@ fun MiniPlayerBar(
 
             // Main Play / Pause button on tonal squircle plate (14dp radius, 48dp touch target)
             val playPlateShape = RoundedCornerShape(14.dp)
+            val playInteractionSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .yorunePressScale(playInteractionSource, pressedScale = 0.92f)
                     .clip(playPlateShape)
                     .clickable(
+                        interactionSource = playInteractionSource,
+                        indication = LocalIndication.current,
                         enabled = clickableEnabled,
                         role = Role.Button,
                         onClick = {
@@ -278,11 +289,15 @@ fun MiniPlayerBar(
             }
 
             // Next (48dp touch target)
+            val nextInteractionSource = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(48.dp)
+                    .yorunePressScale(nextInteractionSource, pressedScale = 0.92f)
                     .clip(CircleShape)
                     .clickable(
+                        interactionSource = nextInteractionSource,
+                        indication = LocalIndication.current,
                         enabled = clickableEnabled,
                         role = Role.Button,
                         onClick = onSkipNext

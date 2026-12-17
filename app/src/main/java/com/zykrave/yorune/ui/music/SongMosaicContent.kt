@@ -1,9 +1,12 @@
 package com.zykrave.yorune.ui.music
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,7 +31,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +55,7 @@ import com.zykrave.yorune.ui.theme.CreamInkAccentDot
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.yorunePressScale
 
 @Composable
 fun SongMosaicContent(
@@ -279,6 +287,18 @@ private fun MosaicTile(
     val isPlaying = track.uri == playingUri
     val isSelected = track.uri in selectedUris
     val decodePx = (if (isBig) 480 else 240).coerceAtMost(extras.maxArtworkPx)
+    val interactionSource = remember(track.uri) { MutableInteractionSource() }
+    var longPressTriggered by remember(track.uri) { mutableStateOf(false) }
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press ||
+                interaction is PressInteraction.Release ||
+                interaction is PressInteraction.Cancel
+            ) {
+                longPressTriggered = false
+            }
+        }
+    }
 
     val borderModifier = when {
         isSelected -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary, tileShape)
@@ -288,14 +308,24 @@ private fun MosaicTile(
 
     Box(
         modifier = modifier
+            .yorunePressScale(
+                interactionSource = interactionSource,
+                pressedScale = 0.96f,
+                enabled = !longPressTriggered
+            )
             .creamInkCard(shape = tileShape)
             .then(borderModifier)
             .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
                 onClick = {
                     if (selectedUris.isNotEmpty()) onToggleSelect(track.uri)
                     else onTrackClick(globalIndex)
                 },
-                onLongClick = { onToggleSelect(track.uri) }
+                onLongClick = {
+                    longPressTriggered = true
+                    onToggleSelect(track.uri)
+                }
             )
     ) {
         MediaArtworkBox(

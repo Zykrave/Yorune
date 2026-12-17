@@ -191,13 +191,14 @@ object CreamInkMotion {
 @Composable
 fun Modifier.yorunePressScale(
     interactionSource: InteractionSource,
-    pressedScale: Float = 0.92f
+    pressedScale: Float = 0.92f,
+    enabled: Boolean = true
 ): Modifier {
     val extras = LocalYoruneExtras.current
     if (extras.reducedMotion) return this
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) pressedScale else 1f,
+        targetValue = if (enabled && isPressed) pressedScale else 1f,
         animationSpec = CreamInkMotion.movementSpring(extras.animationSpeed),
         label = "yorune_press_scale"
     )

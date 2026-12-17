@@ -10,9 +10,12 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -117,6 +120,7 @@ import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
@@ -1225,10 +1229,16 @@ private fun SongGridContent(
             key = { _, t -> t.uri },
             contentType = { _, _ -> "song_grid_card" }
         ) { idx, track ->
+            val interactionSource = remember(track.uri) { MutableInteractionSource() }
             Column(
                 modifier = Modifier
+                    .yorunePressScale(interactionSource, pressedScale = 0.96f)
                     .creamInkCard(RoundedCornerShape(extras.cardRadius))
-                    .clickable { onTrackClick(idx) }
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = { onTrackClick(idx) }
+                    )
                     .padding(12.dp)
             ) {
                 MediaArtworkBox(
@@ -1283,9 +1293,26 @@ private fun TrackListContent(
         ) { idx, track ->
             val isPlaying = track.uri == playingUri
             val isSelected = track.uri in selectedUris
+            val interactionSource = remember(track.uri) { MutableInteractionSource() }
+            var longPressTriggered by remember(track.uri) { mutableStateOf(false) }
+            LaunchedEffect(interactionSource) {
+                interactionSource.interactions.collect { interaction ->
+                    if (interaction is PressInteraction.Press ||
+                        interaction is PressInteraction.Release ||
+                        interaction is PressInteraction.Cancel
+                    ) {
+                        longPressTriggered = false
+                    }
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .yorunePressScale(
+                        interactionSource = interactionSource,
+                        pressedScale = 0.98f,
+                        enabled = !longPressTriggered
+                    )
                     .background(
                         when {
                             isSelected -> MaterialTheme.colorScheme.primaryContainer
@@ -1294,10 +1321,15 @@ private fun TrackListContent(
                         }
                     )
                     .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
                         onClick = {
                             if (selectedUris.isNotEmpty()) onToggleSelect(track.uri) else onTrackClick(idx)
                         },
-                        onLongClick = { onToggleSelect(track.uri) }
+                        onLongClick = {
+                            longPressTriggered = true
+                            onToggleSelect(track.uri)
+                        }
                     )
                     .padding(horizontal = 24.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically

@@ -1,7 +1,10 @@
 package com.zykrave.yorune.ui.music
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -42,6 +50,7 @@ import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.yorunePressScale
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -99,6 +108,18 @@ fun SongThreeColumnContent(
         ) { idx, track ->
             val isPlaying = track.uri == playingUri
             val isSelected = track.uri in selectedUris
+            val interactionSource = remember(track.uri) { MutableInteractionSource() }
+            var longPressTriggered by remember(track.uri) { mutableStateOf(false) }
+            LaunchedEffect(interactionSource) {
+                interactionSource.interactions.collect { interaction ->
+                    if (interaction is PressInteraction.Press ||
+                        interaction is PressInteraction.Release ||
+                        interaction is PressInteraction.Cancel
+                    ) {
+                        longPressTriggered = false
+                    }
+                }
+            }
             val cardBg = when {
                 isSelected -> MaterialTheme.colorScheme.primaryContainer
                 isPlaying -> colors.cardSurface
@@ -107,13 +128,23 @@ fun SongThreeColumnContent(
 
             Column(
                 modifier = Modifier
+                    .yorunePressScale(
+                        interactionSource = interactionSource,
+                        pressedScale = 0.96f,
+                        enabled = !longPressTriggered
+                    )
                     .creamInkCard(shape = cardShape, backgroundColor = cardBg)
                     .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
                         onClick = {
                             if (selectedUris.isNotEmpty()) onToggleSelect(track.uri)
                             else onTrackClick(idx)
                         },
-                        onLongClick = { onToggleSelect(track.uri) }
+                        onLongClick = {
+                            longPressTriggered = true
+                            onToggleSelect(track.uri)
+                        }
                     )
                     .padding(8.dp)
             ) {
