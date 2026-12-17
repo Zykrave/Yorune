@@ -113,6 +113,7 @@ import com.zykrave.yorune.ui.theme.CreamInkVerticalEdgeLabel
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalBorder
@@ -432,6 +433,7 @@ fun NowPlayingScreen(
                                     contentDescription = "More options",
                                     onClick = { showMoreMenu = true },
                                     tint = colors.onBackground,
+                                    motion = YoruneIconMotion.BOUNCE,
                                     modifier = Modifier.testTag("now_playing_more")
                                 )
                                 NowPlayingOverflowMenu(
@@ -522,6 +524,7 @@ fun NowPlayingScreen(
                                     contentDescription = "More options",
                                     onClick = { showMoreMenu = true },
                                     tint = colors.onBackground,
+                                    motion = YoruneIconMotion.BOUNCE,
                                     modifier = Modifier.testTag("now_playing_more")
                                 )
                                 NowPlayingOverflowMenu(

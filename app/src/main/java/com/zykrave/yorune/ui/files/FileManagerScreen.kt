@@ -57,6 +57,7 @@ import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
 import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalBorder
@@ -179,7 +180,8 @@ fun FileManagerScreen(
                     icon = YoruneIcons.Refresh,
                     contentDescription = "Refresh",
                     onClick = { refreshDir() },
-                    tint = colors.onBackground
+                    tint = colors.onBackground,
+                    motion = YoruneIconMotion.SPIN
                 )
                 TextButton(colors = yoruneTextButtonColors(), onClick = onPickSafFolder) {
                     CreamInkButtonLabel("+ Storage")
@@ -325,7 +327,8 @@ fun FileManagerScreen(
                                 icon = YoruneIcons.MoreVert,
                                 contentDescription = "File actions",
                                 onClick = { menuOpen = true },
-                                tint = colors.mutedText
+                                tint = colors.mutedText,
+                                motion = YoruneIconMotion.BOUNCE
                             )
                             DropdownMenu(
                                 expanded = menuOpen,

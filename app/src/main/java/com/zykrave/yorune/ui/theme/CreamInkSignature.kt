@@ -132,7 +132,8 @@ fun CreamInkTopBarIconPlate(
     onCard: Boolean = false,
     tint: Color = MaterialTheme.colorScheme.onSurface,
     containerColor: Color = creamInkTonalPlateColor(onCard = onCard),
-    cornerRadius: Dp = LocalYoruneExtras.current.smallRadius
+    cornerRadius: Dp = LocalYoruneExtras.current.smallRadius,
+    motion: YoruneIconMotion = YoruneIconMotion.NONE
 ) {
     val plateShape = RoundedCornerShape(cornerRadius)
     val interactionSource = remember { MutableInteractionSource() }
@@ -154,7 +155,9 @@ fun CreamInkTopBarIconPlate(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .yoruneIconMotion(interactionSource, motion)
             )
         }
     }
@@ -169,14 +172,16 @@ fun CreamInkBackIconPlate(
     modifier: Modifier = Modifier,
     contentDescription: String = stringResource(id = R.string.cd_back),
     onCard: Boolean = false,
-    icon: ImageVector = YoruneIcons.ArrowBack
+    icon: ImageVector = YoruneIcons.ArrowBack,
+    motion: YoruneIconMotion = YoruneIconMotion.NUDGE_LEFT
 ) {
     CreamInkTopBarIconPlate(
         icon = icon,
         contentDescription = contentDescription,
         onClick = onClick,
         modifier = modifier,
-        onCard = onCard
+        onCard = onCard,
+        motion = motion
     )
 }
 
@@ -241,7 +246,9 @@ fun CreamInkPlainIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    motion: YoruneIconMotion = YoruneIconMotion.NONE,
+    continuousSpin: Boolean = false
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     IconButton(
@@ -255,7 +262,9 @@ fun CreamInkPlainIconButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier
+                .size(24.dp)
+                .yoruneIconMotion(interactionSource, motion, continuousSpin = continuousSpin)
         )
     }
 }
@@ -282,12 +291,14 @@ fun CreamInkTopBarSearchAndSettingsActions(
             icon = YoruneIcons.Search,
             contentDescription = searchContentDescription,
             onClick = onOpenSearch,
+            motion = YoruneIconMotion.TILT,
             modifier = Modifier.testTag(searchTestTag)
         )
         CreamInkTopBarIconPlate(
             icon = YoruneIcons.Settings,
             contentDescription = settingsContentDescription,
             onClick = onOpenSettings,
+            motion = YoruneIconMotion.GEAR,
             modifier = Modifier.testTag(settingsTestTag)
         )
     }

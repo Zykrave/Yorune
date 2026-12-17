@@ -43,6 +43,7 @@ import com.zykrave.yorune.ui.theme.CreamInkPlayIconPlate
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
 import kotlinx.coroutines.launch
@@ -251,7 +252,8 @@ fun SongCoverFlowContent(
                 icon = YoruneIcons.MoreVert,
                 contentDescription = "More options",
                 onClick = { onMenuClick(centeredTrack) },
-                tint = colors.mutedText
+                tint = colors.mutedText,
+                motion = YoruneIconMotion.BOUNCE
             )
         }
 

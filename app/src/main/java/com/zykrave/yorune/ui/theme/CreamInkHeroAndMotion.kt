@@ -9,11 +9,14 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -26,6 +29,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -82,6 +86,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zykrave.yorune.ui.common.MediaArtworkBox
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -218,6 +225,183 @@ fun Modifier.yorunePressScale(
     return this.graphicsLayer {
         scaleX = scale
         scaleY = scale
+    }
+}
+
+enum class YoruneIconMotion {
+    NONE,
+    SPIN,
+    GEAR,
+    WIGGLE,
+    TILT,
+    BOUNCE,
+    NUDGE_LEFT,
+    FLIP
+}
+
+/**
+ * Fires a one-shot press micro-motion (or continuous spin while [continuousSpin] is true) on the
+ * icon glyph only, driven strictly in [graphicsLayer] so animations never trigger recomposition.
+ */
+@Composable
+fun Modifier.yoruneIconMotion(
+    interactionSource: InteractionSource,
+    motion: YoruneIconMotion,
+    continuousSpin: Boolean = false
+): Modifier {
+    val extras = LocalYoruneExtras.current
+    val allowMotion = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+    if (!allowMotion || (motion == YoruneIconMotion.NONE && !continuousSpin)) {
+        return this
+    }
+
+    val localDensity = LocalDensity.current
+    val offsetPx = with(localDensity) { 4.dp.toPx() }
+    val speed = extras.animationSpeed
+
+    val rotZ = remember { Animatable(0f) }
+    val rotY = remember { Animatable(0f) }
+    val transX = remember { Animatable(0f) }
+    val transY = remember { Animatable(0f) }
+    val scale = remember { Animatable(1f) }
+
+    LaunchedEffect(continuousSpin, allowMotion, speed) {
+        if (continuousSpin) {
+            rotY.snapTo(0f)
+            transX.snapTo(0f)
+            transY.snapTo(0f)
+            scale.snapTo(1f)
+            try {
+                while (isActive) {
+                    val start = rotZ.value % 360f
+                    rotZ.snapTo(start)
+                    rotZ.animateTo(
+                        targetValue = start + 360f,
+                        animationSpec = tween(
+                            durationMillis = CreamInkMotion.scaledDurationMs(950, speed),
+                            easing = LinearEasing
+                        )
+                    )
+                }
+            } finally {
+                val remainder = rotZ.value % 360f
+                if (remainder > 1f) {
+                    rotZ.snapTo(remainder)
+                } else {
+                    rotZ.snapTo(0f)
+                }
+            }
+        } else {
+            val current = rotZ.value % 360f
+            if (current > 1f) {
+                rotZ.snapTo(current)
+                rotZ.animateTo(
+                    targetValue = 360f,
+                    animationSpec = tween(
+                        durationMillis = CreamInkMotion.scaledDurationMs(260, speed),
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            }
+            rotZ.snapTo(0f)
+        }
+    }
+
+    LaunchedEffect(interactionSource, motion, allowMotion, continuousSpin, speed, offsetPx) {
+        if (continuousSpin || motion == YoruneIconMotion.NONE) return@LaunchedEffect
+        var activeJob: Job? = null
+        interactionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press) {
+                activeJob?.cancel()
+                activeJob = this@LaunchedEffect.launch {
+                    try {
+                        rotZ.snapTo(0f)
+                        rotY.snapTo(0f)
+                        transX.snapTo(0f)
+                        transY.snapTo(0f)
+                        scale.snapTo(1f)
+                        val springSpec = CreamInkMotion.movementSpring<Float>(speed)
+                        when (motion) {
+                            YoruneIconMotion.NONE -> Unit
+                            YoruneIconMotion.SPIN -> {
+                                rotZ.animateTo(
+                                    targetValue = 360f,
+                                    animationSpec = tween(
+                                        durationMillis = CreamInkMotion.scaledDurationMs(400, speed),
+                                        easing = FastOutSlowInEasing
+                                    )
+                                )
+                            }
+                            YoruneIconMotion.GEAR -> {
+                                val gearSpring = spring<Float>(
+                                    dampingRatio = 0.65f,
+                                    stiffness = Spring.StiffnessMedium * speed * speed
+                                )
+                                rotZ.animateTo(90f, gearSpring)
+                                rotZ.animateTo(0f, springSpec)
+                            }
+                            YoruneIconMotion.WIGGLE -> {
+                                val totalMs = CreamInkMotion.scaledDurationMs(380, speed)
+                                rotZ.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = keyframes {
+                                        durationMillis = totalMs
+                                        14f at (totalMs * 0.20f).roundToInt()
+                                        (-10f) at (totalMs * 0.45f).roundToInt()
+                                        6f at (totalMs * 0.68f).roundToInt()
+                                        (-3f) at (totalMs * 0.85f).roundToInt()
+                                        0f at totalMs
+                                    }
+                                )
+                            }
+                            YoruneIconMotion.TILT -> {
+                                coroutineScope {
+                                    launch { rotZ.animateTo(-15f, springSpec) }
+                                    scale.animateTo(1.08f, springSpec)
+                                    launch { rotZ.animateTo(0f, springSpec) }
+                                    scale.animateTo(1f, springSpec)
+                                }
+                            }
+                            YoruneIconMotion.BOUNCE -> {
+                                transY.animateTo(-offsetPx, springSpec)
+                                transY.animateTo(0f, springSpec)
+                            }
+                            YoruneIconMotion.NUDGE_LEFT -> {
+                                transX.animateTo(-offsetPx, springSpec)
+                                transX.animateTo(0f, springSpec)
+                            }
+                            YoruneIconMotion.FLIP -> {
+                                rotY.animateTo(
+                                    targetValue = 180f,
+                                    animationSpec = tween(
+                                        durationMillis = CreamInkMotion.scaledDurationMs(350, speed),
+                                        easing = FastOutSlowInEasing
+                                    )
+                                )
+                            }
+                        }
+                    } finally {
+                        rotZ.snapTo(0f)
+                        rotY.snapTo(0f)
+                        transX.snapTo(0f)
+                        transY.snapTo(0f)
+                        scale.snapTo(1f)
+                    }
+                }
+            }
+        }
+    }
+
+    return this.graphicsLayer {
+        rotationZ = rotZ.value
+        rotationY = rotY.value
+        translationX = transX.value
+        translationY = transY.value
+        scaleX = scale.value
+        scaleY = scale.value
+        if (rotY.value != 0f) {
+            cameraDistance = 12f * density
+        }
     }
 }
 

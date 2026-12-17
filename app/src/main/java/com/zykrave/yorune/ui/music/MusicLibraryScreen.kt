@@ -119,6 +119,7 @@ import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.CreamInkToast
 import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
@@ -850,13 +851,16 @@ fun MusicLibraryScreen(
                             icon = YoruneIcons.Refresh,
                             contentDescription = "Rescan library",
                             onClick = { viewModel.scanLibrary() },
-                            tint = colors.onBackground
+                            tint = colors.onBackground,
+                            motion = YoruneIconMotion.SPIN,
+                            continuousSpin = scanStatus.isScanning
                         )
                         CreamInkPlainIconButton(
                             icon = songViewStyleIcon(songViewStyle),
                             contentDescription = "Song view style",
                             onClick = { showViewStyleSheet = true },
-                            tint = colors.onBackground
+                            tint = colors.onBackground,
+                            motion = YoruneIconMotion.FLIP
                         )
                         CreamInkTopBarSearchAndSettingsActions(
                             onOpenSearch = onOpenSearch,
@@ -1393,7 +1397,8 @@ private fun TrackListContent(
                     icon = YoruneIcons.MoreVert,
                     contentDescription = "More options",
                     onClick = { onMenuClick(track) },
-                    tint = colors.mutedText
+                    tint = colors.mutedText,
+                    motion = YoruneIconMotion.BOUNCE
                 )
             }
         }
@@ -1578,7 +1583,8 @@ private fun AlbumDetailView(
                     icon = YoruneIcons.MoreVert,
                     contentDescription = "More",
                     onClick = { onTrackMenu(track) },
-                    tint = colors.mutedText
+                    tint = colors.mutedText,
+                    motion = YoruneIconMotion.BOUNCE
                 )
             }
         }
@@ -1814,7 +1820,8 @@ private fun ArtistDetailView(
                         icon = YoruneIcons.MoreVert,
                         contentDescription = "More",
                         onClick = { onTrackMenu(track) },
-                        tint = colors.mutedText
+                        tint = colors.mutedText,
+                        motion = YoruneIconMotion.BOUNCE
                     )
                 },
                 colors = yoruneListItemColors(),
