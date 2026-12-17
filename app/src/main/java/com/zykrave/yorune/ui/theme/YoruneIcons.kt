@@ -52,6 +52,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Lyrics
@@ -150,6 +151,7 @@ object YoruneIcons {
     val InsertDriveFile: ImageVector get() = Icons.Outlined.InsertDriveFile
     val KeyboardArrowDown: ImageVector get() = Icons.Outlined.KeyboardArrowDown
     val Language: ImageVector get() = Icons.Outlined.Language
+    val Layers: ImageVector get() = Icons.Outlined.Layers
     val LibraryMusic: ImageVector get() = Icons.Outlined.LibraryMusic
     val Lock: ImageVector get() = Icons.Outlined.Lock
     val Lyrics: ImageVector get() = Icons.Outlined.Lyrics

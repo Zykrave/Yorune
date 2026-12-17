@@ -450,7 +450,8 @@ fun MusicLibraryScreen(
                 MusicCategory.FAVORITES,
                 MusicCategory.MOST_PLAYED -> {
                     when (songViewStyle) {
-                        SongViewStyle.COVER_FLOW -> 0f
+                        SongViewStyle.COVER_FLOW,
+                        SongViewStyle.STACKED_DECK -> 0f
                         SongViewStyle.GRID,
                         SongViewStyle.THREE_COLUMN -> songsGridState.collapsingTopBarFraction(collapseRangePx)
                         else -> songsListState.collapsingTopBarFraction(collapseRangePx)
@@ -560,8 +561,23 @@ fun MusicLibraryScreen(
                                 topPadding = expandedContentTopPadding,
                                 onPickSafFolder = onPickSafFolder
                             )
-                            SongViewStyle.LIST,
-                            SongViewStyle.STACKED_DECK -> TrackListContent(
+                            SongViewStyle.STACKED_DECK -> SongStackedDeckContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onFavoriteClick = {
+                                    triggerHaptic()
+                                    viewModel.toggleTrackFavorite(it)
+                                },
+                                onMenuClick = { contextTrack = it },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                onPickSafFolder = onPickSafFolder
+                            )
+                            SongViewStyle.LIST -> TrackListContent(
                                 tracks = list,
                                 playingUri = playbackState.currentTrack?.uri,
                                 selectedUris = selectedUris,
@@ -1174,7 +1190,7 @@ private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphic
     SongViewStyle.MOSAIC -> YoruneIcons.Dashboard
     SongViewStyle.THREE_COLUMN -> YoruneIcons.Apps
     SongViewStyle.COVER_FLOW -> YoruneIcons.ViewCarousel
-    SongViewStyle.STACKED_DECK -> YoruneIcons.Image
+    SongViewStyle.STACKED_DECK -> YoruneIcons.Layers
 }
 
 @Composable
