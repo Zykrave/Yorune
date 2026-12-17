@@ -80,6 +80,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zykrave.yorune.data.local.AlbumSummary
 import com.zykrave.yorune.data.local.ArtistSummary
 import com.zykrave.yorune.data.local.AudioTrackEntity
+import com.zykrave.yorune.data.local.SongViewStyle
 import com.zykrave.yorune.ui.common.CreamInkEmptyState
 import com.zykrave.yorune.ui.common.MediaArtworkBox
 import com.zykrave.yorune.ui.common.formatDuration
@@ -177,7 +178,8 @@ fun MusicLibraryScreen(
     val rootExtras = LocalYoruneExtras.current
 
     var activeCategory by remember { mutableStateOf(MusicCategory.SONGS) }
-    var isGrid by remember { mutableStateOf(false) }
+    val songViewStyle = if (settings.songViewStyle.isAvailable) settings.songViewStyle else SongViewStyle.LIST
+    var showViewStyleSheet by remember { mutableStateOf(false) }
     val selectedUris = remember { mutableStateListOf<String>() }
 
     // Drill-down subviews
@@ -194,11 +196,12 @@ fun MusicLibraryScreen(
     var deleteConfirmTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
 
     val navBarVisibility = LocalNavBarVisibility.current
-    LaunchedEffect(activeCategory, isGrid, selectedAlbum, selectedArtist, selectedGenre, selectedFolder, navBarVisibility) {
+    LaunchedEffect(activeCategory, songViewStyle, selectedAlbum, selectedArtist, selectedGenre, selectedFolder, navBarVisibility) {
         navBarVisibility.show()
     }
     ShowNavBarWhenModalCloses(
-        isModalOpen = contextTrack != null ||
+        isModalOpen = showViewStyleSheet ||
+            contextTrack != null ||
             metadataTrack != null ||
             fileInfoTrack != null ||
             addToPlaylistTargets != null ||
@@ -446,8 +449,10 @@ fun MusicLibraryScreen(
                 MusicCategory.RECENTLY_PLAYED,
                 MusicCategory.FAVORITES,
                 MusicCategory.MOST_PLAYED -> {
-                    if (isGrid) songsGridState.collapsingTopBarFraction(collapseRangePx)
-                    else songsListState.collapsingTopBarFraction(collapseRangePx)
+                    when (songViewStyle) {
+                        SongViewStyle.GRID -> songsGridState.collapsingTopBarFraction(collapseRangePx)
+                        else -> songsListState.collapsingTopBarFraction(collapseRangePx)
+                    }
                 }
                 MusicCategory.ALBUMS -> albumsGridState.collapsingTopBarFraction(collapseRangePx)
                 MusicCategory.ARTISTS -> artistsListState.collapsingTopBarFraction(collapseRangePx)
@@ -498,68 +503,38 @@ fun MusicLibraryScreen(
                                 onAction = onPickSafFolder
                             )
                         }
-                    } else if (isGrid) {
-                        BindNavBarToLazyGrid(state = songsGridState, navBarVisibility = navBarVisibility)
-                        LazyVerticalGrid(
-                            state = songsGridState,
-                            columns = GridCells.Adaptive(156.dp),
-                            contentPadding = PaddingValues(
-                                start = 24.dp,
-                                end = 24.dp,
-                                top = expandedContentTopPadding,
-                                bottom = bottomPadding.calculateBottomPadding()
-                            ),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .nestedScroll(navBarVisibility.nestedScrollConnection)
-                        ) {
-                            itemsIndexed(
-                                items = list,
-                                key = { _, t -> t.uri },
-                                contentType = { _, _ -> "song_grid_card" }
-                            ) { idx, track ->
-                                Column(
-                                    modifier = Modifier
-                                        .creamInkCard(RoundedCornerShape(extras.cardRadius))
-                                        .clickable { viewModel.playback.playTrackList(list, idx) }
-                                        .padding(12.dp)
-                                ) {
-                                    MediaArtworkBox(
-                                        artworkUri = track.artworkUri,
-                                        contentDescription = track.title,
-                                        decodeSizePx = 320,
-                                        cornerRadius = extras.cardRadius,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .aspectRatio(1f)
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(track.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                            }
-                        }
                     } else {
-                                    TrackListContent(
-                                        tracks = list,
-                                        playingUri = playbackState.currentTrack?.uri,
-                                        selectedUris = selectedUris,
-                                        onTrackClick = { idx ->
-                                            triggerHaptic()
-                                            viewModel.playback.playTrackList(list, idx)
-                                        },
-                                        onToggleSelect = { uri -> if (uri in selectedUris) selectedUris.remove(uri) else selectedUris.add(uri) },
-                                        onMenuClick = { contextTrack = it },
-                                        onFavoriteClick = {
-                                            triggerHaptic()
-                                            viewModel.toggleTrackFavorite(it)
-                                        },
-                                        bottomPadding = bottomPadding,
-                                        topPadding = expandedContentTopPadding,
-                                        listState = songsListState
-                                    )
+                        when (songViewStyle) {
+                            SongViewStyle.GRID -> SongGridContent(
+                                tracks = list,
+                                gridState = songsGridState,
+                                topPadding = expandedContentTopPadding,
+                                bottomPadding = bottomPadding,
+                                onTrackClick = { idx -> viewModel.playback.playTrackList(list, idx) }
+                            )
+                            SongViewStyle.LIST,
+                            SongViewStyle.COVER_FLOW,
+                            SongViewStyle.MOSAIC,
+                            SongViewStyle.THREE_COLUMN,
+                            SongViewStyle.STACKED_DECK -> TrackListContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                selectedUris = selectedUris,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onToggleSelect = { uri -> if (uri in selectedUris) selectedUris.remove(uri) else selectedUris.add(uri) },
+                                onMenuClick = { contextTrack = it },
+                                onFavoriteClick = {
+                                    triggerHaptic()
+                                    viewModel.toggleTrackFavorite(it)
+                                },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                listState = songsListState
+                            )
+                        }
                     }
                 }
 
@@ -811,9 +786,9 @@ fun MusicLibraryScreen(
                             tint = colors.onBackground
                         )
                         CreamInkPlainIconButton(
-                            icon = if (isGrid) YoruneIcons.ViewList else YoruneIcons.GridView,
-                            contentDescription = "Toggle list or grid",
-                            onClick = { isGrid = !isGrid },
+                            icon = songViewStyleIcon(songViewStyle),
+                            contentDescription = "Song view style",
+                            onClick = { showViewStyleSheet = true },
                             tint = colors.onBackground
                         )
                         CreamInkTopBarSearchAndSettingsActions(
@@ -859,6 +834,68 @@ fun MusicLibraryScreen(
 
     val sheetColors = LocalYoruneColors.current
     val sheetExtras = LocalYoruneExtras.current
+
+    if (showViewStyleSheet) {
+        val sheetShape = RoundedCornerShape(topStart = sheetExtras.modalRadius, topEnd = sheetExtras.modalRadius)
+        ModalBottomSheet(
+            onDismissRequest = { showViewStyleSheet = false },
+            shape = sheetShape,
+            containerColor = sheetColors.cardSurface,
+            contentColor = sheetColors.onSurface,
+            scrimColor = sheetColors.scrim,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = sheetColors.outlineSubtle) }
+        ) {
+            Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                Text(
+                    text = "Song View Style",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = sheetColors.onSurface,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    thickness = 1.dp,
+                    color = sheetColors.outlineSubtle
+                )
+                SongViewStyle.availableEntries.forEach { style ->
+                    val selected = style == songViewStyle
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                triggerHaptic()
+                                viewModel.setSongViewStyle(style)
+                                showViewStyleSheet = false
+                            }
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = songViewStyleIcon(style),
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else sheetColors.mutedText,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = style.label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (selected) MaterialTheme.colorScheme.primary else sheetColors.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            Icon(
+                                imageVector = YoruneIcons.Check,
+                                contentDescription = "Selected",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // Complete 10-action Song Context Bottom Sheet
     contextTrack?.let { track ->
@@ -1083,6 +1120,70 @@ fun MusicLibraryScreen(
             },
             dismissButton = { TextButton(onClick = { deleteConfirmTrack = null }, colors = yoruneTextButtonColors()) { CreamInkButtonLabel("Cancel") } }
         )
+    }
+}
+
+private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphics.vector.ImageVector = when (style) {
+    SongViewStyle.LIST -> YoruneIcons.ViewList
+    SongViewStyle.GRID,
+    SongViewStyle.MOSAIC,
+    SongViewStyle.THREE_COLUMN -> YoruneIcons.GridView
+    SongViewStyle.COVER_FLOW,
+    SongViewStyle.STACKED_DECK -> YoruneIcons.Image
+}
+
+@Composable
+private fun SongGridContent(
+    tracks: List<AudioTrackEntity>,
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
+    topPadding: Dp,
+    bottomPadding: PaddingValues,
+    onTrackClick: (Int) -> Unit
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val navBarVisibility = LocalNavBarVisibility.current
+    BindNavBarToLazyGrid(state = gridState, navBarVisibility = navBarVisibility)
+    LazyVerticalGrid(
+        state = gridState,
+        columns = GridCells.Adaptive(156.dp),
+        contentPadding = PaddingValues(
+            start = 24.dp,
+            end = 24.dp,
+            top = topPadding,
+            bottom = bottomPadding.calculateBottomPadding()
+        ),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(navBarVisibility.nestedScrollConnection)
+    ) {
+        itemsIndexed(
+            items = tracks,
+            key = { _, t -> t.uri },
+            contentType = { _, _ -> "song_grid_card" }
+        ) { idx, track ->
+            Column(
+                modifier = Modifier
+                    .creamInkCard(RoundedCornerShape(extras.cardRadius))
+                    .clickable { onTrackClick(idx) }
+                    .padding(12.dp)
+            ) {
+                MediaArtworkBox(
+                    artworkUri = track.artworkUri,
+                    contentDescription = track.title,
+                    decodeSizePx = 320,
+                    cornerRadius = extras.cardRadius,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(track.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

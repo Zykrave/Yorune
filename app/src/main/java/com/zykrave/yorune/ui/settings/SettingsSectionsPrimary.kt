@@ -70,6 +70,7 @@ import com.zykrave.yorune.data.local.LyricsDisplayMode
 import com.zykrave.yorune.data.local.NavTab
 import com.zykrave.yorune.data.local.PlaybackProfileEntity
 import com.zykrave.yorune.data.local.PlayerLayoutStyle
+import com.zykrave.yorune.data.local.SongViewStyle
 import com.zykrave.yorune.data.local.VideoGestureAction
 import com.zykrave.yorune.data.local.YoruneSettings
 import com.zykrave.yorune.playback.EqualizerController
@@ -121,7 +122,7 @@ fun AppearanceSubScreen(
     val activeAccent = settings.activeAccentFor(extras.isDark)
     val activeCustomArgb = settings.activeCustomAccentFor(extras.isDark)
     var showCustomPicker by remember { mutableStateOf(false) }
-    val anchors = remember { listOf("theme_mode", "font_family", "shape_motion", "reset_appearance") }
+    val anchors = remember { listOf("theme_mode", "font_family", "shape_motion", "song_view_style", "reset_appearance") }
 
     SettingsSubScreenScaffold(
         title = SettingsSection.APPEARANCE.title,
@@ -342,6 +343,23 @@ fun AppearanceSubScreen(
                     subtitle = "Minimal transitions and subtle fades",
                     checked = settings.reducedMotion,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(reducedMotion = v) } }
+                )
+            }
+        }
+
+        item(key = "song_view_style") {
+            SettingsSectionCard(
+                title = "Music Library",
+                subtitle = "Default layout for the Music tab Songs list",
+                highlighted = highlighted == "song_view_style"
+            ) {
+                SettingsChoiceChipsRow(
+                    title = "Song view style",
+                    options = SongViewStyle.availableEntries,
+                    selected = if (settings.songViewStyle.isAvailable) settings.songViewStyle else SongViewStyle.LIST,
+                    labelProvider = { it.label },
+                    onSelect = { style -> viewModel.setSongViewStyle(style) },
+                    chipTestTag = { "song_view_style_${it.name.lowercase()}" }
                 )
             }
         }

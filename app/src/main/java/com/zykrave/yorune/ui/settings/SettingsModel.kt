@@ -222,6 +222,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         keywords = listOf("corner", "radius", "animation", "speed", "motion", "reduced")
     ),
     SettingsSearchEntry(
+        id = "song_view_style",
+        title = "Song view style",
+        subtitle = "Choose how songs are displayed in the Music tab",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "song_view_style",
+        keywords = listOf("song", "view", "style", "list", "grid", "music", "layout")
+    ),
+    SettingsSearchEntry(
         id = "reset_appearance",
         title = "Reset all appearance settings",
         subtitle = "Restore theme, accents, font, and visual styling to defaults",

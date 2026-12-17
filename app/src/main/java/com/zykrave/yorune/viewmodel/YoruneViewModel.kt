@@ -27,6 +27,7 @@ import com.zykrave.yorune.data.local.PerformanceMode
 import com.zykrave.yorune.data.local.PlaybackHistoryEntity
 import com.zykrave.yorune.data.local.PlaybackProfileEntity
 import com.zykrave.yorune.data.local.PlayerLayoutStyle
+import com.zykrave.yorune.data.local.SongViewStyle
 import com.zykrave.yorune.data.local.PlaylistEntity
 import com.zykrave.yorune.data.local.PlaylistTrackCrossRef
 import com.zykrave.yorune.data.local.ScanFolderEntity
@@ -1285,6 +1286,11 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setVideoLibraryGridView(isGrid: Boolean) {
         updateSettings { it.copy(videoLibraryGridView = isGrid) }
+    }
+
+    fun setSongViewStyle(style: SongViewStyle) {
+        val safeStyle = if (style.isAvailable) style else SongViewStyle.LIST
+        viewModelScope.launch { prefs.setSongViewStyle(safeStyle) }
     }
 
     fun rescanVideoFolder(folderPath: String) {
