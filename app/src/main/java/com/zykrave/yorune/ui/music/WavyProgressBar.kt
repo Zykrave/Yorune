@@ -1,8 +1,10 @@
 package com.zykrave.yorune.ui.music
 
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -34,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,14 +75,23 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private const val TWO_PI = (2.0 * PI).toFloat()
 private const val WAVE_SPEED_RAD_PER_SEC = 5.4f
-private const val AMPLITUDE_TRANSITION_MS = 300
+private const val PHASE_SPEED_RAMP_MS = 280
+private const val PAUSED_IDLE_AMPLITUDE = 0.15f
+private const val AMPLITUDE_SPRING_DAMPING = 0.78f
+private const val AMPLITUDE_SPRING_STIFFNESS = 220f
+private const val PROGRESS_BLEND_RATE = 10f
+private const val PAUSED_SETTLE_RATE = 14f
+private const val LARGE_JUMP_SNAP_MS = 1200f
+private const val SEEK_HOLD_MS = 260L
 private const val REDUCED_MOTION_STATIC_AMPLITUDE = 0.55f
 private const val ACCESSIBILITY_SEEK_STEP_MS = 10_000L
 
@@ -133,43 +145,55 @@ fun WavyProgressSection(
     val latestDurationMs by rememberUpdatedState(safeDurationMs)
     val latestOnSeekCommit by rememberUpdatedState(onSeekCommit)
 
+    val allowEnhancedWave = !reducedMotion && !effectiveLowPerf
+    val allowWaveAnimation = allowEnhancedWave && isVisible && isLifecycleResumed
+    val speed = CreamInkMotion.clampedSpeed(extras.animationSpeed)
+
     val phaseState = remember { mutableFloatStateOf(0f) }
+    val phaseSpeedAnimatable = remember {
+        Animatable(if (allowEnhancedWave && isPlaying) 1f else 0f)
+    }
     val amplitudeAnimatable = remember {
         Animatable(
             when {
                 effectiveLowPerf -> 0f
                 reducedMotion -> REDUCED_MOTION_STATIC_AMPLITUDE
                 isPlaying -> 1f
-                else -> 0f
+                else -> PAUSED_IDLE_AMPLITUDE
             }
         )
     }
+    val displayedPositionMsState = remember { mutableFloatStateOf(positionMsState.value.toFloat()) }
+    var seekHoldUntilUptimeMs by remember { mutableStateOf(0L) }
 
-    val allowWaveAnimation = isVisible && isLifecycleResumed && !reducedMotion && !effectiveLowPerf
-    val amplitudeDurationMs = CreamInkMotion.scaledDurationMs(AMPLITUDE_TRANSITION_MS, extras.animationSpeed)
-
-    // Ease wave amplitude up when playing and smoothly flatten to 0 when paused
-    LaunchedEffect(isPlaying, isVisible, isLifecycleResumed, reducedMotion, effectiveLowPerf, amplitudeDurationMs) {
+    // Soft spring wave amplitude: full height when playing, calm gentle ripple when paused
+    LaunchedEffect(isPlaying, allowWaveAnimation, reducedMotion, effectiveLowPerf, speed) {
         when {
             effectiveLowPerf -> amplitudeAnimatable.snapTo(0f)
             reducedMotion -> amplitudeAnimatable.snapTo(REDUCED_MOTION_STATIC_AMPLITUDE)
-            !isVisible || !isLifecycleResumed -> {
-                amplitudeAnimatable.stop()
-            }
-            isPlaying -> {
-                amplitudeAnimatable.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = amplitudeDurationMs,
-                        easing = FastOutSlowInEasing
-                    )
-                )
-            }
+            !allowWaveAnimation -> amplitudeAnimatable.stop()
             else -> {
                 amplitudeAnimatable.animateTo(
-                    targetValue = 0f,
+                    targetValue = if (isPlaying) 1f else PAUSED_IDLE_AMPLITUDE,
+                    animationSpec = spring(
+                        dampingRatio = AMPLITUDE_SPRING_DAMPING,
+                        stiffness = AMPLITUDE_SPRING_STIFFNESS * speed * speed
+                    )
+                )
+            }
+        }
+    }
+
+    // Smooth phase velocity ramp when toggling play/pause so wave motion eases instead of snapping
+    LaunchedEffect(isPlaying, allowWaveAnimation, allowEnhancedWave, speed) {
+        when {
+            !allowEnhancedWave -> phaseSpeedAnimatable.snapTo(0f)
+            !allowWaveAnimation -> phaseSpeedAnimatable.stop()
+            else -> {
+                phaseSpeedAnimatable.animateTo(
+                    targetValue = if (isPlaying) 1f else 0f,
                     animationSpec = tween(
-                        durationMillis = amplitudeDurationMs,
+                        durationMillis = CreamInkMotion.scaledDurationMs(PHASE_SPEED_RAMP_MS, speed),
                         easing = FastOutSlowInEasing
                     )
                 )
@@ -177,29 +201,104 @@ fun WavyProgressSection(
         }
     }
 
-    // Advance wave phase continuously only while playing, visible, resumed, and animation allowed
-    LaunchedEffect(isPlaying, allowWaveAnimation) {
-        if (!isPlaying || !allowWaveAnimation) return@LaunchedEffect
-        var lastFrameNanos = 0L
-        while (true) {
-            withFrameNanos { frameNanos ->
-                if (lastFrameNanos != 0L) {
-                    val deltaSec = ((frameNanos - lastFrameNanos).coerceAtLeast(0L)) / 1_000_000_000f
-                    val clampedDelta = deltaSec.coerceAtMost(0.05f)
-                    phaseState.floatValue = (phaseState.floatValue + clampedDelta * WAVE_SPEED_RAD_PER_SEC) % TWO_PI
+    // Re-sync displayed progress immediately when becoming visible/resumed or falling back
+    LaunchedEffect(allowWaveAnimation, allowEnhancedWave) {
+        if (!allowEnhancedWave || allowWaveAnimation) {
+            displayedPositionMsState.floatValue = positionMsState.value.toFloat()
+        }
+    }
+
+    // Frame-clock progress extrapolation + continuous phase advance (paused when hidden/backgrounded/settled)
+    LaunchedEffect(allowWaveAnimation, isPlaying) {
+        if (!allowWaveAnimation) return@LaunchedEffect
+        if (isPlaying) {
+            var lastFrameNanos = 0L
+            while (true) {
+                withFrameNanos { frameNanos ->
+                    if (lastFrameNanos != 0L) {
+                        val deltaSec = ((frameNanos - lastFrameNanos).coerceAtLeast(0L) / 1_000_000_000f)
+                            .coerceAtMost(0.05f)
+                        val pSpeed = phaseSpeedAnimatable.value
+                        if (pSpeed > 0.002f) {
+                            phaseState.floatValue = (phaseState.floatValue + deltaSec * WAVE_SPEED_RAD_PER_SEC * pSpeed) % TWO_PI
+                        }
+                        val dur = latestDurationMs.toFloat()
+                        val rawMs = positionMsState.value.toFloat()
+                        if (isDraggingState.value) {
+                            displayedPositionMsState.floatValue = dragFractionState.floatValue.coerceIn(0f, 1f) * dur
+                        } else if (dur > 0f) {
+                            val extrapolated = (displayedPositionMsState.floatValue + deltaSec * 1000f).coerceIn(0f, dur)
+                            if (SystemClock.uptimeMillis() < seekHoldUntilUptimeMs) {
+                                displayedPositionMsState.floatValue = extrapolated
+                            } else {
+                                val diff = rawMs - extrapolated
+                                displayedPositionMsState.floatValue = if (abs(diff) > LARGE_JUMP_SNAP_MS) {
+                                    rawMs.coerceIn(0f, dur)
+                                } else {
+                                    val blend = 1f - exp(-deltaSec * PROGRESS_BLEND_RATE)
+                                    (extrapolated + diff * blend).coerceIn(0f, dur)
+                                }
+                            }
+                        } else {
+                            displayedPositionMsState.floatValue = 0f
+                        }
+                    }
+                    lastFrameNanos = frameNanos
                 }
-                lastFrameNanos = frameNanos
+            }
+        } else {
+            while (true) {
+                var lastFrameNanos = 0L
+                var settled = false
+                while (!settled) {
+                    withFrameNanos { frameNanos ->
+                        if (lastFrameNanos != 0L) {
+                            val deltaSec = ((frameNanos - lastFrameNanos).coerceAtLeast(0L) / 1_000_000_000f)
+                                .coerceAtMost(0.05f)
+                            val pSpeed = phaseSpeedAnimatable.value
+                            if (pSpeed > 0.002f) {
+                                phaseState.floatValue = (phaseState.floatValue + deltaSec * WAVE_SPEED_RAD_PER_SEC * pSpeed) % TWO_PI
+                            }
+                            val dur = latestDurationMs.toFloat()
+                            val rawMs = positionMsState.value.toFloat()
+                            if (isDraggingState.value) {
+                                displayedPositionMsState.floatValue = dragFractionState.floatValue.coerceIn(0f, 1f) * dur
+                            } else if (dur > 0f) {
+                                if (SystemClock.uptimeMillis() >= seekHoldUntilUptimeMs) {
+                                    val diff = rawMs - displayedPositionMsState.floatValue
+                                    if (abs(diff) > LARGE_JUMP_SNAP_MS) {
+                                        displayedPositionMsState.floatValue = rawMs.coerceIn(0f, dur)
+                                    } else if (abs(diff) > 0.5f) {
+                                        val blend = 1f - exp(-deltaSec * PAUSED_SETTLE_RATE)
+                                        displayedPositionMsState.floatValue = (displayedPositionMsState.floatValue + diff * blend).coerceIn(0f, dur)
+                                    } else {
+                                        displayedPositionMsState.floatValue = rawMs.coerceIn(0f, dur)
+                                    }
+                                }
+                            } else {
+                                displayedPositionMsState.floatValue = 0f
+                            }
+                            val posSettled = (SystemClock.uptimeMillis() >= seekHoldUntilUptimeMs &&
+                                (abs(rawMs - displayedPositionMsState.floatValue) <= 0.5f || dur <= 0f))
+                            settled = pSpeed <= 0.002f && posSettled && !isDraggingState.value
+                        }
+                        lastFrameNanos = frameNanos
+                    }
+                }
+                val settledPos = positionMsState.value
+                snapshotFlow { positionMsState.value }.first { it != settledPos }
             }
         }
     }
 
-    val progressProvider: () -> Float = remember(positionMsState) {
+    val progressProvider: () -> Float = remember(positionMsState, allowEnhancedWave) {
         {
             if (isDraggingState.value) {
                 dragFractionState.floatValue.coerceIn(0f, 1f)
             } else {
                 val dur = latestDurationMs
-                if (dur > 0L) (positionMsState.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f) else 0f
+                val posMs = if (allowEnhancedWave) displayedPositionMsState.floatValue else positionMsState.value.toFloat()
+                if (dur > 0L) (posMs / dur.toFloat()).coerceIn(0f, 1f) else 0f
             }
         }
     }
@@ -230,7 +329,8 @@ fun WavyProgressSection(
                 amplitudeProvider = amplitudeProvider,
                 isDraggingProvider = { isDraggingState.value },
                 isLowPerformance = effectiveLowPerf,
-                waveStepDp = if (extras.maxArtworkPx >= 1024) 2.dp else 3.5.dp,
+                smoothCurves = allowEnhancedWave,
+                waveStepDp = if (allowEnhancedWave) 2.dp else if (extras.maxArtworkPx >= 1024) 2.dp else 3.5.dp,
                 accentColor = accent,
                 trackColor = trackColor,
                 positionMsState = positionMsState,
@@ -240,6 +340,8 @@ fun WavyProgressSection(
                 onBarWidthChanged = { barWidthPx = it },
                 onSeekCommit = { targetMs ->
                     triggerHaptic()
+                    displayedPositionMsState.floatValue = targetMs.toFloat()
+                    seekHoldUntilUptimeMs = SystemClock.uptimeMillis() + SEEK_HOLD_MS
                     latestOnSeekCommit(targetMs)
                 }
             )
@@ -272,6 +374,7 @@ private fun WavyProgressCanvas(
     amplitudeProvider: () -> Float,
     isDraggingProvider: () -> Boolean,
     isLowPerformance: Boolean,
+    smoothCurves: Boolean,
     waveStepDp: androidx.compose.ui.unit.Dp,
     accentColor: Color,
     trackColor: Color,
@@ -497,26 +600,47 @@ private fun WavyProgressCanvas(
                             } else {
                                 val phase = phaseProvider()
                                 val angularFreq = TWO_PI / wavelengthPx
-                                val taperPx = 10.dp.toPx()
+                                val taperPx = if (smoothCurves) 12.dp.toPx() else 10.dp.toPx()
 
                                 wavePath.rewind()
-                                var x = startX
-                                var first = true
-                                while (x <= playedEnd) {
-                                    val distStart = x - startX
-                                    val distEnd = playedEnd - x
-                                    val edgeTaper = (minOf(distStart, distEnd) / taperPx).coerceIn(0f, 1f)
-                                    val y = centerY + sin((x - startX) * angularFreq - phase) * ampPx * edgeTaper
-                                    if (first) {
-                                        wavePath.moveTo(x, y)
-                                        first = false
-                                    } else {
-                                        wavePath.lineTo(x, y)
+                                if (smoothCurves) {
+                                    wavePath.moveTo(startX, centerY)
+                                    var prevX = startX
+                                    var prevY = centerY
+                                    var x = startX + stepPx
+                                    while (x < playedEnd) {
+                                        val distStart = x - startX
+                                        val distEnd = playedEnd - x
+                                        val u = (minOf(distStart, distEnd) / taperPx).coerceIn(0f, 1f)
+                                        val edgeTaper = u * u * (3f - 2f * u)
+                                        val y = centerY + sin((x - startX) * angularFreq - phase) * ampPx * edgeTaper
+                                        val midX = (prevX + x) * 0.5f
+                                        val midY = (prevY + y) * 0.5f
+                                        wavePath.quadraticTo(prevX, prevY, midX, midY)
+                                        prevX = x
+                                        prevY = y
+                                        x += stepPx
                                     }
-                                    x += stepPx
+                                    wavePath.quadraticTo(prevX, prevY, playedEnd, centerY)
+                                } else {
+                                    var x = startX
+                                    var first = true
+                                    while (x <= playedEnd) {
+                                        val distStart = x - startX
+                                        val distEnd = playedEnd - x
+                                        val edgeTaper = (minOf(distStart, distEnd) / taperPx).coerceIn(0f, 1f)
+                                        val y = centerY + sin((x - startX) * angularFreq - phase) * ampPx * edgeTaper
+                                        if (first) {
+                                            wavePath.moveTo(x, y)
+                                            first = false
+                                        } else {
+                                            wavePath.lineTo(x, y)
+                                        }
+                                        x += stepPx
+                                    }
+                                    // Ensure exact clean join at playedEnd
+                                    wavePath.lineTo(playedEnd, centerY)
                                 }
-                                // Ensure exact clean join at playedEnd
-                                wavePath.lineTo(playedEnd, centerY)
                                 drawPath(
                                     path = wavePath,
                                     color = accentColor,
