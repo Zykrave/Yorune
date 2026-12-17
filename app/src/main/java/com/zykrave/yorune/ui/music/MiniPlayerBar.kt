@@ -57,9 +57,12 @@ import com.zykrave.yorune.ui.common.MediaArtworkBox
 import com.zykrave.yorune.ui.theme.CreamInkMotion
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneAnimatedPlayPauseIcon
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -247,7 +250,9 @@ fun MiniPlayerBar(
                     imageVector = YoruneIcons.SkipPrevious,
                     contentDescription = stringResource(R.string.cd_previous),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .yoruneIconMotion(prevInteractionSource, YoruneIconMotion.NUDGE_LEFT)
                 )
             }
 
@@ -279,10 +284,10 @@ fun MiniPlayerBar(
                         .background(creamInkTonalPlateColor(onCard = true)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = if (playbackState.isPlaying) YoruneIcons.PauseSolid else YoruneIcons.PlaySolid,
-                        contentDescription = stringResource(if (playbackState.isPlaying) R.string.cd_pause else R.string.cd_play),
+                    YoruneAnimatedPlayPauseIcon(
+                        isPlaying = playbackState.isPlaying,
                         tint = accent,
+                        contentDescription = stringResource(if (playbackState.isPlaying) R.string.cd_pause else R.string.cd_play),
                         modifier = Modifier.size(22.dp)
                     )
                 }
@@ -309,7 +314,9 @@ fun MiniPlayerBar(
                     imageVector = YoruneIcons.SkipNext,
                     contentDescription = stringResource(R.string.cd_next),
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .yoruneIconMotion(nextInteractionSource, YoruneIconMotion.NUDGE_RIGHT)
                 )
             }
         }

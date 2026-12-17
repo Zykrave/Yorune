@@ -3,6 +3,7 @@ package com.zykrave.yorune.ui.theme
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.Animatable
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
@@ -17,6 +18,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -27,6 +29,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -69,6 +72,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
@@ -91,7 +95,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Centralized Cream Ink motion choreography:
@@ -196,6 +203,24 @@ object CreamInkMotion {
             stiffness = 350f * speed * speed
         )
     }
+
+    fun navHopSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.45f,
+            stiffness = 360f * speed * speed
+        )
+    }
+
+    fun playPauseSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.72f,
+            stiffness = 440f * speed * speed
+        )
+    }
+
+    val burstEasing: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
     fun <T> fadeTween(animationSpeed: Float, baseMs: Int = DEFAULT_FADE_MS): TweenSpec<T> {
         return tween(durationMillis = scaledDurationMs(baseMs, animationSpeed))
@@ -303,6 +328,7 @@ enum class YoruneIconMotion {
     TILT,
     BOUNCE,
     NUDGE_LEFT,
+    NUDGE_RIGHT,
     FLIP
 }
 
@@ -433,6 +459,13 @@ fun Modifier.yoruneIconMotion(
                                 initialVelocity = -offsetPx * 41f * speed
                             )
                         }
+                        YoruneIconMotion.NUDGE_RIGHT -> {
+                            transX.animateTo(
+                                targetValue = 0f,
+                                animationSpec = CreamInkMotion.nudgeSpring(speed),
+                                initialVelocity = offsetPx * 41f * speed
+                            )
+                        }
                         YoruneIconMotion.FLIP -> {
                             val start = rotY.value % 180f
                             rotY.snapTo(start)
@@ -479,12 +512,15 @@ fun YoruneFavoriteIcon(
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val targetTint = if (isFavorite) colors.redSpark else tintOff
+    val allowBurst = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+    val sparkColor = colors.redSpark
 
     val popScale = remember(itemKey) { Animatable(1f) }
+    val burstProgress = remember(itemKey) { Animatable(0f) }
     val colorAnim = remember(itemKey) { Animatable(targetTint) }
     var previousFavorite by remember(itemKey) { mutableStateOf(isFavorite) }
 
-    LaunchedEffect(itemKey, isFavorite, targetTint, extras.reducedMotion, extras.animationSpeed) {
+    LaunchedEffect(itemKey, isFavorite, targetTint, extras.reducedMotion, allowBurst, extras.animationSpeed) {
         val changedToFavorite = !previousFavorite && isFavorite
         val changed = previousFavorite != isFavorite
         previousFavorite = isFavorite
@@ -492,6 +528,7 @@ fun YoruneFavoriteIcon(
         if (extras.reducedMotion) {
             colorAnim.snapTo(targetTint)
             popScale.snapTo(1f)
+            burstProgress.snapTo(0f)
             return@LaunchedEffect
         }
 
@@ -503,6 +540,21 @@ fun YoruneFavoriteIcon(
                 )
             }
             if (changedToFavorite) {
+                if (allowBurst) {
+                    launch {
+                        burstProgress.snapTo(0f)
+                        burstProgress.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = CreamInkMotion.scaledDurationMs(450, extras.animationSpeed),
+                                easing = CreamInkMotion.burstEasing
+                            )
+                        )
+                        burstProgress.snapTo(0f)
+                    }
+                } else {
+                    burstProgress.snapTo(0f)
+                }
                 popScale.snapTo(1f)
                 popScale.animateTo(
                     targetValue = 1.25f,
@@ -514,6 +566,7 @@ fun YoruneFavoriteIcon(
                 )
             } else {
                 popScale.snapTo(1f)
+                burstProgress.snapTo(0f)
             }
         } else {
             colorAnim.snapTo(targetTint)
@@ -535,6 +588,34 @@ fun YoruneFavoriteIcon(
     Box(
         modifier = modifier
             .then(semanticsMod)
+            .drawBehind {
+                val p = burstProgress.value
+                if (allowBurst && p > 0f && p < 1f) {
+                    val alpha = (1f - p).coerceIn(0f, 1f)
+                    val baseRadius = size.minDimension * 0.5f
+                    val ringRadius = baseRadius * (1f + 0.8f * p)
+                    val ringStroke = (1.5.dp.toPx() * (1f - 0.55f * p)).coerceAtLeast(0.5.dp.toPx())
+                    drawCircle(
+                        color = sparkColor.copy(alpha = alpha * 0.85f),
+                        radius = ringRadius,
+                        style = Stroke(width = ringStroke)
+                    )
+                    val dotTravel = baseRadius + 10.dp.toPx() * p
+                    val dotRadius = (2.2.dp.toPx() * (1f - 0.45f * p)).coerceAtLeast(0.75.dp.toPx())
+                    val cx = size.width * 0.5f
+                    val cy = size.height * 0.5f
+                    for (i in 0 until 6) {
+                        val angleRad = (i * 60.0 - 30.0) * (PI / 180.0)
+                        val dx = cx + (cos(angleRad) * dotTravel).toFloat()
+                        val dy = cy + (sin(angleRad) * dotTravel).toFloat()
+                        drawCircle(
+                            color = sparkColor.copy(alpha = alpha),
+                            radius = dotRadius,
+                            center = Offset(dx, dy)
+                        )
+                    }
+                }
+            }
             .graphicsLayer {
                 val s = if (extras.reducedMotion) 1f else popScale.value
                 scaleX = s
@@ -549,6 +630,74 @@ fun YoruneFavoriteIcon(
                 }
             }
     )
+}
+
+/**
+ * Shared Play/Pause glyph that rotates and scales softly on state change (never on first
+ * composition), falling back to an instant swap when reduced motion or low performance is active.
+ */
+@Composable
+fun YoruneAnimatedPlayPauseIcon(
+    isPlaying: Boolean,
+    tint: Color,
+    contentDescription: String?,
+    modifier: Modifier = Modifier
+) {
+    val extras = LocalYoruneExtras.current
+    val allowMotion = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+    if (!allowMotion) {
+        Icon(
+            imageVector = if (isPlaying) YoruneIcons.PauseSolid else YoruneIcons.PlaySolid,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier
+        )
+        return
+    }
+
+    AnimatedContent(
+        targetState = isPlaying,
+        transitionSpec = {
+            fadeIn(
+                animationSpec = CreamInkMotion.fadeTween(extras.animationSpeed, baseMs = 200)
+            ) togetherWith fadeOut(
+                animationSpec = CreamInkMotion.fadeTween(extras.animationSpeed, baseMs = 170)
+            )
+        },
+        label = "yorune_play_pause_icon"
+    ) { playing ->
+        val springSpec = CreamInkMotion.playPauseSpring(extras.animationSpeed)
+        val glyphScale by transition.animateFloat(
+            transitionSpec = { springSpec },
+            label = "play_pause_scale"
+        ) { state ->
+            when (state) {
+                EnterExitState.PreEnter -> 0.6f
+                EnterExitState.Visible -> 1.0f
+                EnterExitState.PostExit -> 0.6f
+            }
+        }
+        val glyphRotation by transition.animateFloat(
+            transitionSpec = { springSpec },
+            label = "play_pause_rotation"
+        ) { state ->
+            when (state) {
+                EnterExitState.PreEnter -> 45f
+                EnterExitState.Visible -> 0f
+                EnterExitState.PostExit -> -45f
+            }
+        }
+        Icon(
+            imageVector = if (playing) YoruneIcons.PauseSolid else YoruneIcons.PlaySolid,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = modifier.graphicsLayer {
+                scaleX = glyphScale
+                scaleY = glyphScale
+                rotationZ = glyphRotation
+            }
+        )
+    }
 }
 
 /**

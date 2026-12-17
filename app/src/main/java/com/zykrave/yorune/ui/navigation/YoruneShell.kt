@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -138,6 +139,7 @@ import com.zykrave.yorune.viewmodel.YoruneViewModel
 import com.zykrave.yorune.widget.WidgetStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -990,6 +992,31 @@ private fun CreamInkBottomNavBar(
                     val tabLabel = navLabelFor(tab)
                     val tabDescription = navContentDescriptionFor(tab)
                     val tabInteractionSource = remember(tab) { MutableInteractionSource() }
+                    val allowHop = !reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+                    val hopPx = with(LocalDensity.current) { 4.dp.toPx() }
+                    val hopOffsetY = remember(tab) { Animatable(0f) }
+                    val hopScale = remember(tab) { Animatable(1f) }
+                    var wasSelected by remember(tab) { mutableStateOf(isSelected) }
+
+                    LaunchedEffect(isSelected, allowHop, extras.animationSpeed, hopPx) {
+                        val becameSelected = !wasSelected && isSelected
+                        wasSelected = isSelected
+                        if (!allowHop) {
+                            hopOffsetY.snapTo(0f)
+                            hopScale.snapTo(1f)
+                            return@LaunchedEffect
+                        }
+                        if (becameSelected) {
+                            val hopSpec = CreamInkMotion.navHopSpring(extras.animationSpeed)
+                            hopOffsetY.snapTo(-hopPx)
+                            hopScale.snapTo(1.15f)
+                            launch { hopOffsetY.animateTo(0f, hopSpec) }
+                            hopScale.animateTo(1f, hopSpec)
+                        } else if (!isSelected) {
+                            hopOffsetY.snapTo(0f)
+                            hopScale.snapTo(1f)
+                        }
+                    }
 
                     Box(
                         modifier = Modifier
@@ -1050,9 +1077,13 @@ private fun CreamInkBottomNavBar(
                                     .size(22.dp)
                                     .graphicsLayer {
                                         if (!reducedMotion) {
-                                            val s = 1f + 0.06f * activeProgress.value.coerceIn(0f, 1f)
+                                            val s = (1f + 0.06f * activeProgress.value.coerceIn(0f, 1f)) *
+                                                (if (allowHop) hopScale.value else 1f)
                                             scaleX = s
                                             scaleY = s
+                                            if (allowHop) {
+                                                translationY = hopOffsetY.value
+                                            }
                                         }
                                     }
                             )

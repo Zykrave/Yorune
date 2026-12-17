@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +57,8 @@ import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -318,8 +321,10 @@ fun SongStackedDeckContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            val prevInteractionSource = remember { MutableInteractionSource() }
             IconButton(
                 enabled = safeIndex > 0 && !isTransitioning,
+                interactionSource = prevInteractionSource,
                 onClick = {
                     coroutineScope.launch {
                         if (allowComplex) {
@@ -328,13 +333,17 @@ fun SongStackedDeckContent(
                         resetCardAndSetIndex(safeIndex - 1)
                     }
                 },
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier
+                    .yorunePressScale(prevInteractionSource)
+                    .size(48.dp)
             ) {
                 Icon(
                     imageVector = YoruneIcons.SkipPrevious,
                     contentDescription = "Previous song",
                     tint = if (safeIndex > 0) colors.onBackground else colors.mutedText.copy(alpha = 0.35f),
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .yoruneIconMotion(prevInteractionSource, YoruneIconMotion.NUDGE_LEFT)
                 )
             }
 
@@ -364,8 +373,10 @@ fun SongStackedDeckContent(
                 motion = YoruneIconMotion.BOUNCE
             )
 
+            val nextInteractionSource = remember { MutableInteractionSource() }
             IconButton(
                 enabled = safeIndex < tracks.lastIndex && !isTransitioning,
+                interactionSource = nextInteractionSource,
                 onClick = {
                     coroutineScope.launch {
                         if (allowComplex) {
@@ -374,13 +385,17 @@ fun SongStackedDeckContent(
                         resetCardAndSetIndex(safeIndex + 1)
                     }
                 },
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier
+                    .yorunePressScale(nextInteractionSource)
+                    .size(48.dp)
             ) {
                 Icon(
                     imageVector = YoruneIcons.SkipNext,
                     contentDescription = "Next song",
                     tint = if (safeIndex < tracks.lastIndex) colors.onBackground else colors.mutedText.copy(alpha = 0.35f),
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier
+                        .size(24.dp)
+                        .yoruneIconMotion(nextInteractionSource, YoruneIconMotion.NUDGE_RIGHT)
                 )
             }
         }

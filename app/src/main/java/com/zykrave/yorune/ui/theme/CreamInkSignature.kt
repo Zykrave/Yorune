@@ -227,10 +227,10 @@ fun CreamInkPlayIconPlate(
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = if (isPlaying) YoruneIcons.PauseSolid else YoruneIcons.PlaySolid,
-            contentDescription = null,
+        YoruneAnimatedPlayPauseIcon(
+            isPlaying = isPlaying,
             tint = cs.primary,
+            contentDescription = null,
             modifier = Modifier.size(iconSize)
         )
     }
