@@ -7,6 +7,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -134,9 +135,13 @@ fun CreamInkTopBarIconPlate(
     cornerRadius: Dp = LocalYoruneExtras.current.smallRadius
 ) {
     val plateShape = RoundedCornerShape(cornerRadius)
+    val interactionSource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(48.dp)
+        interactionSource = interactionSource,
+        modifier = modifier
+            .yorunePressScale(interactionSource)
+            .size(48.dp)
     ) {
         Box(
             modifier = Modifier
@@ -196,14 +201,21 @@ fun CreamInkPlayIconPlate(
     val bgColor = if (emphasized) cs.primary.copy(alpha = 0.20f) else creamInkTonalPlateColor(onCard = onCard)
     val borderMod = if (emphasized) Modifier.border(1.5.dp, cs.primary, shape) else Modifier
     val touchSize = plateSize.coerceAtLeast(48.dp)
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .size(touchSize)
+            .yorunePressScale(interactionSource, pressedScale = 0.94f)
             .clip(shape)
             .background(bgColor)
             .then(borderMod)
-            .clickable(onClick = onClick, role = Role.Button)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onClick,
+                role = Role.Button
+            )
             .semantics {
                 this.contentDescription = contentDescription
                 this.role = Role.Button
@@ -231,9 +243,13 @@ fun CreamInkPlainIconButton(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(48.dp)
+        interactionSource = interactionSource,
+        modifier = modifier
+            .yorunePressScale(interactionSource)
+            .size(48.dp)
     ) {
         Icon(
             imageVector = icon,

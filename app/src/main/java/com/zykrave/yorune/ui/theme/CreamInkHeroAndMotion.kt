@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,6 +22,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -177,6 +181,29 @@ object CreamInkMotion {
             animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
             targetOffsetX = { (-it * 0.05f * sign).roundToInt() }
         ))
+    }
+}
+
+/**
+ * Subtle spring press-scale modifier driven by [InteractionSource] and read strictly inside
+ * [graphicsLayer] so pressing never triggers recomposition. Disabled when Reduced Motion is on.
+ */
+@Composable
+fun Modifier.yorunePressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float = 0.92f
+): Modifier {
+    val extras = LocalYoruneExtras.current
+    if (extras.reducedMotion) return this
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) pressedScale else 1f,
+        animationSpec = CreamInkMotion.movementSpring(extras.animationSpeed),
+        label = "yorune_press_scale"
+    )
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
     }
 }
 
@@ -361,9 +388,13 @@ fun CreamInkHeroOverlayIconButton(
     tint: Color = Color.White
 ) {
     val shape = RoundedCornerShape(LocalYoruneExtras.current.smallRadius)
+    val interactionSource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(48.dp)
+        interactionSource = interactionSource,
+        modifier = modifier
+            .yorunePressScale(interactionSource)
+            .size(48.dp)
     ) {
         Box(
             modifier = Modifier
