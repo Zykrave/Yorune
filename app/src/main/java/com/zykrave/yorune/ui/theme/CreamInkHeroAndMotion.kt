@@ -9,6 +9,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -16,7 +18,6 @@ import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -137,6 +138,65 @@ object CreamInkMotion {
         )
     }
 
+    val spinEasing: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val flipEasing: Easing = FastOutSlowInEasing
+
+    fun pressSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.80f,
+            stiffness = 800f * speed * speed
+        )
+    }
+
+    fun releaseSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.55f,
+            stiffness = 320f * speed * speed
+        )
+    }
+
+    fun wiggleSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.25f,
+            stiffness = 250f * speed * speed
+        )
+    }
+
+    fun gearSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.50f,
+            stiffness = 120f * speed * speed
+        )
+    }
+
+    fun tiltSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.45f,
+            stiffness = 300f * speed * speed
+        )
+    }
+
+    fun bounceSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.40f,
+            stiffness = 400f * speed * speed
+        )
+    }
+
+    fun nudgeSpring(animationSpeed: Float): SpringSpec<Float> {
+        val speed = clampedSpeed(animationSpeed)
+        return spring(
+            dampingRatio = 0.50f,
+            stiffness = 350f * speed * speed
+        )
+    }
+
     fun <T> fadeTween(animationSpeed: Float, baseMs: Int = DEFAULT_FADE_MS): TweenSpec<T> {
         return tween(durationMillis = scaledDurationMs(baseMs, animationSpeed))
     }
@@ -206,7 +266,8 @@ object CreamInkMotion {
 
 /**
  * Subtle spring press-scale modifier driven by [InteractionSource] and read strictly inside
- * [graphicsLayer] so pressing never triggers recomposition. Disabled when Reduced Motion is on.
+ * [graphicsLayer] so pressing never triggers recomposition. Disabled when Reduced Motion,
+ * Complex Animations off, or Low Performance mode is active.
  */
 @Composable
 fun Modifier.yorunePressScale(
@@ -215,11 +276,17 @@ fun Modifier.yorunePressScale(
     enabled: Boolean = true
 ): Modifier {
     val extras = LocalYoruneExtras.current
-    if (extras.reducedMotion) return this
+    val allowMotion = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+    if (!allowMotion) return this
     val isPressed by interactionSource.collectIsPressedAsState()
+    val pressing = enabled && isPressed
     val scale by animateFloatAsState(
-        targetValue = if (enabled && isPressed) pressedScale else 1f,
-        animationSpec = CreamInkMotion.movementSpring(extras.animationSpeed),
+        targetValue = if (pressing) pressedScale else 1f,
+        animationSpec = if (pressing) {
+            CreamInkMotion.pressSpring(extras.animationSpeed)
+        } else {
+            CreamInkMotion.releaseSpring(extras.animationSpeed)
+        },
         label = "yorune_press_scale"
     )
     return this.graphicsLayer {
@@ -240,8 +307,9 @@ enum class YoruneIconMotion {
 }
 
 /**
- * Fires a one-shot press micro-motion (or continuous spin while [continuousSpin] is true) on the
- * icon glyph only, driven strictly in [graphicsLayer] so animations never trigger recomposition.
+ * Fires a smooth, continuous spring/eased press micro-motion (or continuous spin while
+ * [continuousSpin] is true) on the icon glyph only, driven strictly in [graphicsLayer]
+ * so animations never trigger recomposition.
  */
 @Composable
 fun Modifier.yoruneIconMotion(
@@ -256,8 +324,8 @@ fun Modifier.yoruneIconMotion(
     }
 
     val localDensity = LocalDensity.current
-    val offsetPx = with(localDensity) { 4.dp.toPx() }
-    val speed = extras.animationSpeed
+    val offsetPx = with(localDensity) { 5.dp.toPx() }
+    val speed = CreamInkMotion.clampedSpeed(extras.animationSpeed)
 
     val rotZ = remember { Animatable(0f) }
     val rotY = remember { Animatable(0f) }
@@ -271,25 +339,16 @@ fun Modifier.yoruneIconMotion(
             transX.snapTo(0f)
             transY.snapTo(0f)
             scale.snapTo(1f)
-            try {
-                while (isActive) {
-                    val start = rotZ.value % 360f
-                    rotZ.snapTo(start)
-                    rotZ.animateTo(
-                        targetValue = start + 360f,
-                        animationSpec = tween(
-                            durationMillis = CreamInkMotion.scaledDurationMs(950, speed),
-                            easing = LinearEasing
-                        )
+            while (isActive) {
+                val start = rotZ.value % 360f
+                rotZ.snapTo(start)
+                rotZ.animateTo(
+                    targetValue = start + 360f,
+                    animationSpec = tween(
+                        durationMillis = CreamInkMotion.scaledDurationMs(950, speed),
+                        easing = LinearEasing
                     )
-                }
-            } finally {
-                val remainder = rotZ.value % 360f
-                if (remainder > 1f) {
-                    rotZ.snapTo(remainder)
-                } else {
-                    rotZ.snapTo(0f)
-                }
+                )
             }
         } else {
             val current = rotZ.value % 360f
@@ -299,7 +358,7 @@ fun Modifier.yoruneIconMotion(
                     targetValue = 360f,
                     animationSpec = tween(
                         durationMillis = CreamInkMotion.scaledDurationMs(260, speed),
-                        easing = FastOutSlowInEasing
+                        easing = CreamInkMotion.spinEasing
                     )
                 )
             }
@@ -314,78 +373,78 @@ fun Modifier.yoruneIconMotion(
             if (interaction is PressInteraction.Press) {
                 activeJob?.cancel()
                 activeJob = this@LaunchedEffect.launch {
-                    try {
-                        rotZ.snapTo(0f)
-                        rotY.snapTo(0f)
-                        transX.snapTo(0f)
-                        transY.snapTo(0f)
-                        scale.snapTo(1f)
-                        val springSpec = CreamInkMotion.movementSpring<Float>(speed)
-                        when (motion) {
-                            YoruneIconMotion.NONE -> Unit
-                            YoruneIconMotion.SPIN -> {
-                                rotZ.animateTo(
-                                    targetValue = 360f,
-                                    animationSpec = tween(
-                                        durationMillis = CreamInkMotion.scaledDurationMs(400, speed),
-                                        easing = FastOutSlowInEasing
+                    when (motion) {
+                        YoruneIconMotion.NONE -> Unit
+                        YoruneIconMotion.SPIN -> {
+                            val start = rotZ.value % 360f
+                            rotZ.snapTo(start)
+                            rotZ.animateTo(
+                                targetValue = 360f,
+                                animationSpec = tween(
+                                    durationMillis = CreamInkMotion.scaledDurationMs(500, speed),
+                                    easing = CreamInkMotion.spinEasing
+                                )
+                            )
+                            rotZ.snapTo(0f)
+                        }
+                        YoruneIconMotion.GEAR -> {
+                            val start = rotZ.value % 360f
+                            rotZ.snapTo(start)
+                            rotZ.animateTo(
+                                targetValue = 360f,
+                                animationSpec = CreamInkMotion.gearSpring(speed)
+                            )
+                            rotZ.snapTo(0f)
+                        }
+                        YoruneIconMotion.WIGGLE -> {
+                            rotZ.animateTo(
+                                targetValue = 0f,
+                                animationSpec = CreamInkMotion.wiggleSpring(speed),
+                                initialVelocity = 380f * speed
+                            )
+                        }
+                        YoruneIconMotion.TILT -> {
+                            coroutineScope {
+                                launch {
+                                    rotZ.animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = CreamInkMotion.tiltSpring(speed),
+                                        initialVelocity = -490f * speed
                                     )
-                                )
-                            }
-                            YoruneIconMotion.GEAR -> {
-                                val gearSpring = spring<Float>(
-                                    dampingRatio = 0.65f,
-                                    stiffness = Spring.StiffnessMedium * speed * speed
-                                )
-                                rotZ.animateTo(90f, gearSpring)
-                                rotZ.animateTo(0f, springSpec)
-                            }
-                            YoruneIconMotion.WIGGLE -> {
-                                val totalMs = CreamInkMotion.scaledDurationMs(380, speed)
-                                rotZ.animateTo(
-                                    targetValue = 0f,
-                                    animationSpec = keyframes {
-                                        durationMillis = totalMs
-                                        14f at (totalMs * 0.20f).roundToInt()
-                                        (-10f) at (totalMs * 0.45f).roundToInt()
-                                        6f at (totalMs * 0.68f).roundToInt()
-                                        (-3f) at (totalMs * 0.85f).roundToInt()
-                                        0f at totalMs
-                                    }
-                                )
-                            }
-                            YoruneIconMotion.TILT -> {
-                                coroutineScope {
-                                    launch { rotZ.animateTo(-15f, springSpec) }
-                                    scale.animateTo(1.08f, springSpec)
-                                    launch { rotZ.animateTo(0f, springSpec) }
-                                    scale.animateTo(1f, springSpec)
                                 }
-                            }
-                            YoruneIconMotion.BOUNCE -> {
-                                transY.animateTo(-offsetPx, springSpec)
-                                transY.animateTo(0f, springSpec)
-                            }
-                            YoruneIconMotion.NUDGE_LEFT -> {
-                                transX.animateTo(-offsetPx, springSpec)
-                                transX.animateTo(0f, springSpec)
-                            }
-                            YoruneIconMotion.FLIP -> {
-                                rotY.animateTo(
-                                    targetValue = 180f,
-                                    animationSpec = tween(
-                                        durationMillis = CreamInkMotion.scaledDurationMs(350, speed),
-                                        easing = FastOutSlowInEasing
-                                    )
+                                scale.animateTo(
+                                    targetValue = 1f,
+                                    animationSpec = CreamInkMotion.tiltSpring(speed),
+                                    initialVelocity = 2.8f * speed
                                 )
                             }
                         }
-                    } finally {
-                        rotZ.snapTo(0f)
-                        rotY.snapTo(0f)
-                        transX.snapTo(0f)
-                        transY.snapTo(0f)
-                        scale.snapTo(1f)
+                        YoruneIconMotion.BOUNCE -> {
+                            transY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = CreamInkMotion.bounceSpring(speed),
+                                initialVelocity = -offsetPx * 37f * speed
+                            )
+                        }
+                        YoruneIconMotion.NUDGE_LEFT -> {
+                            transX.animateTo(
+                                targetValue = 0f,
+                                animationSpec = CreamInkMotion.nudgeSpring(speed),
+                                initialVelocity = -offsetPx * 41f * speed
+                            )
+                        }
+                        YoruneIconMotion.FLIP -> {
+                            val start = rotY.value % 180f
+                            rotY.snapTo(start)
+                            rotY.animateTo(
+                                targetValue = 180f,
+                                animationSpec = tween(
+                                    durationMillis = CreamInkMotion.scaledDurationMs(400, speed),
+                                    easing = CreamInkMotion.flipEasing
+                                )
+                            )
+                            rotY.snapTo(0f)
+                        }
                     }
                 }
             }
