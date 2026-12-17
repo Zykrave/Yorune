@@ -1,0 +1,184 @@
+package com.zykrave.yorune.ui.music
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.zykrave.yorune.data.local.AudioTrackEntity
+import com.zykrave.yorune.ui.common.CreamInkEmptyState
+import com.zykrave.yorune.ui.common.MediaArtworkBox
+import com.zykrave.yorune.ui.navigation.BindNavBarToLazyGrid
+import com.zykrave.yorune.ui.navigation.LocalNavBarVisibility
+import com.zykrave.yorune.ui.theme.CreamInkAccentDot
+import com.zykrave.yorune.ui.theme.LocalYoruneColors
+import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIcons
+import com.zykrave.yorune.ui.theme.creamInkCard
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SongThreeColumnContent(
+    tracks: List<AudioTrackEntity>,
+    playingUri: String?,
+    selectedUris: List<String>,
+    onTrackClick: (Int) -> Unit,
+    onToggleSelect: (String) -> Unit,
+    onMenuClick: (AudioTrackEntity) -> Unit,
+    bottomPadding: PaddingValues,
+    topPadding: Dp = 0.dp,
+    gridState: LazyGridState = rememberLazyGridState(),
+    emptyMessage: String = "No songs yet",
+    onPickSafFolder: (() -> Unit)? = null
+) {
+    if (tracks.isEmpty()) {
+        Box(modifier = Modifier.padding(top = topPadding)) {
+            CreamInkEmptyState(
+                message = emptyMessage,
+                actionLabel = if (onPickSafFolder != null) "Add Folder" else null,
+                onAction = onPickSafFolder
+            )
+        }
+        return
+    }
+
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val navBarVisibility = LocalNavBarVisibility.current
+    val cardShape = RoundedCornerShape(extras.cardRadius)
+    val decodePx = 220.coerceAtMost(extras.maxArtworkPx)
+
+    BindNavBarToLazyGrid(state = gridState, navBarVisibility = navBarVisibility)
+
+    LazyVerticalGrid(
+        state = gridState,
+        columns = GridCells.Fixed(3),
+        contentPadding = PaddingValues(
+            start = 12.dp,
+            end = 12.dp,
+            top = topPadding,
+            bottom = bottomPadding.calculateBottomPadding()
+        ),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(navBarVisibility.nestedScrollConnection)
+    ) {
+        itemsIndexed(
+            items = tracks,
+            key = { _, t -> t.uri },
+            contentType = { _, _ -> "song_three_col_card" }
+        ) { idx, track ->
+            val isPlaying = track.uri == playingUri
+            val isSelected = track.uri in selectedUris
+            val cardBg = when {
+                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                isPlaying -> colors.cardSurface
+                else -> colors.cardSurface
+            }
+
+            Column(
+                modifier = Modifier
+                    .creamInkCard(shape = cardShape, backgroundColor = cardBg)
+                    .combinedClickable(
+                        onClick = {
+                            if (selectedUris.isNotEmpty()) onToggleSelect(track.uri)
+                            else onTrackClick(idx)
+                        },
+                        onLongClick = { onToggleSelect(track.uri) }
+                    )
+                    .padding(8.dp)
+            ) {
+                Box {
+                    MediaArtworkBox(
+                        artworkUri = track.artworkUri,
+                        contentDescription = track.title,
+                        decodeSizePx = decodePx,
+                        cornerRadius = extras.smallRadius,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                    )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = YoruneIcons.CheckCircle,
+                            contentDescription = "Selected",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(4.dp)
+                                .size(18.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isPlaying) {
+                                CreamInkAccentDot()
+                                Spacer(modifier = Modifier.width(4.dp))
+                            }
+                            Text(
+                                text = track.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isPlaying) MaterialTheme.colorScheme.primary else colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = track.artist,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(
+                        onClick = { onMenuClick(track) },
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            imageVector = YoruneIcons.MoreVert,
+                            contentDescription = "More options",
+                            tint = colors.mutedText,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

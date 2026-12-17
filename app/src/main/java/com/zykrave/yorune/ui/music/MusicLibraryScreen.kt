@@ -450,7 +450,8 @@ fun MusicLibraryScreen(
                 MusicCategory.FAVORITES,
                 MusicCategory.MOST_PLAYED -> {
                     when (songViewStyle) {
-                        SongViewStyle.GRID -> songsGridState.collapsingTopBarFraction(collapseRangePx)
+                        SongViewStyle.GRID,
+                        SongViewStyle.THREE_COLUMN -> songsGridState.collapsingTopBarFraction(collapseRangePx)
                         else -> songsListState.collapsingTopBarFraction(collapseRangePx)
                     }
                 }
@@ -512,10 +513,24 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 onTrackClick = { idx -> viewModel.playback.playTrackList(list, idx) }
                             )
+                            SongViewStyle.THREE_COLUMN -> SongThreeColumnContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                selectedUris = selectedUris,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onToggleSelect = { uri -> if (uri in selectedUris) selectedUris.remove(uri) else selectedUris.add(uri) },
+                                onMenuClick = { contextTrack = it },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                gridState = songsGridState,
+                                onPickSafFolder = onPickSafFolder
+                            )
                             SongViewStyle.LIST,
                             SongViewStyle.COVER_FLOW,
                             SongViewStyle.MOSAIC,
-                            SongViewStyle.THREE_COLUMN,
                             SongViewStyle.STACKED_DECK -> TrackListContent(
                                 tracks = list,
                                 playingUri = playbackState.currentTrack?.uri,
@@ -1126,8 +1141,8 @@ fun MusicLibraryScreen(
 private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphics.vector.ImageVector = when (style) {
     SongViewStyle.LIST -> YoruneIcons.ViewList
     SongViewStyle.GRID,
-    SongViewStyle.MOSAIC,
-    SongViewStyle.THREE_COLUMN -> YoruneIcons.GridView
+    SongViewStyle.MOSAIC -> YoruneIcons.GridView
+    SongViewStyle.THREE_COLUMN -> YoruneIcons.Apps
     SongViewStyle.COVER_FLOW,
     SongViewStyle.STACKED_DECK -> YoruneIcons.Image
 }

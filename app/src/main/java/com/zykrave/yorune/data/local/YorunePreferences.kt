@@ -47,7 +47,7 @@ enum class SongViewStyle(val label: String, val isAvailable: Boolean) {
     GRID("Grid", isAvailable = true),
     COVER_FLOW("Cover Flow", isAvailable = false),
     MOSAIC("Mosaic", isAvailable = false),
-    THREE_COLUMN("Three Column Grid", isAvailable = false),
+    THREE_COLUMN("Three Column Grid", isAvailable = true),
     STACKED_DECK("Stacked Deck", isAvailable = false);
 
     companion object {

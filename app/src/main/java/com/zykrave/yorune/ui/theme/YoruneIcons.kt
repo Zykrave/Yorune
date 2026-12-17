@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -109,6 +110,7 @@ object YoruneIcons {
 
     val AccessibilityNew: ImageVector get() = Icons.Outlined.AccessibilityNew
     val Add: ImageVector get() = Icons.Outlined.Add
+    val Apps: ImageVector get() = Icons.Outlined.Apps
     val Archive: ImageVector get() = Icons.Outlined.Archive
     val ArrowDownward: ImageVector get() = Icons.Outlined.ArrowDownward
     val ArrowUpward: ImageVector get() = Icons.Outlined.ArrowUpward
