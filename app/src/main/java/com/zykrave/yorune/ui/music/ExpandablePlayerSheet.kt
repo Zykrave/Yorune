@@ -29,8 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -41,8 +47,10 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.zykrave.yorune.playback.PlaybackUiState
@@ -371,6 +379,42 @@ fun ExpandablePlayerSheet(
     val collapsedStartPx = with(density) { collapsedStartOffset.roundToPx() }
     val collapsedTopPx = with(density) { collapsedTopY.toPx() }
     val sheetCornerShape = remember(extras.modalRadius) { RoundedCornerShape(extras.modalRadius) }
+    val playerMotionOn = extras.motionPlayerOn
+    val dynamicSheetShape = remember(playerMotionOn, extras.modalRadius) {
+        if (!playerMotionOn) {
+            sheetCornerShape
+        } else {
+            object : Shape {
+                override fun createOutline(
+                    size: Size,
+                    layoutDirection: LayoutDirection,
+                    density: Density
+                ): Outline {
+                    val p = sheetState.progress.coerceIn(0f, 1f)
+                    val startRadiusPx = with(density) { extras.modalRadius.toPx() }
+                    val endRadiusPx = with(density) { 12.dp.toPx() }
+                    val radiusPx = if (p <= 0.6f) {
+                        startRadiusPx
+                    } else {
+                        val t = ((p - 0.6f) / 0.4f).coerceIn(0f, 1f)
+                        startRadiusPx + (endRadiusPx - startRadiusPx) * t
+                    }
+                    return Outline.Rounded(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height,
+                            topLeftCornerRadius = CornerRadius(radiusPx, radiusPx),
+                            topRightCornerRadius = CornerRadius(radiusPx, radiusPx),
+                            bottomLeftCornerRadius = CornerRadius(radiusPx, radiusPx),
+                            bottomRightCornerRadius = CornerRadius(radiusPx, radiusPx)
+                        )
+                    )
+                }
+            }
+        }
+    }
 
     // Coarse derived visibility gates so high-frequency progress ticks never recompose sheet children
     val isBackEnabled by remember(sheetState) { derivedStateOf { sheetState.isExpandedOrAnimating } }
@@ -905,7 +949,7 @@ fun ExpandablePlayerSheet(
                             scaleX = scale
                             scaleY = scale
                             alpha = ((p - 0.04f) / 0.34f).coerceIn(0f, 1f)
-                            shape = if (p < 0.99f) sheetCornerShape else RectangleShape
+                            shape = if (p < 0.99f) dynamicSheetShape else RectangleShape
                             clip = p < 0.99f
                         }
                     }
@@ -927,7 +971,8 @@ fun ExpandablePlayerSheet(
                     artworkDragModifierProvider = { canStart ->
                         rememberCollapseDragModifier("np_artwork", canStart)
                     },
-                    lyricsNestedScrollConnection = lyricsNestedScrollConnection
+                    lyricsNestedScrollConnection = lyricsNestedScrollConnection,
+                    sheetProgress = { sheetState.progress.coerceIn(0f, 1f) }
                 )
             }
         }
@@ -959,6 +1004,13 @@ fun ExpandablePlayerSheet(
                             (1f - (p / 0.32f)).coerceIn(0f, 1f)
                         }
                         alpha = if (p <= 0.01f) baseAlpha * dismissAlpha else baseAlpha
+                        if (playerMotionOn) {
+                            val fadeFraction = (p / 0.32f).coerceIn(0f, 1f)
+                            val miniScale = 1f - 0.03f * fadeFraction
+                            transformOrigin = TransformOrigin.Center
+                            scaleX = miniScale
+                            scaleY = miniScale
+                        }
                     }
                     .then(miniGestureModifier)
             ) {

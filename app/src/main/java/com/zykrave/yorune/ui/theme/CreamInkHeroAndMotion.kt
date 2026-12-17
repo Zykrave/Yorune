@@ -390,6 +390,34 @@ object CreamInkMotion {
 }
 
 /**
+ * Staggered player reveal driven strictly in [graphicsLayer] from [progress] inside `[start, end]`,
+ * causing zero recompositions per frame and returning exact identity at progress >= end.
+ */
+fun Modifier.yorunePlayerReveal(
+    progress: () -> Float,
+    start: Float,
+    end: Float,
+    rise: Dp = 16.dp,
+    startScale: Float = 1f
+): Modifier = graphicsLayer {
+    val span = (end - start).coerceAtLeast(0.0001f)
+    val raw = ((progress() - start) / span).coerceIn(0f, 1f)
+    if (raw >= 1f) {
+        alpha = 1f
+        translationY = 0f
+        scaleX = 1f
+        scaleY = 1f
+    } else {
+        val local = FastOutSlowInEasing.transform(raw)
+        alpha = local
+        translationY = (1f - local) * rise.toPx()
+        val scale = startScale + (1f - startScale) * local
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/**
  * Subtle spring press-scale modifier driven by [InteractionSource] and read strictly inside
  * [graphicsLayer] so pressing never triggers recomposition. Disabled when Reduced Motion,
  * Complex Animations off, or Low Performance mode is active.

@@ -130,6 +130,7 @@ import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePlayerReveal
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSliderColors
 import com.zykrave.yorune.ui.theme.yoruneSwitchColors
@@ -152,7 +153,8 @@ fun NowPlayingScreen(
     handleBack: Boolean = true,
     headerDragModifierProvider: @Composable (canStartCollapse: () -> Boolean) -> Modifier = { Modifier },
     artworkDragModifierProvider: @Composable (canStartCollapse: () -> Boolean) -> Modifier = { Modifier },
-    lyricsNestedScrollConnection: NestedScrollConnection? = null
+    lyricsNestedScrollConnection: NestedScrollConnection? = null,
+    sheetProgress: () -> Float = { 1f }
 ) {
     if (handleBack) {
         BackHandler(onBack = onCollapse)
@@ -187,6 +189,37 @@ fun NowPlayingScreen(
 
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
+    val playerMotionOn = extras.motionPlayerOn
+    val topBarRevealModifier = if (playerMotionOn) {
+        Modifier.yorunePlayerReveal(progress = sheetProgress, start = 0.20f, end = 0.50f, rise = 8.dp)
+    } else {
+        Modifier
+    }
+    val artworkRevealModifier = if (playerMotionOn) {
+        Modifier.yorunePlayerReveal(progress = sheetProgress, start = 0.15f, end = 0.60f, rise = 20.dp, startScale = 0.88f)
+    } else {
+        Modifier
+    }
+    val titleRevealModifier = if (playerMotionOn) {
+        Modifier.yorunePlayerReveal(progress = sheetProgress, start = 0.30f, end = 0.65f, rise = 14.dp)
+    } else {
+        Modifier
+    }
+    val progressRevealModifier = if (playerMotionOn) {
+        Modifier.yorunePlayerReveal(progress = sheetProgress, start = 0.38f, end = 0.72f, rise = 12.dp)
+    } else {
+        Modifier
+    }
+    val controlRevealModifier = if (playerMotionOn) {
+        Modifier.yorunePlayerReveal(progress = sheetProgress, start = 0.45f, end = 0.80f, rise = 14.dp)
+    } else {
+        Modifier
+    }
+    val bottomActionsRevealModifier = if (playerMotionOn) {
+        Modifier.yorunePlayerReveal(progress = sheetProgress, start = 0.55f, end = 0.90f, rise = 10.dp)
+    } else {
+        Modifier
+    }
     val triggerHaptic = rememberCreamInkHaptic()
     val accent = MaterialTheme.colorScheme.primary
     val ambientGlowColor by viewModel.ambientGlowColor.collectAsStateWithLifecycle()
@@ -252,29 +285,31 @@ fun NowPlayingScreen(
                         .then(artworkDragModifier)
                         .testTag("now_playing_artwork_drag_zone")
                 ) {
-                    NowPlayingArtworkPager(
-                        previousTrack = playbackState.previousTrack,
-                        currentTrack = liveTrack,
-                        nextTrack = playbackState.nextTrack,
-                        currentQueueIndex = playbackState.currentIndex,
-                        isPlaying = playbackState.isPlaying,
-                        isVisible = isVisible,
-                        playerLayout = settings.playerLayout,
-                        artworkRotation = false,
-                        reducedMotion = settings.reducedMotion,
-                        isLowPerformance = isLowPerformance,
-                        enableBlur = perfTier.enableBlur,
-                        maxArtworkPx = perfTier.maxArtworkPx,
-                        maxArtHeightDp = containerMaxHeight,
-                        immersiveHero = true,
-                        parallaxEnabled = false,
-                        parallaxOffsetPx = { 0f },
-                        onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                        onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
-                        onSwipeToNext = { viewModel.playback.skipToNextTrack() },
-                        onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
-                        modifier = Modifier.fillMaxSize()
-                    )
+                    Box(modifier = Modifier.fillMaxSize().then(artworkRevealModifier)) {
+                        NowPlayingArtworkPager(
+                            previousTrack = playbackState.previousTrack,
+                            currentTrack = liveTrack,
+                            nextTrack = playbackState.nextTrack,
+                            currentQueueIndex = playbackState.currentIndex,
+                            isPlaying = playbackState.isPlaying,
+                            isVisible = isVisible,
+                            playerLayout = settings.playerLayout,
+                            artworkRotation = false,
+                            reducedMotion = settings.reducedMotion,
+                            isLowPerformance = isLowPerformance,
+                            enableBlur = perfTier.enableBlur,
+                            maxArtworkPx = perfTier.maxArtworkPx,
+                            maxArtHeightDp = containerMaxHeight,
+                            immersiveHero = true,
+                            parallaxEnabled = false,
+                            parallaxOffsetPx = { 0f },
+                            onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                            onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                            onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                            onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
 
                     // Short top scrim so header controls stay readable on bright covers
                     Box(
@@ -328,7 +363,7 @@ fun NowPlayingScreen(
             ) {
                 if (isFullBleedMode) {
                     Column(
-                        modifier = Modifier
+                        modifier = topBarRevealModifier
                             .fillMaxWidth()
                             .statusBarsPadding()
                             .padding(top = 4.dp)
@@ -400,7 +435,7 @@ fun NowPlayingScreen(
                 } else if (isLyricsFirstMode) {
                     // Lyrics-First Layout: status-bar-padded solid header + scrollable lyrics card
                     Column(
-                        modifier = Modifier
+                        modifier = topBarRevealModifier
                             .fillMaxWidth()
                             .statusBarsPadding()
                             .padding(top = 4.dp)
@@ -492,7 +527,7 @@ fun NowPlayingScreen(
                     }
                 } else if (isSidePeekMode || isVinylNightMode || isJapanesePosterMode) {
                     Column(
-                        modifier = Modifier
+                        modifier = topBarRevealModifier
                             .fillMaxWidth()
                             .statusBarsPadding()
                             .padding(top = 4.dp)
@@ -564,7 +599,7 @@ fun NowPlayingScreen(
                         val frameShape = RoundedCornerShape(extras.cardRadius)
                         val innerArtHeight = (heroArtHeight - 24.dp).coerceAtLeast(150.dp)
                         Column(
-                            modifier = Modifier
+                            modifier = artworkRevealModifier
                                 .fillMaxWidth(0.82f)
                                 .widthIn(max = 360.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -687,66 +722,74 @@ fun NowPlayingScreen(
                                 .testTag("now_playing_artwork_drag_zone"),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (settings.ambientGlow) {
-                                val glowShape = if (isVinylNightMode) {
-                                    AmbientGlowShape.CIRCLE
-                                } else {
-                                    AmbientGlowShape.ROUNDED_RECT
+                            val artBoxMaxWidth = maxWidth
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(artworkRevealModifier),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (settings.ambientGlow) {
+                                    val glowShape = if (isVinylNightMode) {
+                                        AmbientGlowShape.CIRCLE
+                                    } else {
+                                        AmbientGlowShape.ROUNDED_RECT
+                                    }
+                                    val glowSize = if (isVinylNightMode) {
+                                        minOf(artBoxMaxWidth * 0.80f, heroArtHeight, 360.dp).coerceAtLeast(180.dp)
+                                    } else {
+                                        minOf(artBoxMaxWidth * 0.72f, heroArtHeight, 360.dp).coerceAtLeast(180.dp)
+                                    }
+                                    val glowCornerRadius = if (isVinylNightMode) {
+                                        glowSize / 2
+                                    } else {
+                                        extras.modalRadius
+                                    }
+                                    AmbientWaveGlow(
+                                        enabled = true,
+                                        isPlaying = playbackState.isPlaying,
+                                        isVisible = isVisible,
+                                        shape = glowShape,
+                                        cornerRadius = glowCornerRadius,
+                                        glowColor = ambientGlowColor ?: accent,
+                                        reducedMotion = settings.reducedMotion,
+                                        isLowPerformance = isLowPerformance || !extras.enableComplexAnimations,
+                                        modifier = Modifier.size(glowSize)
+                                    )
                                 }
-                                val glowSize = if (isVinylNightMode) {
-                                    minOf(maxWidth * 0.80f, heroArtHeight, 360.dp).coerceAtLeast(180.dp)
-                                } else {
-                                    minOf(maxWidth * 0.72f, heroArtHeight, 360.dp).coerceAtLeast(180.dp)
-                                }
-                                val glowCornerRadius = if (isVinylNightMode) {
-                                    glowSize / 2
-                                } else {
-                                    extras.modalRadius
-                                }
-                                AmbientWaveGlow(
-                                    enabled = true,
+                                NowPlayingArtworkPager(
+                                    previousTrack = playbackState.previousTrack,
+                                    currentTrack = liveTrack,
+                                    nextTrack = playbackState.nextTrack,
+                                    currentQueueIndex = playbackState.currentIndex,
                                     isPlaying = playbackState.isPlaying,
                                     isVisible = isVisible,
-                                    shape = glowShape,
-                                    cornerRadius = glowCornerRadius,
-                                    glowColor = ambientGlowColor ?: accent,
+                                    playerLayout = settings.playerLayout,
+                                    artworkRotation = false,
                                     reducedMotion = settings.reducedMotion,
-                                    isLowPerformance = isLowPerformance || !extras.enableComplexAnimations,
-                                    modifier = Modifier.size(glowSize)
+                                    isLowPerformance = isLowPerformance,
+                                    enableBlur = perfTier.enableBlur,
+                                    maxArtworkPx = perfTier.maxArtworkPx,
+                                    maxArtHeightDp = heroArtHeight,
+                                    immersiveHero = false,
+                                    parallaxEnabled = false,
+                                    parallaxOffsetPx = { 0f },
+                                    onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                    onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                                    onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                    onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                    modifier = Modifier.fillMaxWidth()
                                 )
-                            }
-                            NowPlayingArtworkPager(
-                                previousTrack = playbackState.previousTrack,
-                                currentTrack = liveTrack,
-                                nextTrack = playbackState.nextTrack,
-                                currentQueueIndex = playbackState.currentIndex,
-                                isPlaying = playbackState.isPlaying,
-                                isVisible = isVisible,
-                                playerLayout = settings.playerLayout,
-                                artworkRotation = false,
-                                reducedMotion = settings.reducedMotion,
-                                isLowPerformance = isLowPerformance,
-                                enableBlur = perfTier.enableBlur,
-                                maxArtworkPx = perfTier.maxArtworkPx,
-                                maxArtHeightDp = heroArtHeight,
-                                immersiveHero = false,
-                                parallaxEnabled = false,
-                                parallaxOffsetPx = { 0f },
-                                onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                                onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
-                                onSwipeToNext = { viewModel.playback.skipToNextTrack() },
-                                onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            if (isVinylNightMode) {
-                                VinylTonearm(
-                                    isPlaying = playbackState.isPlaying,
-                                    reducedMotion = settings.reducedMotion,
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(end = 20.dp)
-                                        .size(width = 112.dp, height = 140.dp)
-                                )
+                                if (isVinylNightMode) {
+                                    VinylTonearm(
+                                        isPlaying = playbackState.isPlaying,
+                                        reducedMotion = settings.reducedMotion,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(end = 20.dp)
+                                            .size(width = 112.dp, height = 140.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -759,29 +802,31 @@ fun NowPlayingScreen(
                             .then(artworkDragModifier)
                             .testTag("now_playing_artwork_drag_zone")
                     ) {
-                        NowPlayingArtworkPager(
-                            previousTrack = playbackState.previousTrack,
-                            currentTrack = liveTrack,
-                            nextTrack = playbackState.nextTrack,
-                            currentQueueIndex = playbackState.currentIndex,
-                            isPlaying = playbackState.isPlaying,
-                            isVisible = isVisible,
-                            playerLayout = settings.playerLayout,
-                            artworkRotation = settings.artworkRotation,
-                            reducedMotion = settings.reducedMotion,
-                            isLowPerformance = isLowPerformance,
-                            enableBlur = perfTier.enableBlur,
-                            maxArtworkPx = perfTier.maxArtworkPx,
-                            maxArtHeightDp = heroArtHeight,
-                            immersiveHero = true,
-                            parallaxEnabled = settings.artworkParallax,
-                            parallaxOffsetPx = { scrollState.value.toFloat() },
-                            onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                            onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
-                            onSwipeToNext = { viewModel.playback.skipToNextTrack() },
-                            onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        Box(modifier = Modifier.fillMaxSize().then(artworkRevealModifier)) {
+                            NowPlayingArtworkPager(
+                                previousTrack = playbackState.previousTrack,
+                                currentTrack = liveTrack,
+                                nextTrack = playbackState.nextTrack,
+                                currentQueueIndex = playbackState.currentIndex,
+                                isPlaying = playbackState.isPlaying,
+                                isVisible = isVisible,
+                                playerLayout = settings.playerLayout,
+                                artworkRotation = settings.artworkRotation,
+                                reducedMotion = settings.reducedMotion,
+                                isLowPerformance = isLowPerformance,
+                                enableBlur = perfTier.enableBlur,
+                                maxArtworkPx = perfTier.maxArtworkPx,
+                                maxArtHeightDp = heroArtHeight,
+                                immersiveHero = true,
+                                parallaxEnabled = settings.artworkParallax,
+                                parallaxOffsetPx = { scrollState.value.toFloat() },
+                                onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                                onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
 
                         Box(
                             modifier = Modifier
@@ -816,6 +861,7 @@ fun NowPlayingScreen(
                         Column(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
+                                .then(topBarRevealModifier)
                                 .fillMaxWidth()
                                 .statusBarsPadding()
                                 .padding(top = 4.dp)
@@ -929,7 +975,7 @@ fun NowPlayingScreen(
                     Spacer(modifier = Modifier.height(sectionGap))
 
                     Row(
-                        modifier = contentWidthModifier,
+                        modifier = titleRevealModifier.then(contentWidthModifier),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -980,23 +1026,25 @@ fun NowPlayingScreen(
 
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
 
-                WavyProgressSection(
-                    positionMsFlow = viewModel.playbackPositionMs,
-                    durationMs = resolvedDurationMs,
-                    isPlaying = playbackState.isPlaying,
-                    isVisible = isVisible,
-                    reducedMotion = settings.reducedMotion,
-                    isLowPerformance = isLowPerformance,
-                    onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
-                    modifier = contentWidthModifier,
-                    trackColorOverride = bodyTrackColorOverride,
-                    labelColorOverride = bodyLabelColorOverride
-                )
+                Box(modifier = progressRevealModifier) {
+                    WavyProgressSection(
+                        positionMsFlow = viewModel.playbackPositionMs,
+                        durationMs = resolvedDurationMs,
+                        isPlaying = playbackState.isPlaying,
+                        isVisible = isVisible,
+                        reducedMotion = settings.reducedMotion,
+                        isLowPerformance = isLowPerformance,
+                        onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
+                        modifier = contentWidthModifier,
+                        trackColorOverride = bodyTrackColorOverride,
+                        labelColorOverride = bodyLabelColorOverride
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(sectionGap))
 
                 Row(
-                    modifier = contentWidthModifier,
+                    modifier = controlRevealModifier.then(contentWidthModifier),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1054,7 +1102,7 @@ fun NowPlayingScreen(
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 8.dp else 16.dp))
 
                 Row(
-                    modifier = contentWidthModifier,
+                    modifier = controlRevealModifier.then(contentWidthModifier),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1111,7 +1159,7 @@ fun NowPlayingScreen(
                         .padding(vertical = 8.dp)
                 }
                 Row(
-                    modifier = actionBarModifier,
+                    modifier = bottomActionsRevealModifier.then(actionBarModifier),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     val queueInteractionSource = remember { MutableInteractionSource() }
