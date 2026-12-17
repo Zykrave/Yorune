@@ -598,6 +598,52 @@ fun Modifier.yoruneItemEntrance(
 }
 
 /**
+ * One-time opening progress `[0f..1f]` keyed by [listKey] (survives tab switches and rotation via
+ * [rememberSaveable]). Waits until [hasItems] is true before playing once, and snaps cleanly to
+ * `1f` on cancellation. Zero [LaunchedEffect] or [Animatable] work when [enabled] is false or after playback.
+ */
+@Composable
+fun rememberYoruneOpeningProgress(
+    listKey: Any,
+    enabled: Boolean,
+    hasItems: Boolean = true
+): () -> Float {
+    if (!enabled) {
+        return { 1f }
+    }
+    val extras = LocalYoruneExtras.current
+    var played by rememberSaveable(listKey) { mutableStateOf(false) }
+    val allowOpening = remember(listKey, enabled) { !played }
+    if (!allowOpening) {
+        return { 1f }
+    }
+
+    val progress = remember(listKey, enabled) { Animatable(0f) }
+    if (hasItems) {
+        LaunchedEffect(listKey, enabled) {
+            played = true
+            try {
+                val durationMs = (700 / CreamInkMotion.clampedSpeed(extras.animationSpeed))
+                    .roundToInt()
+                    .coerceIn(200, 1400)
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = durationMs,
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            } finally {
+                withContext(NonCancellable) {
+                    progress.snapTo(1f)
+                }
+            }
+        }
+    }
+    return { progress.value }
+}
+
+/**
  * Subtle spring press-scale modifier driven by [InteractionSource] and read strictly inside
  * [graphicsLayer] so pressing never triggers recomposition. Disabled when Reduced Motion,
  * Complex Animations off, or Low Performance mode is active.

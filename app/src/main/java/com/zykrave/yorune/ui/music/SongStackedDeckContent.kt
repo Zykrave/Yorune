@@ -1,6 +1,7 @@
 package com.zykrave.yorune.ui.music
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -57,7 +58,9 @@ import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.rememberYoruneOpeningProgress
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yorunePlayerReveal
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import kotlinx.coroutines.launch
 
@@ -71,8 +74,17 @@ fun SongStackedDeckContent(
     bottomPadding: PaddingValues,
     topPadding: Dp = 0.dp,
     emptyMessage: String = "No songs yet",
-    onPickSafFolder: (() -> Unit)? = null
+    onPickSafFolder: (() -> Unit)? = null,
+    openingKey: Any = "stackeddeck"
 ) {
+    val extras = LocalYoruneExtras.current
+    val entranceOn = extras.motionItemEntranceOn
+    val openingProgress = rememberYoruneOpeningProgress(
+        listKey = openingKey,
+        enabled = entranceOn,
+        hasItems = tracks.isNotEmpty()
+    )
+
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
             CreamInkEmptyState(
@@ -85,7 +97,6 @@ fun SongStackedDeckContent(
     }
 
     val colors = LocalYoruneColors.current
-    val extras = LocalYoruneExtras.current
     val density = LocalDensity.current
     val coroutineScope = rememberCoroutineScope()
     val cardShape = RoundedCornerShape(extras.cardRadius)
@@ -176,30 +187,67 @@ fun SongStackedDeckContent(
                         val cardModifier = Modifier
                             .size(deckSize)
                             .graphicsLayer {
-                                when (depth) {
-                                    0 -> {
-                                        translationX = dragX.value
-                                        translationY = dragY.value
-                                        alpha = topAlpha.value
-                                        if (allowComplex && coverWidthPx > 0f) {
-                                            rotationZ = (dragX.value / coverWidthPx) * 14f
+                                val openP = if (entranceOn) openingProgress() else 1f
+                                if (openP < 1f) {
+                                    val topOpen = FastOutSlowInEasing.transform((openP / 0.55f).coerceIn(0f, 1f))
+                                    val topOpenScale = 0.92f + 0.08f * topOpen
+                                    val fanOpen = FastOutSlowInEasing.transform(((openP - 0.20f) / 0.65f).coerceIn(0f, 1f))
+                                    when (depth) {
+                                        0 -> {
+                                            translationX = dragX.value
+                                            translationY = dragY.value
+                                            scaleX = topOpenScale
+                                            scaleY = topOpenScale
+                                            alpha = topAlpha.value * topOpen
+                                            if (allowComplex && coverWidthPx > 0f) {
+                                                rotationZ = (dragX.value / coverWidthPx) * 14f
+                                            }
+                                        }
+                                        1 -> {
+                                            val s = topOpenScale + (0.92f - topOpenScale) * fanOpen
+                                            scaleX = s
+                                            scaleY = s
+                                            alpha = (0.70f + (0.85f - 0.70f) * fanOpen) * topOpen
+                                            translationX = 10.dp.toPx() * fanOpen
+                                            translationY = 9.dp.toPx() * fanOpen
+                                            if (allowComplex) rotationZ = 4f * fanOpen
+                                        }
+                                        else -> {
+                                            val s = topOpenScale + (0.84f - topOpenScale) * fanOpen
+                                            scaleX = s
+                                            scaleY = s
+                                            alpha = (0.45f + (0.60f - 0.45f) * fanOpen) * topOpen
+                                            translationX = (-10).dp.toPx() * fanOpen
+                                            translationY = 18.dp.toPx() * fanOpen
+                                            if (allowComplex) rotationZ = -4f * fanOpen
                                         }
                                     }
-                                    1 -> {
-                                        scaleX = 0.92f
-                                        scaleY = 0.92f
-                                        alpha = 0.85f
-                                        translationX = 10.dp.toPx()
-                                        translationY = 9.dp.toPx()
-                                        if (allowComplex) rotationZ = 4f
-                                    }
-                                    else -> {
-                                        scaleX = 0.84f
-                                        scaleY = 0.84f
-                                        alpha = 0.60f
-                                        translationX = (-10).dp.toPx()
-                                        translationY = 18.dp.toPx()
-                                        if (allowComplex) rotationZ = -4f
+                                } else {
+                                    when (depth) {
+                                        0 -> {
+                                            translationX = dragX.value
+                                            translationY = dragY.value
+                                            alpha = topAlpha.value
+                                            if (allowComplex && coverWidthPx > 0f) {
+                                                rotationZ = (dragX.value / coverWidthPx) * 14f
+                                            }
+                                        }
+                                        1 -> {
+                                            scaleX = 0.92f
+                                            scaleY = 0.92f
+                                            alpha = 0.85f
+                                            translationX = 10.dp.toPx()
+                                            translationY = 9.dp.toPx()
+                                            if (allowComplex) rotationZ = 4f
+                                        }
+                                        else -> {
+                                            scaleX = 0.84f
+                                            scaleY = 0.84f
+                                            alpha = 0.60f
+                                            translationX = (-10).dp.toPx()
+                                            translationY = 18.dp.toPx()
+                                            if (allowComplex) rotationZ = -4f
+                                        }
                                     }
                                 }
                             }
@@ -277,7 +325,18 @@ fun SongStackedDeckContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Column(
-            modifier = Modifier
+            modifier = (
+                if (entranceOn) {
+                    Modifier.yorunePlayerReveal(
+                        progress = openingProgress,
+                        start = 0.40f,
+                        end = 0.85f,
+                        rise = 14.dp
+                    )
+                } else {
+                    Modifier
+                }
+                )
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -318,6 +377,16 @@ fun SongStackedDeckContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(
+            modifier = if (entranceOn) {
+                Modifier.yorunePlayerReveal(
+                    progress = openingProgress,
+                    start = 0.55f,
+                    end = 0.98f,
+                    rise = 12.dp
+                )
+            } else {
+                Modifier
+            },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {

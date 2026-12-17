@@ -590,7 +590,8 @@ fun MusicLibraryScreen(
                                 onMenuClick = { contextTrack = it },
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
-                                onPickSafFolder = onPickSafFolder
+                                onPickSafFolder = onPickSafFolder,
+                                openingKey = "coverflow_${activeCategory.name}"
                             )
                             SongViewStyle.STACKED_DECK -> SongStackedDeckContent(
                                 tracks = list,
@@ -606,7 +607,8 @@ fun MusicLibraryScreen(
                                 onMenuClick = { contextTrack = it },
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
-                                onPickSafFolder = onPickSafFolder
+                                onPickSafFolder = onPickSafFolder,
+                                openingKey = "stackeddeck_${activeCategory.name}"
                             )
                             SongViewStyle.LIST -> TrackListContent(
                                 tracks = list,

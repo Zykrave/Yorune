@@ -46,6 +46,8 @@ import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.rememberYoruneOpeningProgress
+import com.zykrave.yorune.ui.theme.yorunePlayerReveal
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -59,8 +61,17 @@ fun SongCoverFlowContent(
     bottomPadding: PaddingValues,
     topPadding: Dp = 0.dp,
     emptyMessage: String = "No songs yet",
-    onPickSafFolder: (() -> Unit)? = null
+    onPickSafFolder: (() -> Unit)? = null,
+    openingKey: Any = "coverflow"
 ) {
+    val extras = LocalYoruneExtras.current
+    val entranceOn = extras.motionItemEntranceOn
+    val openingProgress = rememberYoruneOpeningProgress(
+        listKey = openingKey,
+        enabled = entranceOn,
+        hasItems = tracks.isNotEmpty()
+    )
+
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
             CreamInkEmptyState(
@@ -73,7 +84,6 @@ fun SongCoverFlowContent(
     }
 
     val colors = LocalYoruneColors.current
-    val extras = LocalYoruneExtras.current
     val coroutineScope = rememberCoroutineScope()
     val cardShape = RoundedCornerShape(extras.cardRadius)
     val decodePx = 400.coerceAtMost(extras.maxArtworkPx)
@@ -109,7 +119,19 @@ fun SongCoverFlowContent(
         Spacer(modifier = Modifier.weight(0.35f))
 
         BoxWithConstraints(
-            modifier = Modifier
+            modifier = (
+                if (entranceOn) {
+                    Modifier.yorunePlayerReveal(
+                        progress = openingProgress,
+                        start = 0.00f,
+                        end = 0.60f,
+                        rise = 0.dp,
+                        startScale = 0.92f
+                    )
+                } else {
+                    Modifier
+                }
+                )
                 .fillMaxWidth()
                 .weight(2.2f),
             contentAlignment = Alignment.Center
@@ -186,7 +208,18 @@ fun SongCoverFlowContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Column(
-            modifier = Modifier
+            modifier = (
+                if (entranceOn) {
+                    Modifier.yorunePlayerReveal(
+                        progress = openingProgress,
+                        start = 0.35f,
+                        end = 0.80f,
+                        rise = 14.dp
+                    )
+                } else {
+                    Modifier
+                }
+                )
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -227,6 +260,16 @@ fun SongCoverFlowContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(
+            modifier = if (entranceOn) {
+                Modifier.yorunePlayerReveal(
+                    progress = openingProgress,
+                    start = 0.50f,
+                    end = 0.95f,
+                    rise = 12.dp
+                )
+            } else {
+                Modifier
+            },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
