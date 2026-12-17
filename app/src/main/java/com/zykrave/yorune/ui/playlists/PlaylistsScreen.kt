@@ -169,17 +169,22 @@ fun PlaylistsScreen(
         navBarVisibility = navBarVisibility
     )
 
+    val enhancedTransitions = rootExtras.motionScreenTransitionsOn
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = opened,
             contentKey = { it?.id ?: -1L },
             transitionSpec = {
                 val isForward = targetState != null
-                CreamInkMotion.drillInTransform(
-                    isForward = isForward,
-                    animationSpeed = rootExtras.animationSpeed,
-                    reducedMotion = rootExtras.reducedMotion
-                )
+                if (enhancedTransitions) {
+                    CreamInkMotion.drillInTransformSoft(rootExtras.animationSpeed)
+                } else {
+                    CreamInkMotion.drillInTransform(
+                        isForward = isForward,
+                        animationSpeed = rootExtras.animationSpeed,
+                        reducedMotion = rootExtras.reducedMotion
+                    )
+                }
             },
             label = "playlists_detail_transition",
             modifier = Modifier.fillMaxSize()

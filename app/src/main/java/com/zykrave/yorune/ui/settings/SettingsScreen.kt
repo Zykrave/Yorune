@@ -214,6 +214,7 @@ fun SettingsScreen(
         pendingTargetAnchor = null
     }
 
+    val enhancedTransitions = extras.motionScreenTransitionsOn
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -223,11 +224,19 @@ fun SettingsScreen(
         AnimatedContent(
             targetState = activeSection,
             transitionSpec = {
-                CreamInkMotion.drillInTransform(
-                    isForward = targetState != null,
-                    animationSpeed = extras.animationSpeed,
-                    reducedMotion = extras.reducedMotion
-                )
+                val isForward = targetState != null
+                if (enhancedTransitions) {
+                    CreamInkMotion.drillInTransformEnhanced(
+                        isForward = isForward,
+                        animationSpeed = extras.animationSpeed
+                    )
+                } else {
+                    CreamInkMotion.drillInTransform(
+                        isForward = isForward,
+                        animationSpeed = extras.animationSpeed,
+                        reducedMotion = extras.reducedMotion
+                    )
+                }
             },
             label = "settings_hub_subscreen_transition"
         ) { section ->

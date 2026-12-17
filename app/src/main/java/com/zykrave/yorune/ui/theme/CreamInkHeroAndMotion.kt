@@ -25,6 +25,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -72,6 +74,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -287,6 +290,102 @@ object CreamInkMotion {
             animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
             targetOffsetX = { (-it * 0.05f * sign).roundToInt() }
         ))
+    }
+
+    fun overlayEnterEnhanced(animationSpeed: Float): EnterTransition {
+        return fadeIn(animationSpec = fadeTween(animationSpeed, baseMs = 220)) +
+            scaleIn(
+                initialScale = 0.94f,
+                transformOrigin = TransformOrigin.Center,
+                animationSpec = screenSpring(animationSpeed)
+            ) +
+            slideInVertically(
+                animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+                initialOffsetY = { (it * 0.05f).roundToInt() }
+            )
+    }
+
+    fun overlayExitEnhanced(animationSpeed: Float): ExitTransition {
+        val exitMs = scaledDurationMs(160, animationSpeed)
+        return fadeOut(animationSpec = tween(durationMillis = exitMs)) +
+            scaleOut(
+                targetScale = 0.97f,
+                transformOrigin = TransformOrigin.Center,
+                animationSpec = tween(durationMillis = exitMs, easing = FastOutSlowInEasing)
+            )
+    }
+
+    fun tabTransformEnhanced(directionSign: Int, animationSpeed: Float): ContentTransform {
+        val delayMs = (60 / clampedSpeed(animationSpeed)).roundToInt().coerceIn(20, 150)
+        val enterFade = fadeIn(
+            animationSpec = tween(
+                durationMillis = scaledDurationMs(220, animationSpeed),
+                delayMillis = delayMs
+            )
+        )
+        val enterScale = scaleIn(
+            initialScale = 0.96f,
+            transformOrigin = TransformOrigin.Center,
+            animationSpec = screenSpring(animationSpeed)
+        )
+        val enter = if (directionSign == 0) {
+            enterFade + enterScale
+        } else {
+            enterFade + enterScale + slideInHorizontally(
+                animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+                initialOffsetX = { (it * 0.06f * directionSign).roundToInt() }
+            )
+        }
+        val exit = fadeOut(animationSpec = fadeTween(animationSpeed, baseMs = 120))
+        return ContentTransform(
+            targetContentEnter = enter,
+            initialContentExit = exit,
+            sizeTransform = null
+        )
+    }
+
+    fun drillInTransformEnhanced(
+        isForward: Boolean,
+        animationSpeed: Float
+    ): ContentTransform {
+        val sign = if (isForward) 1 else -1
+        val enterScaleStart = if (isForward) 0.97f else 0.98f
+        val exitScaleEnd = if (isForward) 0.98f else 0.97f
+        val enter = fadeIn(animationSpec = fadeTween(animationSpeed, baseMs = 240)) +
+            scaleIn(
+                initialScale = enterScaleStart,
+                transformOrigin = TransformOrigin.Center,
+                animationSpec = screenSpring(animationSpeed)
+            ) +
+            slideInHorizontally(
+                animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+                initialOffsetX = { (it * 0.12f * sign).roundToInt() }
+            )
+        val exit = fadeOut(animationSpec = fadeTween(animationSpeed, baseMs = 180)) +
+            scaleOut(
+                targetScale = exitScaleEnd,
+                transformOrigin = TransformOrigin.Center,
+                animationSpec = screenSpring(animationSpeed)
+            ) +
+            slideOutHorizontally(
+                animationSpec = screenSpring(animationSpeed, visibilityThreshold = IntOffset.VisibilityThreshold),
+                targetOffsetX = { (-it * 0.06f * sign).roundToInt() }
+            )
+        return ContentTransform(
+            targetContentEnter = enter,
+            initialContentExit = exit,
+            sizeTransform = null
+        )
+    }
+
+    fun drillInTransformSoft(animationSpeed: Float): ContentTransform {
+        val enterFade = fadeIn(animationSpec = fadeTween(animationSpeed, baseMs = 260))
+        val exitFade = fadeOut(animationSpec = fadeTween(animationSpeed, baseMs = 220))
+        return ContentTransform(
+            targetContentEnter = enterFade,
+            initialContentExit = exitFade,
+            sizeTransform = null
+        )
     }
 }
 

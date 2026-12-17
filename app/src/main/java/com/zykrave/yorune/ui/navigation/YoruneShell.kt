@@ -440,6 +440,7 @@ fun YoruneShell(
                     ) {
                         YoruneTabHost(
                             selectedTab = selectedTab,
+                            tabOrder = visibleTabs,
                             viewModel = viewModel,
                             hasMediaPermission = hasMediaPerm,
                             onRequestMediaPermission = { mediaPermLauncher.launch(requiredMediaPermissions()) },
@@ -531,6 +532,7 @@ fun YoruneShell(
                 ) {
                     YoruneTabHost(
                         selectedTab = selectedTab,
+                        tabOrder = visibleTabs,
                         viewModel = viewModel,
                         hasMediaPermission = hasMediaPerm,
                         onRequestMediaPermission = { mediaPermLauncher.launch(requiredMediaPermissions()) },
@@ -598,8 +600,17 @@ fun YoruneShell(
             }
 
             // Full-Screen Overlays (consistent motion specs scaled by animationSpeed, simple fade in Reduced Motion)
-            val overlayEnter = CreamInkMotion.overlayEnter(settings.animationSpeed, reducedMotion)
-            val overlayExit = CreamInkMotion.overlayExit(settings.animationSpeed, reducedMotion)
+            val enhancedTransitions = LocalYoruneExtras.current.motionScreenTransitionsOn
+            val overlayEnter = if (enhancedTransitions) {
+                CreamInkMotion.overlayEnterEnhanced(settings.animationSpeed)
+            } else {
+                CreamInkMotion.overlayEnter(settings.animationSpeed, reducedMotion)
+            }
+            val overlayExit = if (enhancedTransitions) {
+                CreamInkMotion.overlayExitEnhanced(settings.animationSpeed)
+            } else {
+                CreamInkMotion.overlayExit(settings.animationSpeed, reducedMotion)
+            }
 
             AnimatedVisibility(
                 visible = showSettings,
@@ -831,16 +842,30 @@ private fun YoruneTabHost(
     onSelectTab: (NavTab) -> Unit,
     onOpenStats: () -> Unit,
     onOpenFileManager: () -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    tabOrder: List<NavTab> = NavTab.entries
 ) {
     val extras = LocalYoruneExtras.current
+    val enhancedTransitions = extras.motionScreenTransitionsOn
     val saveableStateHolder = rememberSaveableStateHolder()
 
     // SaveableStateProvider preserves scroll positions and tab sub-states across tab switches
     // while AnimatedContent keeps inactive tabs from collecting flows and smoothly crossfades.
     AnimatedContent(
         targetState = selectedTab,
-        transitionSpec = { CreamInkMotion.tabTransform(extras.animationSpeed) },
+        transitionSpec = {
+            if (enhancedTransitions) {
+                val oldIdx = tabOrder.indexOf(initialState).let { if (it >= 0) it else initialState.ordinal }
+                val newIdx = tabOrder.indexOf(targetState).let { if (it >= 0) it else targetState.ordinal }
+                val directionSign = newIdx.compareTo(oldIdx)
+                CreamInkMotion.tabTransformEnhanced(
+                    directionSign = directionSign,
+                    animationSpeed = extras.animationSpeed
+                )
+            } else {
+                CreamInkMotion.tabTransform(extras.animationSpeed)
+            }
+        },
         label = "yorune_tab_host"
     ) { tab ->
         saveableStateHolder.SaveableStateProvider(key = tab.route) {

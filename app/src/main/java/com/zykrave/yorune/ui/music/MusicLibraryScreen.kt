@@ -235,6 +235,7 @@ fun MusicLibraryScreen(
         else -> MusicDrillDestination.Library
     }
 
+    val enhancedTransitions = rootExtras.motionScreenTransitionsOn
     SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = destination,
@@ -250,11 +251,27 @@ fun MusicLibraryScreen(
             transitionSpec = {
                 val isForward = initialState == MusicDrillDestination.Library ||
                     (initialState is MusicDrillDestination.Artist && targetState is MusicDrillDestination.Album)
-                CreamInkMotion.drillInTransform(
-                    isForward = isForward,
-                    animationSpeed = rootExtras.animationSpeed,
-                    reducedMotion = rootExtras.reducedMotion
-                )
+                if (enhancedTransitions) {
+                    val usesSharedElement =
+                        initialState is MusicDrillDestination.Album ||
+                            targetState is MusicDrillDestination.Album ||
+                            initialState is MusicDrillDestination.Artist ||
+                            targetState is MusicDrillDestination.Artist
+                    if (usesSharedElement) {
+                        CreamInkMotion.drillInTransformSoft(rootExtras.animationSpeed)
+                    } else {
+                        CreamInkMotion.drillInTransformEnhanced(
+                            isForward = isForward,
+                            animationSpeed = rootExtras.animationSpeed
+                        )
+                    }
+                } else {
+                    CreamInkMotion.drillInTransform(
+                        isForward = isForward,
+                        animationSpeed = rootExtras.animationSpeed,
+                        reducedMotion = rootExtras.reducedMotion
+                    )
+                }
             },
             label = "music_drill_transition",
             modifier = Modifier.fillMaxSize()
