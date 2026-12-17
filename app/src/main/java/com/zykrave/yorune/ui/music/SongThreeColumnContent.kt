@@ -70,7 +70,10 @@ fun SongThreeColumnContent(
     emptyMessage: String = "No songs yet",
     onPickSafFolder: (() -> Unit)? = null,
     entranceListKey: Any = "song_three_col",
-    edgeFade: Boolean = false
+    edgeFade: Boolean = false,
+    followPlayingSong: Boolean = false,
+    followListKey: Any = entranceListKey,
+    userBusyPaused: Boolean = false
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
@@ -88,6 +91,17 @@ fun SongThreeColumnContent(
     val navBarVisibility = LocalNavBarVisibility.current
     val cardShape = RoundedCornerShape(extras.cardRadius)
     val decodePx = 220.coerceAtMost(extras.maxArtworkPx)
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 } }
+    }
+    val followAdapter = rememberFollowScrollAdapter(gridState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingTargetIndex,
+        listKey = followListKey,
+        enabled = followPlayingSong,
+        userBusyPaused = userBusyPaused
+    )
     val entranceState = rememberYoruneItemEntranceState(
         listKey = entranceListKey,
         isScrolling = { gridState.isScrollInProgress }
@@ -95,7 +109,8 @@ fun SongThreeColumnContent(
 
     BindNavBarToLazyGrid(state = gridState, navBarVisibility = navBarVisibility)
 
-    LazyVerticalGrid(
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
         state = gridState,
         columns = GridCells.Fixed(3),
         contentPadding = PaddingValues(
@@ -230,5 +245,12 @@ fun SongThreeColumnContent(
                 }
             }
         }
+        }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingTargetIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }

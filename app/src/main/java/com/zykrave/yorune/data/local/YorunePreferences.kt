@@ -153,6 +153,7 @@ data class YoruneSettings(
     val miniPlayerLiquidFill: Boolean = true,
     val hideNavBarOnScroll: Boolean = true,
     val songViewStyle: SongViewStyle = SongViewStyle.LIST,
+    val followPlayingSong: Boolean = true,
 
     // Music Playback & Now Playing
     val zeroVolumeAutoPause: Boolean = true,
@@ -279,6 +280,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val MINI_LIQUID = booleanPreferencesKey("mini_liquid")
         val HIDE_NAV_ON_SCROLL = booleanPreferencesKey("hide_nav_on_scroll")
         val SONG_VIEW_STYLE = stringPreferencesKey("song_view_style")
+        val FOLLOW_PLAYING_SONG = booleanPreferencesKey("follow_playing_song")
 
         val ZERO_VOLUME = booleanPreferencesKey("zero_volume")
         val HEADPHONE_PAUSE = booleanPreferencesKey("headphone_pause")
@@ -370,6 +372,7 @@ class YorunePreferencesRepository(private val context: Context) {
             miniPlayerLiquidFill = p[Keys.MINI_LIQUID] ?: true,
             hideNavBarOnScroll = p[Keys.HIDE_NAV_ON_SCROLL] ?: true,
             songViewStyle = SongViewStyle.fromStored(p[Keys.SONG_VIEW_STYLE]),
+            followPlayingSong = p[Keys.FOLLOW_PLAYING_SONG] ?: true,
             zeroVolumeAutoPause = p[Keys.ZERO_VOLUME] ?: true,
             pauseOnHeadphoneDisconnect = p[Keys.HEADPHONE_PAUSE] ?: true,
             autoResumeOnBluetoothReconnect = p[Keys.BT_AUTO_RESUME] ?: false,
@@ -466,6 +469,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.MINI_LIQUID] = s.miniPlayerLiquidFill
             p[Keys.HIDE_NAV_ON_SCROLL] = s.hideNavBarOnScroll
             p[Keys.SONG_VIEW_STYLE] = (if (s.songViewStyle.isAvailable) s.songViewStyle else SongViewStyle.LIST).name
+            p[Keys.FOLLOW_PLAYING_SONG] = s.followPlayingSong
             p[Keys.ZERO_VOLUME] = s.zeroVolumeAutoPause
             p[Keys.HEADPHONE_PAUSE] = s.pauseOnHeadphoneDisconnect
             p[Keys.BT_AUTO_RESUME] = s.autoResumeOnBluetoothReconnect
@@ -549,6 +553,7 @@ class YorunePreferencesRepository(private val context: Context) {
                 customBackgroundUri = "",
                 playerLayout = PlayerLayoutStyle.CREAM_BALANCED,
                 songViewStyle = SongViewStyle.LIST,
+                followPlayingSong = true,
                 artworkRotation = false,
                 artworkParallax = true,
                 ambientGlow = false

@@ -182,6 +182,12 @@ fun SearchScreen(
             listKey = "search_${scope.name}_${if (query.isBlank()) "history" else "results"}",
             isScrolling = { resultsListState.isScrollInProgress }
         )
+        val visibleAudio = remember(results) {
+            if (results.audioTracks.isNotEmpty()) results.audioTracks.take(40) else emptyList()
+        }
+        val visibleVideos = remember(results) {
+            if (results.videos.isNotEmpty()) results.videos.take(30) else emptyList()
+        }
 
         LazyColumn(
             state = resultsListState,
@@ -226,8 +232,6 @@ fun SearchScreen(
                 }
             }
 
-            val visibleAudio = if (results.audioTracks.isNotEmpty()) results.audioTracks.take(40) else emptyList()
-            val visibleVideos = if (results.videos.isNotEmpty()) results.videos.take(30) else emptyList()
             if (visibleAudio.isNotEmpty()) {
                 item(key = "music_results_header", contentType = "section_header") {
                     Text(

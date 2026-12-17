@@ -143,6 +143,7 @@ import com.zykrave.yorune.ui.theme.yoruneSwitchColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import kotlinx.coroutines.delay
 
+@OptIn(UnstableApi::class)
 internal enum class VideoAspectMode(val label: String, val resizeMode: Int) {
     FIT("Fit", AspectRatioFrameLayout.RESIZE_MODE_FIT),
     FILL("Fill", AspectRatioFrameLayout.RESIZE_MODE_FILL),

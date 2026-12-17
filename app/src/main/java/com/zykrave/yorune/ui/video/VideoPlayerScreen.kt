@@ -355,7 +355,7 @@ fun VideoPlayerScreen(
                         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                     }
                 }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            } else {
                 if (win.attributes.layoutInDisplayCutoutMode != WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES) {
                     win.attributes = win.attributes.apply {
                         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -628,7 +628,7 @@ fun VideoPlayerScreen(
     }
 
     fun enterPipModeNow() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity == null) return
+        if (activity == null) return
         val params = buildVideoPipParams(
             context = context,
             isPlaying = isPlaying,
@@ -1219,7 +1219,7 @@ fun VideoPlayerScreen(
         audioOnlyMode,
         isInPipMode
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activity != null) {
+        if (activity != null) {
             val params = buildVideoPipParams(
                 context = context,
                 isPlaying = isPlaying,

@@ -117,7 +117,6 @@ import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkCard
-import com.zykrave.yorune.ui.theme.CreamInkToast
 import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
@@ -317,7 +316,8 @@ fun MusicLibraryScreen(
                             viewModel.playback.playTrackList(albumTracks, idx)
                         },
                         onTrackMenu = { contextTrack = it },
-                        bottomPadding = bottomPadding
+                        bottomPadding = bottomPadding,
+                        followPlayingSong = settings.followPlayingSong
                     )
                 }
 
@@ -362,7 +362,8 @@ fun MusicLibraryScreen(
                             viewModel.playback.playTrackList(artistTracks, idx)
                         },
                         onTrackMenu = { contextTrack = it },
-                        bottomPadding = bottomPadding
+                        bottomPadding = bottomPadding,
+                        followPlayingSong = settings.followPlayingSong
                     )
                 }
 
@@ -449,7 +450,10 @@ fun MusicLibraryScreen(
                             bottomPadding = bottomPadding,
                             listState = subListState,
                             entranceListKey = genreName?.let { "music_genre_$it" } ?: "music_folder_${folderPath.orEmpty()}",
-                            edgeFade = true
+                            edgeFade = true,
+                            followPlayingSong = settings.followPlayingSong,
+                            followListKey = genreName?.let { "follow_genre_$it" } ?: "follow_folder_${folderPath.orEmpty()}",
+                            userBusyPaused = selectedUris.isNotEmpty() || contextTrack != null
                         )
                     }
                 }
@@ -537,6 +541,14 @@ fun MusicLibraryScreen(
                         }
                     } else {
                         val songEntranceKey = "songs_${activeCategory.name}_${songViewStyle.name}"
+                        val songFollowKey = "follow_${activeCategory.name}_${songViewStyle.name}"
+                        val isFollowPaused = selectedUris.isNotEmpty() ||
+                            contextTrack != null ||
+                            showViewStyleSheet ||
+                            metadataTrack != null ||
+                            fileInfoTrack != null ||
+                            addToPlaylistTargets != null ||
+                            deleteConfirmTrack != null
                         when (songViewStyle) {
                             SongViewStyle.GRID -> SongGridContent(
                                 tracks = list,
@@ -545,7 +557,11 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 onTrackClick = { idx -> viewModel.playback.playTrackList(list, idx) },
                                 entranceListKey = songEntranceKey,
-                                edgeFade = true
+                                edgeFade = true,
+                                playingUri = playbackState.currentTrack?.uri,
+                                followPlayingSong = settings.followPlayingSong,
+                                followListKey = songFollowKey,
+                                userBusyPaused = isFollowPaused
                             )
                             SongViewStyle.THREE_COLUMN -> SongThreeColumnContent(
                                 tracks = list,
@@ -562,7 +578,10 @@ fun MusicLibraryScreen(
                                 gridState = songsGridState,
                                 onPickSafFolder = onPickSafFolder,
                                 entranceListKey = songEntranceKey,
-                                edgeFade = true
+                                edgeFade = true,
+                                followPlayingSong = settings.followPlayingSong,
+                                followListKey = songFollowKey,
+                                userBusyPaused = isFollowPaused
                             )
                             SongViewStyle.MOSAIC -> SongMosaicContent(
                                 tracks = list,
@@ -579,7 +598,10 @@ fun MusicLibraryScreen(
                                 listState = songsListState,
                                 onPickSafFolder = onPickSafFolder,
                                 entranceListKey = songEntranceKey,
-                                edgeFade = true
+                                edgeFade = true,
+                                followPlayingSong = settings.followPlayingSong,
+                                followListKey = songFollowKey,
+                                userBusyPaused = isFollowPaused
                             )
                             SongViewStyle.COVER_FLOW -> SongCoverFlowContent(
                                 tracks = list,
@@ -596,7 +618,8 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
                                 onPickSafFolder = onPickSafFolder,
-                                openingKey = "coverflow_${activeCategory.name}"
+                                openingKey = "coverflow_${activeCategory.name}",
+                                followPlayingSong = settings.followPlayingSong
                             )
                             SongViewStyle.STACKED_DECK -> SongStackedDeckContent(
                                 tracks = list,
@@ -613,7 +636,8 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
                                 onPickSafFolder = onPickSafFolder,
-                                openingKey = "stackeddeck_${activeCategory.name}"
+                                openingKey = "stackeddeck_${activeCategory.name}",
+                                followPlayingSong = settings.followPlayingSong
                             )
                             SongViewStyle.LIST -> TrackListContent(
                                 tracks = list,
@@ -633,7 +657,10 @@ fun MusicLibraryScreen(
                                 topPadding = expandedContentTopPadding,
                                 listState = songsListState,
                                 entranceListKey = songEntranceKey,
-                                edgeFade = true
+                                edgeFade = true,
+                                followPlayingSong = settings.followPlayingSong,
+                                followListKey = songFollowKey,
+                                userBusyPaused = isFollowPaused
                             )
                         }
                     }
@@ -1267,64 +1294,87 @@ private fun SongGridContent(
     bottomPadding: PaddingValues,
     onTrackClick: (Int) -> Unit,
     entranceListKey: Any = "song_grid",
-    edgeFade: Boolean = false
+    edgeFade: Boolean = false,
+    playingUri: String? = null,
+    followPlayingSong: Boolean = false,
+    followListKey: Any = entranceListKey,
+    userBusyPaused: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val navBarVisibility = LocalNavBarVisibility.current
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 } }
+    }
+    val followAdapter = rememberFollowScrollAdapter(gridState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingTargetIndex,
+        listKey = followListKey,
+        enabled = followPlayingSong,
+        userBusyPaused = userBusyPaused
+    )
     val entranceState = rememberYoruneItemEntranceState(
         listKey = entranceListKey,
         isScrolling = { gridState.isScrollInProgress }
     )
     BindNavBarToLazyGrid(state = gridState, navBarVisibility = navBarVisibility)
-    LazyVerticalGrid(
-        state = gridState,
-        columns = GridCells.Adaptive(156.dp),
-        contentPadding = PaddingValues(
-            start = 24.dp,
-            end = 24.dp,
-            top = topPadding,
-            bottom = bottomPadding.calculateBottomPadding()
-        ),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .nestedScroll(navBarVisibility.nestedScrollConnection)
-    ) {
-        itemsIndexed(
-            items = tracks,
-            key = { _, t -> t.uri },
-            contentType = { _, _ -> "song_grid_card" }
-        ) { idx, track ->
-            val interactionSource = remember(track.uri) { MutableInteractionSource() }
-            Column(
-                modifier = Modifier
-                    .yoruneEdgeFade(track.uri, gridState, enabled = edgeFade)
-                    .yoruneItemEntrance(entranceState, track.uri, idx)
-                    .yorunePressScale(interactionSource, pressedScale = 0.96f)
-                    .creamInkCard(RoundedCornerShape(extras.cardRadius))
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = LocalIndication.current,
-                        onClick = { onTrackClick(idx) }
-                    )
-                    .padding(12.dp)
-            ) {
-                MediaArtworkBox(
-                    artworkUri = track.artworkUri,
-                    contentDescription = track.title,
-                    decodeSizePx = 320,
-                    cornerRadius = extras.cardRadius,
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Adaptive(156.dp),
+            contentPadding = PaddingValues(
+                start = 24.dp,
+                end = 24.dp,
+                top = topPadding,
+                bottom = bottomPadding.calculateBottomPadding()
+            ),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(navBarVisibility.nestedScrollConnection)
+        ) {
+            itemsIndexed(
+                items = tracks,
+                key = { _, t -> t.uri },
+                contentType = { _, _ -> "song_grid_card" }
+            ) { idx, track ->
+                val interactionSource = remember(track.uri) { MutableInteractionSource() }
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(track.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        .yoruneEdgeFade(track.uri, gridState, enabled = edgeFade)
+                        .yoruneItemEntrance(entranceState, track.uri, idx)
+                        .yorunePressScale(interactionSource, pressedScale = 0.96f)
+                        .creamInkCard(RoundedCornerShape(extras.cardRadius))
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = { onTrackClick(idx) }
+                        )
+                        .padding(12.dp)
+                ) {
+                    MediaArtworkBox(
+                        artworkUri = track.artworkUri,
+                        contentDescription = track.title,
+                        decodeSizePx = 320,
+                        cornerRadius = extras.cardRadius,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(track.title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.artist, style = MaterialTheme.typography.bodyMedium, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingTargetIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -1342,17 +1392,32 @@ private fun TrackListContent(
     topPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
     entranceListKey: Any = "track_list",
-    edgeFade: Boolean = false
+    edgeFade: Boolean = false,
+    followPlayingSong: Boolean = false,
+    followListKey: Any = entranceListKey,
+    userBusyPaused: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val navBarVisibility = LocalNavBarVisibility.current
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 } }
+    }
+    val followAdapter = rememberFollowScrollAdapter(listState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingTargetIndex,
+        listKey = followListKey,
+        enabled = followPlayingSong,
+        userBusyPaused = userBusyPaused
+    )
     val entranceState = rememberYoruneItemEntranceState(
         listKey = entranceListKey,
         isScrolling = { listState.isScrollInProgress }
     )
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
-    LazyColumn(
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
         state = listState,
         contentPadding = PaddingValues(
             top = topPadding,
@@ -1471,6 +1536,13 @@ private fun TrackListContent(
                 )
             }
         }
+        }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingTargetIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -1488,7 +1560,8 @@ private fun AlbumDetailView(
     onShuffle: () -> Unit,
     onTrackClick: (Int) -> Unit,
     onTrackMenu: (AudioTrackEntity) -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    followPlayingSong: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
@@ -1506,12 +1579,23 @@ private fun AlbumDetailView(
         Modifier
     }
 
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 }?.plus(2) }
+    }
+    val followAdapter = rememberFollowScrollAdapter(listState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingTargetIndex,
+        listKey = "follow_album_${album.album}|${album.artist}",
+        enabled = followPlayingSong
+    )
     val albumEntranceState = rememberYoruneItemEntranceState(
         listKey = "album_detail_${album.album}|${album.artist}",
         isScrolling = { listState.isScrollInProgress }
     )
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
-    LazyColumn(
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -1663,6 +1747,13 @@ private fun AlbumDetailView(
                 )
             }
         }
+        }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingTargetIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 
@@ -1682,7 +1773,8 @@ private fun ArtistDetailView(
     onShuffle: () -> Unit,
     onTrackClick: (Int) -> Unit,
     onTrackMenu: (AudioTrackEntity) -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    followPlayingSong: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
@@ -1703,12 +1795,24 @@ private fun ArtistDetailView(
         Modifier
     }
 
+    val headerItemCount = 3 + if (albums.isNotEmpty()) 1 else 0
+    val playingTargetIndex = remember(tracks, playingUri, headerItemCount) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 }?.plus(headerItemCount) }
+    }
+    val followAdapter = rememberFollowScrollAdapter(listState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingTargetIndex,
+        listKey = "follow_artist_${artist.artist}",
+        enabled = followPlayingSong
+    )
     val artistEntranceState = rememberYoruneItemEntranceState(
         listKey = "artist_detail_${artist.artist}",
         isScrolling = { listState.isScrollInProgress }
     )
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
-    LazyColumn(
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -1910,6 +2014,13 @@ private fun ArtistDetailView(
                     .clickable { onTrackClick(idx) }
             )
         }
+        }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingTargetIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 

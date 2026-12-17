@@ -14,8 +14,8 @@ android {
     applicationId = "com.zykrave.yorune"
     minSdk = 29
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.2.0"
 
     buildConfigField("String", "GITHUB_OWNER", "\"Zykrave\"")
     buildConfigField("String", "GITHUB_REPO", "\"Yorune\"")
@@ -56,7 +56,7 @@ android {
       applicationIdSuffix = ".debug"
     }
     release {
-      isCrunchPngs = false
+      isCrunchPngs = true
       isMinifyEnabled = false
       isShrinkResources = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

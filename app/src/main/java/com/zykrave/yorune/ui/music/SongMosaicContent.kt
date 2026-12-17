@@ -74,7 +74,10 @@ fun SongMosaicContent(
     emptyMessage: String = "No songs yet",
     onPickSafFolder: (() -> Unit)? = null,
     entranceListKey: Any = "song_mosaic",
-    edgeFade: Boolean = false
+    edgeFade: Boolean = false,
+    followPlayingSong: Boolean = false,
+    followListKey: Any = entranceListKey,
+    userBusyPaused: Boolean = false
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
@@ -90,6 +93,17 @@ fun SongMosaicContent(
     val navBarVisibility = LocalNavBarVisibility.current
     val blocks = remember(tracks) { tracks.chunked(6) }
     val gap = 8.dp
+    val playingBlockIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 }?.div(6) }
+    }
+    val followAdapter = rememberFollowScrollAdapter(listState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingBlockIndex,
+        listKey = followListKey,
+        enabled = followPlayingSong,
+        userBusyPaused = userBusyPaused
+    )
     val entranceState = rememberYoruneItemEntranceState(
         listKey = entranceListKey,
         isScrolling = { listState.isScrollInProgress }
@@ -238,6 +252,12 @@ fun SongMosaicContent(
                 }
             }
         }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingBlockIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 }
 

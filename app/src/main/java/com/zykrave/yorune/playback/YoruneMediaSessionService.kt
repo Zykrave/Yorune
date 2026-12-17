@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
  * media notification, Bluetooth/wired headphone disconnect auto-pause
  * (handleAudioBecomingNoisy), audio focus, and configurable stop-on-close behavior.
  */
+@OptIn(UnstableApi::class)
 class YoruneMediaSessionService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
@@ -47,7 +48,6 @@ class YoruneMediaSessionService : MediaSessionService() {
             private set
     }
 
-    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         currentServiceInstance = this

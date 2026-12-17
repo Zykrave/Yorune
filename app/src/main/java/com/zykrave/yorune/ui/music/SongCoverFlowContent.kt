@@ -1,5 +1,6 @@
 package com.zykrave.yorune.ui.music
 
+import android.os.SystemClock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +25,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,7 +68,8 @@ fun SongCoverFlowContent(
     topPadding: Dp = 0.dp,
     emptyMessage: String = "No songs yet",
     onPickSafFolder: (() -> Unit)? = null,
-    openingKey: Any = "coverflow"
+    openingKey: Any = "coverflow",
+    followPlayingSong: Boolean = false
 ) {
     val extras = LocalYoruneExtras.current
     val entranceOn = extras.motionItemEntranceOn
@@ -88,10 +95,10 @@ fun SongCoverFlowContent(
     val cardShape = RoundedCornerShape(extras.cardRadius)
     val decodePx = 400.coerceAtMost(extras.maxArtworkPx)
 
-    val initialPage = remember(tracks, playingUri) {
-        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri } }
-            ?.takeIf { it >= 0 } ?: 0
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 } }
     }
+    val initialPage = playingTargetIndex ?: 0
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, tracks.lastIndex),
         pageCount = { tracks.size }
@@ -100,6 +107,50 @@ fun SongCoverFlowContent(
     LaunchedEffect(tracks.size) {
         if (tracks.isNotEmpty() && pagerState.currentPage >= tracks.size) {
             pagerState.scrollToPage(tracks.lastIndex)
+        }
+    }
+
+    var lastUserInteractMs by remember { mutableLongStateOf(0L) }
+    var programmaticScroll by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }
+            .collect { scrolling ->
+                if (!programmaticScroll && scrolling) {
+                    lastUserInteractMs = SystemClock.uptimeMillis()
+                } else if (!programmaticScroll) {
+                    lastUserInteractMs = SystemClock.uptimeMillis()
+                }
+            }
+    }
+
+    var previousPlayingTarget by remember(openingKey) { mutableStateOf<Int?>(null) }
+    var followInitialized by remember(openingKey) { mutableStateOf(false) }
+    LaunchedEffect(openingKey, playingTargetIndex, followPlayingSong) {
+        if (!followInitialized) {
+            followInitialized = true
+            previousPlayingTarget = playingTargetIndex
+            return@LaunchedEffect
+        }
+        if (playingTargetIndex == previousPlayingTarget) return@LaunchedEffect
+        previousPlayingTarget = playingTargetIndex
+        val target = playingTargetIndex ?: return@LaunchedEffect
+        if (!followPlayingSong ||
+            pagerState.isScrollInProgress ||
+            (SystemClock.uptimeMillis() - lastUserInteractMs) < 4000L ||
+            pagerState.currentPage == target
+        ) {
+            return@LaunchedEffect
+        }
+        programmaticScroll = true
+        try {
+            val safeTarget = target.coerceIn(0, tracks.lastIndex)
+            if (extras.reducedMotion) {
+                pagerState.scrollToPage(safeTarget)
+            } else {
+                pagerState.animateScrollToPage(safeTarget)
+            }
+        } finally {
+            programmaticScroll = false
         }
     }
 

@@ -105,6 +105,9 @@ import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
+import com.zykrave.yorune.ui.music.YoruneLocatePlayingButton
+import com.zykrave.yorune.ui.music.rememberFollowScrollAdapter
+import com.zykrave.yorune.ui.music.rememberYoruneFollowPlayingSong
 import com.zykrave.yorune.viewmodel.YoruneViewModel
 import kotlin.math.roundToInt
 
@@ -258,7 +261,8 @@ fun PlaylistsScreen(
                         viewModel.deletePlaylist(targetOpened.id)
                         activePlaylist = null
                     },
-                    bottomPadding = bottomPadding
+                    bottomPadding = bottomPadding,
+                    followPlayingSong = settings.followPlayingSong
                 )
             } else {
                 Box(
@@ -585,7 +589,8 @@ private fun PlaylistDetailView(
     onPickCover: () -> Unit,
     onExportM3u: () -> Unit,
     onDeletePlaylist: () -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    followPlayingSong: Boolean = false
 ) {
     var showAddTracksDialog by remember { mutableStateOf(false) }
     val colors = LocalYoruneColors.current
@@ -607,6 +612,17 @@ private fun PlaylistDetailView(
         Modifier
     }
 
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 }?.plus(2) }
+    }
+    val followAdapter = rememberFollowScrollAdapter(detailListState)
+    val followController = rememberYoruneFollowPlayingSong(
+        adapter = followAdapter,
+        targetIndex = playingTargetIndex,
+        listKey = "follow_playlist_${playlist.id}",
+        enabled = followPlayingSong,
+        userBusyPaused = showAddTracksDialog
+    )
     val detailEntranceState = rememberYoruneItemEntranceState(
         listKey = "playlist_detail_${playlist.id}",
         isScrolling = { detailListState.isScrollInProgress }
@@ -617,7 +633,8 @@ private fun PlaylistDetailView(
         navBarVisibility = navBarVisibility
     )
 
-    LazyColumn(
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
         state = detailListState,
         modifier = Modifier
             .fillMaxSize()
@@ -825,6 +842,13 @@ private fun PlaylistDetailView(
                 }
             }
         }
+        }
+        YoruneLocatePlayingButton(
+            controller = followController,
+            targetIndex = playingTargetIndex,
+            bottomClearance = bottomPadding,
+            modifier = Modifier.align(Alignment.BottomEnd)
+        )
     }
 
     if (showAddTracksDialog) {

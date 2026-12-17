@@ -459,6 +459,13 @@ fun AppearanceSubScreen(
                     onSelect = { style -> viewModel.setSongViewStyle(style) },
                     chipTestTag = { "song_view_style_${it.name.lowercase()}" }
                 )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Follow playing song",
+                    subtitle = "Scroll the list to the song that is playing.",
+                    checked = settings.followPlayingSong,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(followPlayingSong = v) } }
+                )
             }
         }
 

@@ -60,7 +60,6 @@ fun computeClampedPipAspectRatio(videoWidth: Int, videoHeight: Int): Rational {
  * Builds PictureInPictureParams with real video aspect ratio, source rect hint,
  * seamless resize, auto-enter (Android 12+ when playing), and Previous / Play-Pause / Next RemoteActions.
  */
-@RequiresApi(Build.VERSION_CODES.O)
 fun buildVideoPipParams(
     context: Context,
     isPlaying: Boolean,
@@ -120,7 +119,6 @@ fun buildDisabledAutoPipParams(): PictureInPictureParams {
         .build()
 }
 
-@RequiresApi(Build.VERSION_CODES.O)
 private fun createPipRemoteAction(
     context: Context,
     actionName: String,

@@ -286,6 +286,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         keywords = listOf("song", "view", "style", "list", "grid", "music", "layout")
     ),
     SettingsSearchEntry(
+        id = "follow_playing_song",
+        title = "Follow playing song",
+        subtitle = "Scroll the list to the song that is playing",
+        section = SettingsSection.APPEARANCE,
+        anchorId = "song_view_style",
+        keywords = listOf("follow", "playing", "scroll", "locate", "current song")
+    ),
+    SettingsSearchEntry(
         id = "reset_appearance",
         title = "Reset all appearance settings",
         subtitle = "Restore theme, accents, font, and visual styling to defaults",

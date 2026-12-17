@@ -1,5 +1,6 @@
 package com.zykrave.yorune.ui.music
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,7 +77,8 @@ fun SongStackedDeckContent(
     topPadding: Dp = 0.dp,
     emptyMessage: String = "No songs yet",
     onPickSafFolder: (() -> Unit)? = null,
-    openingKey: Any = "stackeddeck"
+    openingKey: Any = "stackeddeck",
+    followPlayingSong: Boolean = false
 ) {
     val extras = LocalYoruneExtras.current
     val entranceOn = extras.motionItemEntranceOn
@@ -103,10 +106,10 @@ fun SongStackedDeckContent(
     val decodePx = 400.coerceAtMost(extras.maxArtworkPx)
     val allowComplex = extras.enableComplexAnimations && !extras.reducedMotion
 
-    val initialIndex = remember(tracks, playingUri) {
-        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri } }
-            ?.takeIf { it >= 0 } ?: 0
+    val playingTargetIndex = remember(tracks, playingUri) {
+        playingUri?.let { uri -> tracks.indexOfFirst { it.uri == uri }.takeIf { it >= 0 } }
     }
+    val initialIndex = playingTargetIndex ?: 0
     var currentIndex by rememberSaveable { mutableIntStateOf(initialIndex) }
 
     LaunchedEffect(tracks.size) {
@@ -123,6 +126,26 @@ fun SongStackedDeckContent(
     val dragY = remember { Animatable(0f) }
     val topAlpha = remember { Animatable(1f) }
     var isTransitioning by remember { mutableStateOf(false) }
+    var lastUserInteractMs by remember { mutableLongStateOf(0L) }
+
+    var previousPlayingTarget by remember(openingKey) { mutableStateOf<Int?>(null) }
+    var followInitialized by remember(openingKey) { mutableStateOf(false) }
+    LaunchedEffect(openingKey, playingTargetIndex, followPlayingSong) {
+        if (!followInitialized) {
+            followInitialized = true
+            previousPlayingTarget = playingTargetIndex
+            return@LaunchedEffect
+        }
+        if (playingTargetIndex == previousPlayingTarget) return@LaunchedEffect
+        previousPlayingTarget = playingTargetIndex
+        val target = playingTargetIndex ?: return@LaunchedEffect
+        if (followPlayingSong &&
+            !isTransitioning &&
+            (SystemClock.uptimeMillis() - lastUserInteractMs) >= 4000L
+        ) {
+            currentIndex = target.coerceIn(0, tracks.lastIndex)
+        }
+    }
 
     fun resetCardAndSetIndex(targetIndex: Int) {
         coroutineScope.launch {
@@ -259,6 +282,7 @@ fun SongStackedDeckContent(
                                             val tracker = VelocityTracker()
                                             detectDragGestures(
                                                 onDragStart = {
+                                                    lastUserInteractMs = SystemClock.uptimeMillis()
                                                     tracker.resetTracking()
                                                 },
                                                 onDrag = { change, dragAmount ->
@@ -271,6 +295,7 @@ fun SongStackedDeckContent(
                                                     }
                                                 },
                                                 onDragEnd = {
+                                                    lastUserInteractMs = SystemClock.uptimeMillis()
                                                     if (isTransitioning) return@detectDragGestures
                                                     val vx = tracker.calculateVelocity().x
                                                     val threshold = coverWidthPx * 0.35f
@@ -395,6 +420,7 @@ fun SongStackedDeckContent(
                 enabled = safeIndex > 0 && !isTransitioning,
                 interactionSource = prevInteractionSource,
                 onClick = {
+                    lastUserInteractMs = SystemClock.uptimeMillis()
                     coroutineScope.launch {
                         if (allowComplex) {
                             topAlpha.animateTo(0f, tween(90))
@@ -447,6 +473,7 @@ fun SongStackedDeckContent(
                 enabled = safeIndex < tracks.lastIndex && !isTransitioning,
                 interactionSource = nextInteractionSource,
                 onClick = {
+                    lastUserInteractMs = SystemClock.uptimeMillis()
                     coroutineScope.launch {
                         if (allowComplex) {
                             topAlpha.animateTo(0f, tween(90))

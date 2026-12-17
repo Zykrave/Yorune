@@ -571,10 +571,8 @@ fun YoruneTheme(
                 window.statusBarColor = Color.Transparent.toArgb()
                 @Suppress("DEPRECATION")
                 window.navigationBarColor = Color.Transparent.toArgb()
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    window.isNavigationBarContrastEnforced = false
-                    window.isStatusBarContrastEnforced = false
-                }
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
                 val controller = WindowCompat.getInsetsController(window, view)
                 controller.isAppearanceLightStatusBars = if (heroUnderStatusBar) false else !isDark
                 controller.isAppearanceLightNavigationBars = !isDark

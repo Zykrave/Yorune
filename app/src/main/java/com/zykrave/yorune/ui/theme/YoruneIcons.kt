@@ -59,6 +59,7 @@ import androidx.compose.material.icons.outlined.Lyrics
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.MyLocation
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
@@ -158,6 +159,7 @@ object YoruneIcons {
     val MoreVert: ImageVector get() = Icons.Outlined.MoreVert
     val Movie: ImageVector get() = Icons.Outlined.Movie
     val MusicNote: ImageVector get() = Icons.Outlined.MusicNote
+    val MyLocation: ImageVector get() = Icons.Outlined.MyLocation
     val Notifications: ImageVector get() = Icons.Outlined.Notifications
     val NotificationsActive: ImageVector get() = Icons.Outlined.NotificationsActive
     val Palette: ImageVector get() = Icons.Outlined.Palette
