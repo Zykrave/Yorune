@@ -1,5 +1,6 @@
 package com.zykrave.yorune.ui.theme
 
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.Animatable
@@ -51,13 +52,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
@@ -96,9 +102,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zykrave.yorune.ui.common.MediaArtworkBox
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -414,6 +425,167 @@ fun Modifier.yorunePlayerReveal(
         val scale = startScale + (1f - startScale) * local
         scaleX = scale
         scaleY = scale
+    }
+}
+
+internal enum class YoruneItemEntranceMode {
+    NONE,
+    FIRST_OPEN,
+    SCROLL
+}
+
+/**
+ * Coordinates two-level Lazy item entrances (first open staggered reveal and scroll-in reveals)
+ * for a single list. [initialDone] survives tab switches and rotation via [rememberSaveable],
+ * while [seenKeys] prevents re-animating already presented items on refreshes.
+ */
+@Stable
+class YoruneItemEntranceState internal constructor(
+    private val initialDoneState: MutableState<Boolean>,
+    internal var isScrolling: () -> Boolean
+) {
+    private val seenKeys = HashSet<Any>()
+    private val scrollStartTimesMs = ArrayDeque<Long>()
+    internal val firstItemSeenFlow = MutableStateFlow(false)
+
+    var initialDone: Boolean
+        get() = initialDoneState.value
+        internal set(value) {
+            initialDoneState.value = value
+        }
+
+    internal fun decideModeForNewItem(
+        itemKey: Any,
+        index: Int,
+        firstOpenEnabled: Boolean,
+        scrollEnabled: Boolean
+    ): YoruneItemEntranceMode {
+        firstItemSeenFlow.value = true
+        if (!seenKeys.add(itemKey)) return YoruneItemEntranceMode.NONE
+        if (firstOpenEnabled && !initialDone && index in 0 until 14) {
+            return YoruneItemEntranceMode.FIRST_OPEN
+        }
+        if (scrollEnabled && initialDone && isScrolling()) {
+            val now = SystemClock.uptimeMillis()
+            while (scrollStartTimesMs.isNotEmpty() && now - scrollStartTimesMs.first() > 150L) {
+                scrollStartTimesMs.removeFirst()
+            }
+            if (scrollStartTimesMs.size < 8) {
+                scrollStartTimesMs.addLast(now)
+                return YoruneItemEntranceMode.SCROLL
+            }
+        }
+        return YoruneItemEntranceMode.NONE
+    }
+}
+
+@Composable
+fun rememberYoruneItemEntranceState(
+    listKey: Any,
+    isScrolling: () -> Boolean
+): YoruneItemEntranceState {
+    val extras = LocalYoruneExtras.current
+    val initialDoneState = rememberSaveable(listKey) { mutableStateOf(false) }
+    val state = remember(listKey) {
+        YoruneItemEntranceState(
+            initialDoneState = initialDoneState,
+            isScrolling = isScrolling
+        )
+    }
+    state.isScrolling = isScrolling
+    if (extras.motionItemEntranceOn && !state.initialDone) {
+        LaunchedEffect(state) {
+            val scrollWatcher = launch {
+                snapshotFlow { state.isScrolling() }.first { it }
+                state.initialDone = true
+            }
+            try {
+                state.firstItemSeenFlow.first { it }
+                delay(CreamInkMotion.scaledDurationMs(600, extras.animationSpeed).toLong())
+                state.initialDone = true
+            } finally {
+                scrollWatcher.cancel()
+            }
+        }
+    }
+    return state
+}
+
+/**
+ * Outermost graphicsLayer-only item entrance modifier. Runs at most once per [itemKey] and snaps
+ * cleanly to identity upon cancellation so no item is ever left hidden or offset.
+ */
+fun Modifier.yoruneItemEntrance(
+    state: YoruneItemEntranceState,
+    itemKey: Any,
+    index: Int
+): Modifier = composed {
+    val extras = LocalYoruneExtras.current
+    val firstOpenEnabled = extras.motionItemEntranceOn
+    val scrollEnabled = extras.motionItemEntranceOnScrollOn
+    if (!firstOpenEnabled && !scrollEnabled) {
+        return@composed this
+    }
+
+    val mode = remember(state, itemKey) {
+        state.decideModeForNewItem(
+            itemKey = itemKey,
+            index = index,
+            firstOpenEnabled = firstOpenEnabled,
+            scrollEnabled = scrollEnabled
+        )
+    }
+    if (mode == YoruneItemEntranceMode.NONE) {
+        return@composed this
+    }
+
+    val progress = remember(state, itemKey) { Animatable(0f) }
+    val speed = extras.animationSpeed
+    LaunchedEffect(state, itemKey) {
+        try {
+            if (mode == YoruneItemEntranceMode.FIRST_OPEN) {
+                val delayMs = ((index * 35) / CreamInkMotion.clampedSpeed(speed))
+                    .roundToInt()
+                    .coerceIn(0, 400)
+                    .toLong()
+                if (delayMs > 0L) delay(delayMs)
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = CreamInkMotion.screenSpring(speed)
+                )
+            } else {
+                progress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = CreamInkMotion.scaledDurationMs(200, speed),
+                        easing = FastOutSlowInEasing
+                    )
+                )
+            }
+        } finally {
+            withContext(NonCancellable) {
+                progress.snapTo(1f)
+            }
+        }
+    }
+
+    this.graphicsLayer {
+        val t = progress.value
+        if (t >= 1f && mode == YoruneItemEntranceMode.SCROLL) {
+            alpha = 1f
+            translationY = 0f
+            scaleX = 1f
+            scaleY = 1f
+        } else if (mode == YoruneItemEntranceMode.FIRST_OPEN) {
+            alpha = t.coerceIn(0f, 1f)
+            translationY = (1f - t) * 18.dp.toPx()
+            val scale = 0.96f + 0.04f * t
+            scaleX = scale
+            scaleY = scale
+        } else {
+            alpha = t.coerceIn(0f, 1f)
+            translationY = (1f - t) * 20.dp.toPx()
+        }
     }
 }
 

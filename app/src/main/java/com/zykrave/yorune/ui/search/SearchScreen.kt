@@ -54,9 +54,11 @@ import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.viewmodel.YoruneViewModel
@@ -175,6 +177,11 @@ fun SearchScreen(
 
         CreamInkScrollDivider(visible = showTopDivider)
 
+        val searchEntranceState = rememberYoruneItemEntranceState(
+            listKey = "search_${scope.name}_${if (query.isBlank()) "history" else "results"}",
+            isScrolling = { resultsListState.isScrollInProgress }
+        )
+
         LazyColumn(
             state = resultsListState,
             modifier = Modifier.fillMaxSize(),
@@ -189,13 +196,14 @@ fun SearchScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
                     )
                 }
-                items(history, key = { it.query }, contentType = { "history_row" }) { item ->
+                itemsIndexed(history, key = { _, it -> it.query }, contentType = { _, _ -> "history_row" }) { idx, item ->
                     val historyInteraction = remember(item.query) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(item.query, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Icon(YoruneIcons.History, contentDescription = null) },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneItemEntrance(searchEntranceState, "hist_${item.query}", idx)
                             .yorunePressScale(historyInteraction, pressedScale = 0.98f)
                             .clickable(
                                 interactionSource = historyInteraction,
@@ -216,7 +224,9 @@ fun SearchScreen(
                 }
             }
 
-            if (results.audioTracks.isNotEmpty()) {
+            val visibleAudio = if (results.audioTracks.isNotEmpty()) results.audioTracks.take(40) else emptyList()
+            val visibleVideos = if (results.videos.isNotEmpty()) results.videos.take(30) else emptyList()
+            if (visibleAudio.isNotEmpty()) {
                 item(key = "music_results_header", contentType = "section_header") {
                     Text(
                         "Music (${results.audioTracks.size})",
@@ -227,7 +237,6 @@ fun SearchScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                     )
                 }
-                val visibleAudio = results.audioTracks.take(40)
                 itemsIndexed(visibleAudio, key = { _, t -> t.uri }, contentType = { _, _ -> "audio_result" }) { idx, track ->
                     val trackInteraction = remember(track.uri) { MutableInteractionSource() }
                     ListItem(
@@ -244,6 +253,7 @@ fun SearchScreen(
                         },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneItemEntrance(searchEntranceState, "audio_${track.uri}", idx)
                             .yorunePressScale(trackInteraction, pressedScale = 0.98f)
                             .clickable(
                                 interactionSource = trackInteraction,
@@ -256,7 +266,7 @@ fun SearchScreen(
                 }
             }
 
-            if (results.videos.isNotEmpty()) {
+            if (visibleVideos.isNotEmpty()) {
                 item(key = "video_results_header", contentType = "section_header") {
                     Text(
                         "Videos (${results.videos.size})",
@@ -267,7 +277,7 @@ fun SearchScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                     )
                 }
-                items(results.videos.take(30), key = { it.uri }, contentType = { "video_result" }) { video ->
+                itemsIndexed(visibleVideos, key = { _, it -> it.uri }, contentType = { _, _ -> "video_result" }) { idx, video ->
                     val videoInteraction = remember(video.uri) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(video.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -289,6 +299,7 @@ fun SearchScreen(
                         },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneItemEntrance(searchEntranceState, "video_${video.uri}", visibleAudio.size + idx)
                             .yorunePressScale(videoInteraction, pressedScale = 0.98f)
                             .clickable(
                                 interactionSource = videoInteraction,
@@ -312,7 +323,7 @@ fun SearchScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                     )
                 }
-                items(results.folders.take(15), key = { it }, contentType = { "folder_result" }) { folder ->
+                itemsIndexed(results.folders.take(15), key = { _, it -> it }, contentType = { _, _ -> "folder_result" }) { idx, folder ->
                     val folderInteraction = remember(folder) { MutableInteractionSource() }
                     ListItem(
                         headlineContent = { Text(folder.substringAfterLast('/').ifBlank { folder }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -320,6 +331,7 @@ fun SearchScreen(
                         leadingContent = { Icon(YoruneIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                         colors = yoruneListItemColors(),
                         modifier = Modifier
+                            .yoruneItemEntrance(searchEntranceState, "folder_$folder", visibleAudio.size + visibleVideos.size + idx)
                             .yorunePressScale(folderInteraction, pressedScale = 0.98f)
                             .clickable(
                                 interactionSource = folderInteraction,

@@ -29,9 +29,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -97,11 +98,13 @@ import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
@@ -480,6 +483,10 @@ fun VideoLibraryScreen(
                             onAction = { navigateUpFolder() }
                         )
                     } else if (isGrid) {
+                        val folderGridEntrance = rememberYoruneItemEntranceState(
+                            listKey = "video_folder_grid_$openedFolderPath",
+                            isScrolling = { openedFolderGridState.isScrollInProgress }
+                        )
                         BindNavBarToLazyGrid(state = openedFolderGridState, navBarVisibility = navBarVisibility)
                         LazyVerticalGrid(
                             state = openedFolderGridState,
@@ -507,11 +514,12 @@ fun VideoLibraryScreen(
                                     )
                                 }
                             }
-                            items(folder.subfolders, key = { "folder:${it.path}" }, contentType = { "folder_tile" }) { sub ->
+                            itemsIndexed(folder.subfolders, key = { _, sub -> "folder:${sub.path}" }, contentType = { _, _ -> "folder_tile" }) { idx, sub ->
                                 VideoFolderGridTile(
                                     folder = sub,
                                     onClick = { openedFolderPath = sub.path },
-                                    onOpenMenu = { contextFolder = sub }
+                                    onOpenMenu = { contextFolder = sub },
+                                    modifier = Modifier.yoruneItemEntrance(folderGridEntrance, "folder:${sub.path}", idx)
                                 )
                             }
                             if (folder.subfolders.isNotEmpty() && folder.directVideos.isNotEmpty()) {
@@ -524,17 +532,22 @@ fun VideoLibraryScreen(
                                     )
                                 }
                             }
-                            items(folder.directVideos, key = { "video:${it.uri}" }, contentType = { "video_grid_card" }) { video ->
+                            itemsIndexed(folder.directVideos, key = { _, v -> "video:${v.uri}" }, contentType = { _, _ -> "video_grid_card" }) { idx, video ->
                                 VideoGridCard(
                                     video = video,
                                     isSelected = video.uri in selectedUris,
                                     onClick = { handleVideoClick(video) },
                                     onLongClick = { handleVideoLongClick(video) },
-                                    onOpenMenu = { contextVideo = video }
+                                    onOpenMenu = { contextVideo = video },
+                                    modifier = Modifier.yoruneItemEntrance(folderGridEntrance, "video:${video.uri}", folder.subfolders.size + idx)
                                 )
                             }
                         }
                     } else {
+                        val folderListEntrance = rememberYoruneItemEntranceState(
+                            listKey = "video_folder_list_$openedFolderPath",
+                            isScrolling = { openedFolderListState.isScrollInProgress }
+                        )
                         BindNavBarToLazyList(state = openedFolderListState, navBarVisibility = navBarVisibility)
                         LazyColumn(
                             state = openedFolderListState,
@@ -554,11 +567,12 @@ fun VideoLibraryScreen(
                                     )
                                 }
                             }
-                            items(folder.subfolders, key = { "folder:${it.path}" }, contentType = { "folder_row" }) { sub ->
+                            itemsIndexed(folder.subfolders, key = { _, sub -> "folder:${sub.path}" }, contentType = { _, _ -> "folder_row" }) { idx, sub ->
                                 VideoFolderListRow(
                                     folder = sub,
                                     onClick = { openedFolderPath = sub.path },
-                                    onOpenMenu = { contextFolder = sub }
+                                    onOpenMenu = { contextFolder = sub },
+                                    modifier = Modifier.yoruneItemEntrance(folderListEntrance, "folder:${sub.path}", idx)
                                 )
                             }
                             if (folder.subfolders.isNotEmpty() && folder.directVideos.isNotEmpty()) {
@@ -571,13 +585,14 @@ fun VideoLibraryScreen(
                                     )
                                 }
                             }
-                            items(folder.directVideos, key = { "video:${it.uri}" }, contentType = { "video_list_row" }) { video ->
+                            itemsIndexed(folder.directVideos, key = { _, v -> "video:${v.uri}" }, contentType = { _, _ -> "video_list_row" }) { idx, video ->
                                 VideoListRow(
                                     video = video,
                                     isSelected = video.uri in selectedUris,
                                     onClick = { handleVideoClick(video) },
                                     onLongClick = { handleVideoLongClick(video) },
-                                    onOpenMenu = { contextVideo = video }
+                                    onOpenMenu = { contextVideo = video },
+                                    modifier = Modifier.yoruneItemEntrance(folderListEntrance, "video:${video.uri}", folder.subfolders.size + idx)
                                 )
                             }
                         }
@@ -599,6 +614,10 @@ fun VideoLibraryScreen(
                             )
                         }
                     } else if (isGrid) {
+                        val rootFoldersGridEntrance = rememberYoruneItemEntranceState(
+                            listKey = "video_folders_grid",
+                            isScrolling = { rootFoldersGridState.isScrollInProgress }
+                        )
                         BindNavBarToLazyGrid(state = rootFoldersGridState, navBarVisibility = navBarVisibility)
                         LazyVerticalGrid(
                             state = rootFoldersGridState,
@@ -626,15 +645,20 @@ fun VideoLibraryScreen(
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
                                 )
                             }
-                            items(rootFolders, key = { it.path }, contentType = { "folder_tile" }) { folder ->
+                            itemsIndexed(rootFolders, key = { _, f -> f.path }, contentType = { _, _ -> "folder_tile" }) { idx, folder ->
                                 VideoFolderGridTile(
                                     folder = folder,
                                     onClick = { openedFolderPath = folder.path },
-                                    onOpenMenu = { contextFolder = folder }
+                                    onOpenMenu = { contextFolder = folder },
+                                    modifier = Modifier.yoruneItemEntrance(rootFoldersGridEntrance, folder.path, idx)
                                 )
                             }
                         }
                     } else {
+                        val rootFoldersListEntrance = rememberYoruneItemEntranceState(
+                            listKey = "video_folders_list",
+                            isScrolling = { rootFoldersListState.isScrollInProgress }
+                        )
                         BindNavBarToLazyList(state = rootFoldersListState, navBarVisibility = navBarVisibility)
                         LazyColumn(
                             state = rootFoldersListState,
@@ -657,11 +681,12 @@ fun VideoLibraryScreen(
                                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
                                 )
                             }
-                            items(rootFolders, key = { it.path }, contentType = { "folder_row" }) { folder ->
+                            itemsIndexed(rootFolders, key = { _, f -> f.path }, contentType = { _, _ -> "folder_row" }) { idx, folder ->
                                 VideoFolderListRow(
                                     folder = folder,
                                     onClick = { openedFolderPath = folder.path },
-                                    onOpenMenu = { contextFolder = folder }
+                                    onOpenMenu = { contextFolder = folder },
+                                    modifier = Modifier.yoruneItemEntrance(rootFoldersListEntrance, folder.path, idx)
                                 )
                             }
                         }
@@ -682,6 +707,10 @@ fun VideoLibraryScreen(
                             )
                         }
                     } else {
+                        val bookmarksEntrance = rememberYoruneItemEntranceState(
+                            listKey = "video_bookmarks",
+                            isScrolling = { bookmarksListState.isScrollInProgress }
+                        )
                         BindNavBarToLazyList(state = bookmarksListState, navBarVisibility = navBarVisibility)
                         LazyColumn(
                             state = bookmarksListState,
@@ -693,11 +722,11 @@ fun VideoLibraryScreen(
                                 .fillMaxSize()
                                 .nestedScroll(navBarVisibility.nestedScrollConnection)
                         ) {
-                            items(
+                            itemsIndexed(
                                 items = bookmarks,
-                                key = { it.bookmark.id },
-                                contentType = { "bookmark_row" }
-                            ) { bmItem ->
+                                key = { _, bmItem -> bmItem.bookmark.id },
+                                contentType = { _, _ -> "bookmark_row" }
+                            ) { idx, bmItem ->
                                 val bm = bmItem.bookmark
                                 val video = bmItem.video
                                 val bmRowInteraction = remember(bm.id) { MutableInteractionSource() }
@@ -732,6 +761,7 @@ fun VideoLibraryScreen(
                                     },
                                     colors = yoruneListItemColors(),
                                     modifier = Modifier
+                                        .yoruneItemEntrance(bookmarksEntrance, bm.id, idx)
                                         .yorunePressScale(bmRowInteraction, pressedScale = 0.98f)
                                         .clickable(
                                             interactionSource = bmRowInteraction,
@@ -782,6 +812,10 @@ fun VideoLibraryScreen(
                 }
 
                 isGrid -> {
+                    val categoryGridEntrance = rememberYoruneItemEntranceState(
+                        listKey = "video_${activeCategory.name}_grid",
+                        isScrolling = { categoryGridState.isScrollInProgress }
+                    )
                     BindNavBarToLazyGrid(state = categoryGridState, navBarVisibility = navBarVisibility)
                     LazyVerticalGrid(
                         state = categoryGridState,
@@ -799,19 +833,24 @@ fun VideoLibraryScreen(
                             .nestedScroll(navBarVisibility.nestedScrollConnection)
                             .testTag("video_category_grid")
                     ) {
-                        items(sortedCategoryVideos, key = { it.uri }, contentType = { "video_grid_card" }) { video ->
+                        itemsIndexed(sortedCategoryVideos, key = { _, v -> v.uri }, contentType = { _, _ -> "video_grid_card" }) { idx, video ->
                             VideoGridCard(
                                 video = video,
                                 isSelected = video.uri in selectedUris,
                                 onClick = { handleVideoClick(video) },
                                 onLongClick = { handleVideoLongClick(video) },
-                                onOpenMenu = { contextVideo = video }
+                                onOpenMenu = { contextVideo = video },
+                                modifier = Modifier.yoruneItemEntrance(categoryGridEntrance, video.uri, idx)
                             )
                         }
                     }
                 }
 
                 else -> {
+                    val categoryListEntrance = rememberYoruneItemEntranceState(
+                        listKey = "video_${activeCategory.name}_list",
+                        isScrolling = { categoryListState.isScrollInProgress }
+                    )
                     BindNavBarToLazyList(state = categoryListState, navBarVisibility = navBarVisibility)
                     LazyColumn(
                         state = categoryListState,
@@ -824,13 +863,14 @@ fun VideoLibraryScreen(
                             .nestedScroll(navBarVisibility.nestedScrollConnection)
                             .testTag("video_category_list")
                     ) {
-                        items(sortedCategoryVideos, key = { it.uri }, contentType = { "video_list_row" }) { video ->
+                        itemsIndexed(sortedCategoryVideos, key = { _, v -> v.uri }, contentType = { _, _ -> "video_list_row" }) { idx, video ->
                             VideoListRow(
                                 video = video,
                                 isSelected = video.uri in selectedUris,
                                 onClick = { handleVideoClick(video) },
                                 onLongClick = { handleVideoLongClick(video) },
-                                onOpenMenu = { contextVideo = video }
+                                onOpenMenu = { contextVideo = video },
+                                modifier = Modifier.yoruneItemEntrance(categoryListEntrance, video.uri, idx)
                             )
                         }
                     }

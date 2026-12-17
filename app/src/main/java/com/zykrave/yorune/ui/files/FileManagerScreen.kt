@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -66,6 +66,8 @@ import com.zykrave.yorune.ui.theme.creamInkModalBorder
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
@@ -282,20 +284,25 @@ fun FileManagerScreen(
                 onAction = onPickSafFolder
             )
         } else {
+            val filesEntranceState = rememberYoruneItemEntranceState(
+                listKey = "files_${currentDirUri?.toString() ?: "root"}",
+                isScrolling = { filesListState.isScrollInProgress }
+            )
             LazyColumn(
                 state = filesListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp)
             ) {
-                items(
+                itemsIndexed(
                     items = visibleEntries,
-                    key = { it.uri.toString() },
-                    contentType = { if (it.isDirectory) "folder_entry" else "file_entry" }
-                ) { entry ->
+                    key = { _, it -> it.uri.toString() },
+                    contentType = { _, it -> if (it.isDirectory) "folder_entry" else "file_entry" }
+                ) { idx, entry ->
                     var menuOpen by remember { mutableStateOf(false) }
                     val rowInteraction = remember(entry.uri) { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
+                            .yoruneItemEntrance(filesEntranceState, entry.uri.toString(), idx)
                             .fillMaxWidth()
                             .yorunePressScale(rowInteraction, pressedScale = 0.98f)
                             .clickable(

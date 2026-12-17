@@ -123,6 +123,8 @@ import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
@@ -444,7 +446,8 @@ fun MusicLibraryScreen(
                                 viewModel.toggleTrackFavorite(it)
                             },
                             bottomPadding = bottomPadding,
-                            listState = subListState
+                            listState = subListState,
+                            entranceListKey = genreName?.let { "music_genre_$it" } ?: "music_folder_${folderPath.orEmpty()}"
                         )
                     }
                 }
@@ -531,13 +534,15 @@ fun MusicLibraryScreen(
                             )
                         }
                     } else {
+                        val songEntranceKey = "songs_${activeCategory.name}_${songViewStyle.name}"
                         when (songViewStyle) {
                             SongViewStyle.GRID -> SongGridContent(
                                 tracks = list,
                                 gridState = songsGridState,
                                 topPadding = expandedContentTopPadding,
                                 bottomPadding = bottomPadding,
-                                onTrackClick = { idx -> viewModel.playback.playTrackList(list, idx) }
+                                onTrackClick = { idx -> viewModel.playback.playTrackList(list, idx) },
+                                entranceListKey = songEntranceKey
                             )
                             SongViewStyle.THREE_COLUMN -> SongThreeColumnContent(
                                 tracks = list,
@@ -552,7 +557,8 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
                                 gridState = songsGridState,
-                                onPickSafFolder = onPickSafFolder
+                                onPickSafFolder = onPickSafFolder,
+                                entranceListKey = songEntranceKey
                             )
                             SongViewStyle.MOSAIC -> SongMosaicContent(
                                 tracks = list,
@@ -567,7 +573,8 @@ fun MusicLibraryScreen(
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
                                 listState = songsListState,
-                                onPickSafFolder = onPickSafFolder
+                                onPickSafFolder = onPickSafFolder,
+                                entranceListKey = songEntranceKey
                             )
                             SongViewStyle.COVER_FLOW -> SongCoverFlowContent(
                                 tracks = list,
@@ -617,7 +624,8 @@ fun MusicLibraryScreen(
                                 },
                                 bottomPadding = bottomPadding,
                                 topPadding = expandedContentTopPadding,
-                                listState = songsListState
+                                listState = songsListState,
+                                entranceListKey = songEntranceKey
                             )
                         }
                     }
@@ -701,6 +709,10 @@ fun MusicLibraryScreen(
                             )
                         }
                     } else {
+                        val artistsEntranceState = rememberYoruneItemEntranceState(
+                            listKey = "music_artists",
+                            isScrolling = { artistsListState.isScrollInProgress }
+                        )
                         BindNavBarToLazyList(state = artistsListState, navBarVisibility = navBarVisibility)
                         LazyColumn(
                             state = artistsListState,
@@ -712,7 +724,7 @@ fun MusicLibraryScreen(
                                 .fillMaxSize()
                                 .nestedScroll(navBarVisibility.nestedScrollConnection)
                         ) {
-                            items(artists, key = { it.artist }, contentType = { "artist_row" }) { artist ->
+                            itemsIndexed(artists, key = { _, a -> a.artist }, contentType = { _, _ -> "artist_row" }) { idx, artist ->
                                 val sharedArtistModifier = if (!extras.reducedMotion && extras.enableComplexAnimations) {
                                     with(this@SharedTransitionLayout) {
                                         Modifier.sharedElement(
@@ -737,7 +749,9 @@ fun MusicLibraryScreen(
                                         )
                                     },
                                     colors = yoruneListItemColors(),
-                                    modifier = Modifier.clickable { selectedArtist = artist }
+                                    modifier = Modifier
+                                        .yoruneItemEntrance(artistsEntranceState, artist.artist, idx)
+                                        .clickable { selectedArtist = artist }
                                 )
                             }
                         }
@@ -754,6 +768,10 @@ fun MusicLibraryScreen(
                             )
                         }
                     } else {
+                        val genresEntranceState = rememberYoruneItemEntranceState(
+                            listKey = "music_genres",
+                            isScrolling = { genresListState.isScrollInProgress }
+                        )
                         BindNavBarToLazyList(state = genresListState, navBarVisibility = navBarVisibility)
                         LazyColumn(
                             state = genresListState,
@@ -765,7 +783,7 @@ fun MusicLibraryScreen(
                                 .fillMaxSize()
                                 .nestedScroll(navBarVisibility.nestedScrollConnection)
                         ) {
-                            items(genres, key = { it.genre }, contentType = { "genre_row" }) { g ->
+                            itemsIndexed(genres, key = { _, g -> g.genre }, contentType = { _, _ -> "genre_row" }) { idx, g ->
                                 ListItem(
                                     headlineContent = { Text(g.genre, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = { Text("${g.trackCount} tracks", maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -773,7 +791,9 @@ fun MusicLibraryScreen(
                                         Icon(YoruneIcons.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                     },
                                     colors = yoruneListItemColors(),
-                                    modifier = Modifier.clickable { selectedGenre = g.genre }
+                                    modifier = Modifier
+                                        .yoruneItemEntrance(genresEntranceState, g.genre, idx)
+                                        .clickable { selectedGenre = g.genre }
                                 )
                             }
                         }
@@ -781,6 +801,10 @@ fun MusicLibraryScreen(
                 }
 
                 MusicCategory.FOLDERS -> {
+                    val foldersEntranceState = rememberYoruneItemEntranceState(
+                        listKey = "music_folders",
+                        isScrolling = { foldersListState.isScrollInProgress }
+                    )
                     BindNavBarToLazyList(state = foldersListState, navBarVisibility = navBarVisibility)
                     LazyColumn(
                         state = foldersListState,
@@ -809,13 +833,15 @@ fun MusicLibraryScreen(
                                 )
                             }
                         } else {
-                            items(folders, key = { it.folderPath }, contentType = { "folder_row" }) { f ->
+                            itemsIndexed(folders, key = { _, f -> f.folderPath }, contentType = { _, _ -> "folder_row" }) { idx, f ->
                                 ListItem(
                                     headlineContent = { Text(f.folderPath.substringAfterLast('/').ifBlank { "Root" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     supportingContent = { Text("${f.folderPath} · ${f.itemCount} songs · ${formatDuration(f.totalDurationMs)}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     leadingContent = { Icon(YoruneIcons.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                                     colors = yoruneListItemColors(),
-                                    modifier = Modifier.clickable { selectedFolder = f.folderPath }
+                                    modifier = Modifier
+                                        .yoruneItemEntrance(foldersEntranceState, f.folderPath, idx)
+                                        .clickable { selectedFolder = f.folderPath }
                                 )
                             }
                         }
@@ -1229,11 +1255,16 @@ private fun SongGridContent(
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     topPadding: Dp,
     bottomPadding: PaddingValues,
-    onTrackClick: (Int) -> Unit
+    onTrackClick: (Int) -> Unit,
+    entranceListKey: Any = "song_grid"
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val navBarVisibility = LocalNavBarVisibility.current
+    val entranceState = rememberYoruneItemEntranceState(
+        listKey = entranceListKey,
+        isScrolling = { gridState.isScrollInProgress }
+    )
     BindNavBarToLazyGrid(state = gridState, navBarVisibility = navBarVisibility)
     LazyVerticalGrid(
         state = gridState,
@@ -1258,6 +1289,7 @@ private fun SongGridContent(
             val interactionSource = remember(track.uri) { MutableInteractionSource() }
             Column(
                 modifier = Modifier
+                    .yoruneItemEntrance(entranceState, track.uri, idx)
                     .yorunePressScale(interactionSource, pressedScale = 0.96f)
                     .creamInkCard(RoundedCornerShape(extras.cardRadius))
                     .clickable(
@@ -1296,11 +1328,16 @@ private fun TrackListContent(
     onFavoriteClick: (AudioTrackEntity) -> Unit,
     bottomPadding: PaddingValues,
     topPadding: Dp = 0.dp,
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    entranceListKey: Any = "track_list"
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val navBarVisibility = LocalNavBarVisibility.current
+    val entranceState = rememberYoruneItemEntranceState(
+        listKey = entranceListKey,
+        isScrolling = { listState.isScrollInProgress }
+    )
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
     LazyColumn(
         state = listState,
@@ -1333,6 +1370,7 @@ private fun TrackListContent(
             }
             Row(
                 modifier = Modifier
+                    .yoruneItemEntrance(entranceState, track.uri, idx)
                     .fillMaxWidth()
                     .yorunePressScale(
                         interactionSource = interactionSource,
@@ -1454,6 +1492,10 @@ private fun AlbumDetailView(
         Modifier
     }
 
+    val albumEntranceState = rememberYoruneItemEntranceState(
+        listKey = "album_detail_${album.album}|${album.artist}",
+        isScrolling = { listState.isScrollInProgress }
+    )
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
     LazyColumn(
         state = listState,
@@ -1575,6 +1617,7 @@ private fun AlbumDetailView(
             val numText = if (num < 10) "0$num" else "$num"
             Row(
                 modifier = Modifier
+                    .yoruneItemEntrance(albumEntranceState, track.uri, idx)
                     .fillMaxWidth()
                     .clickable { onTrackClick(idx) }
                     .padding(horizontal = 24.dp, vertical = 10.dp),
@@ -1645,6 +1688,10 @@ private fun ArtistDetailView(
         Modifier
     }
 
+    val artistEntranceState = rememberYoruneItemEntranceState(
+        listKey = "artist_detail_${artist.artist}",
+        isScrolling = { listState.isScrollInProgress }
+    )
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
     LazyColumn(
         state = listState,
@@ -1842,7 +1889,9 @@ private fun ArtistDetailView(
                     )
                 },
                 colors = yoruneListItemColors(),
-                modifier = Modifier.clickable { onTrackClick(idx) }
+                modifier = Modifier
+                    .yoruneItemEntrance(artistEntranceState, track.uri, idx)
+                    .clickable { onTrackClick(idx) }
             )
         }
     }

@@ -95,9 +95,11 @@ import com.zykrave.yorune.ui.theme.collapsingTopBarFraction
 import com.zykrave.yorune.ui.theme.creamInkCard
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneCheckboxColors
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
@@ -271,6 +273,10 @@ fun PlaylistsScreen(
                     val screenExtras = LocalYoruneExtras.current
                     val density = LocalDensity.current
                     val collapseRangePx = with(density) { CreamInkCollapsingTopBarDefaults.CollapseRange.toPx() }
+                    val playlistsEntranceState = rememberYoruneItemEntranceState(
+                        listKey = "playlists_hub",
+                        isScrolling = { playlistsListState.isScrollInProgress }
+                    )
                     BindNavBarToLazyList(state = playlistsListState, navBarVisibility = navBarVisibility)
                     LazyColumn(
                         state = playlistsListState,
@@ -336,11 +342,11 @@ fun PlaylistsScreen(
                                 )
                             }
                         } else {
-                            items(
+                            itemsIndexed(
                                 items = playlistItems,
-                                key = { it.playlist.id },
-                                contentType = { "playlist_row" }
-                            ) { plItem ->
+                                key = { _, plItem -> plItem.playlist.id },
+                                contentType = { _, _ -> "playlist_row" }
+                            ) { idx, plItem ->
                                 val pl = plItem.playlist
                                 val count = plItem.trackCount
                                 val resolvedCover = plItem.coverUri
@@ -361,6 +367,7 @@ fun PlaylistsScreen(
                                 val plInteraction = remember(pl.id) { MutableInteractionSource() }
                                 Row(
                                     modifier = Modifier
+                                        .yoruneItemEntrance(playlistsEntranceState, pl.id, idx)
                                         .fillMaxWidth()
                                         .padding(horizontal = 24.dp)
                                         .yorunePressScale(plInteraction, pressedScale = 0.96f)
@@ -599,6 +606,10 @@ private fun PlaylistDetailView(
         Modifier
     }
 
+    val detailEntranceState = rememberYoruneItemEntranceState(
+        listKey = "playlist_detail_${playlist.id}",
+        isScrolling = { detailListState.isScrollInProgress }
+    )
     BindNavBarToLazyList(state = detailListState, navBarVisibility = navBarVisibility)
     ShowNavBarWhenModalCloses(
         isModalOpen = showAddTracksDialog,
@@ -756,6 +767,7 @@ private fun PlaylistDetailView(
             val trackInteraction = remember(idx, track.uri) { MutableInteractionSource() }
             Row(
                 modifier = Modifier
+                    .yoruneItemEntrance(detailEntranceState, "${track.uri}_$idx", idx)
                     .fillMaxWidth()
                     .yorunePressScale(trackInteraction, pressedScale = 0.98f)
                     .clickable(

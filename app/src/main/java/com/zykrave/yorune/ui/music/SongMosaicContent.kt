@@ -55,6 +55,8 @@ import com.zykrave.yorune.ui.theme.CreamInkAccentDot
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 
 @Composable
@@ -69,7 +71,8 @@ fun SongMosaicContent(
     topPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
     emptyMessage: String = "No songs yet",
-    onPickSafFolder: (() -> Unit)? = null
+    onPickSafFolder: (() -> Unit)? = null,
+    entranceListKey: Any = "song_mosaic"
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
@@ -85,6 +88,10 @@ fun SongMosaicContent(
     val navBarVisibility = LocalNavBarVisibility.current
     val blocks = remember(tracks) { tracks.chunked(6) }
     val gap = 8.dp
+    val entranceState = rememberYoruneItemEntranceState(
+        listKey = entranceListKey,
+        isScrolling = { listState.isScrollInProgress }
+    )
 
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
 
@@ -115,7 +122,13 @@ fun SongMosaicContent(
                 val isLayoutA = blockIndex % 2 == 0
 
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .yoruneItemEntrance(
+                            state = entranceState,
+                            itemKey = block.first().uri,
+                            index = blockIndex
+                        )
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(gap)
                 ) {
                     val bigTrack = block[0]

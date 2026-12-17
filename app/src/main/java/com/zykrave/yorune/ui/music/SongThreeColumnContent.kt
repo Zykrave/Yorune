@@ -50,6 +50,8 @@ import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCard
+import com.zykrave.yorune.ui.theme.rememberYoruneItemEntranceState
+import com.zykrave.yorune.ui.theme.yoruneItemEntrance
 import com.zykrave.yorune.ui.theme.yorunePressScale
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -65,7 +67,8 @@ fun SongThreeColumnContent(
     topPadding: Dp = 0.dp,
     gridState: LazyGridState = rememberLazyGridState(),
     emptyMessage: String = "No songs yet",
-    onPickSafFolder: (() -> Unit)? = null
+    onPickSafFolder: (() -> Unit)? = null,
+    entranceListKey: Any = "song_three_col"
 ) {
     if (tracks.isEmpty()) {
         Box(modifier = Modifier.padding(top = topPadding)) {
@@ -83,6 +86,10 @@ fun SongThreeColumnContent(
     val navBarVisibility = LocalNavBarVisibility.current
     val cardShape = RoundedCornerShape(extras.cardRadius)
     val decodePx = 220.coerceAtMost(extras.maxArtworkPx)
+    val entranceState = rememberYoruneItemEntranceState(
+        listKey = entranceListKey,
+        isScrolling = { gridState.isScrollInProgress }
+    )
 
     BindNavBarToLazyGrid(state = gridState, navBarVisibility = navBarVisibility)
 
@@ -128,6 +135,11 @@ fun SongThreeColumnContent(
 
             Column(
                 modifier = Modifier
+                    .yoruneItemEntrance(
+                        state = entranceState,
+                        itemKey = track.uri,
+                        index = idx
+                    )
                     .yorunePressScale(
                         interactionSource = interactionSource,
                         pressedScale = 0.96f,
