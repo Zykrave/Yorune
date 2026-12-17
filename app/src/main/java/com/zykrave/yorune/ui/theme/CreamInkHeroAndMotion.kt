@@ -6,6 +6,7 @@ import androidx.compose.animation.Animatable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -701,6 +702,173 @@ fun YoruneAnimatedPlayPauseIcon(
 }
 
 /**
+ * Shuffle icon with smooth tint transition and a TILT + scale pop when toggled ON after
+ * initial composition. All animated values are read only in graphicsLayer / drawBehind.
+ */
+@Composable
+fun YoruneAnimatedShuffleIcon(
+    shuffleEnabled: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "Shuffle"
+) {
+    val extras = LocalYoruneExtras.current
+    val allowMotion = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+    val speed = CreamInkMotion.clampedSpeed(extras.animationSpeed)
+    val targetTint = if (shuffleEnabled) activeColor else inactiveColor
+
+    val colorAnim = remember { Animatable(targetTint) }
+    val popScale = remember { Animatable(1f) }
+    val tiltRot = remember { Animatable(0f) }
+    var prevShuffle by remember { mutableStateOf(shuffleEnabled) }
+
+    LaunchedEffect(shuffleEnabled, targetTint, allowMotion, speed) {
+        val turnedOn = !prevShuffle && shuffleEnabled
+        val changed = prevShuffle != shuffleEnabled
+        prevShuffle = shuffleEnabled
+
+        if (!allowMotion) {
+            colorAnim.snapTo(targetTint)
+            popScale.snapTo(1f)
+            tiltRot.snapTo(0f)
+            return@LaunchedEffect
+        }
+
+        if (changed) {
+            launch {
+                colorAnim.animateTo(
+                    targetValue = targetTint,
+                    animationSpec = CreamInkMotion.fadeTween(speed, baseMs = 180)
+                )
+            }
+            if (turnedOn) {
+                launch {
+                    tiltRot.animateTo(
+                        targetValue = 0f,
+                        animationSpec = CreamInkMotion.tiltSpring(speed),
+                        initialVelocity = -420f * speed
+                    )
+                }
+                popScale.snapTo(1f)
+                popScale.animateTo(1.20f, CreamInkMotion.movementSpring(speed))
+                popScale.animateTo(1f, CreamInkMotion.movementSpring(speed))
+            }
+        } else {
+            colorAnim.snapTo(targetTint)
+        }
+    }
+
+    val painter = rememberVectorPainter(image = YoruneIcons.Shuffle)
+    Box(
+        modifier = modifier
+            .semantics {
+                this.contentDescription = contentDescription
+                this.role = Role.Image
+            }
+            .graphicsLayer {
+                if (allowMotion) {
+                    scaleX = popScale.value
+                    scaleY = popScale.value
+                    rotationZ = tiltRot.value
+                }
+            }
+            .drawBehind {
+                with(painter) {
+                    draw(size = size, colorFilter = ColorFilter.tint(colorAnim.value))
+                }
+            }
+    )
+}
+
+/**
+ * Repeat icon with smooth tint transition, scale pop on mode changes, and short crossfade
+ * when toggling Repeat One after initial composition.
+ */
+@Composable
+fun YoruneAnimatedRepeatIcon(
+    isRepeatOne: Boolean,
+    isRepeatActive: Boolean,
+    activeColor: Color,
+    inactiveColor: Color,
+    contentDescription: String,
+    modifier: Modifier = Modifier
+) {
+    val extras = LocalYoruneExtras.current
+    val allowMotion = !extras.reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
+    val speed = CreamInkMotion.clampedSpeed(extras.animationSpeed)
+    val targetTint = if (isRepeatActive) activeColor else inactiveColor
+
+    val colorAnim = remember { Animatable(targetTint) }
+    val popScale = remember { Animatable(1f) }
+    var prevState by remember { mutableStateOf(Pair(isRepeatActive, isRepeatOne)) }
+
+    LaunchedEffect(isRepeatActive, isRepeatOne, targetTint, allowMotion, speed) {
+        val currentState = Pair(isRepeatActive, isRepeatOne)
+        val changed = prevState != currentState
+        prevState = currentState
+
+        if (!allowMotion) {
+            colorAnim.snapTo(targetTint)
+            popScale.snapTo(1f)
+            return@LaunchedEffect
+        }
+
+        if (changed) {
+            launch {
+                colorAnim.animateTo(
+                    targetValue = targetTint,
+                    animationSpec = CreamInkMotion.fadeTween(speed, baseMs = 180)
+                )
+            }
+            popScale.snapTo(1f)
+            popScale.animateTo(1.18f, CreamInkMotion.movementSpring(speed))
+            popScale.animateTo(1f, CreamInkMotion.movementSpring(speed))
+        } else {
+            colorAnim.snapTo(targetTint)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .semantics {
+                this.contentDescription = contentDescription
+                this.role = Role.Image
+            }
+            .graphicsLayer {
+                if (allowMotion) {
+                    scaleX = popScale.value
+                    scaleY = popScale.value
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Crossfade(
+            targetState = isRepeatOne,
+            animationSpec = if (allowMotion) {
+                CreamInkMotion.fadeTween(speed, baseMs = 180)
+            } else {
+                tween(durationMillis = 0)
+            },
+            label = "yorune_repeat_icon"
+        ) { repeatOne ->
+            val painter = rememberVectorPainter(
+                image = if (repeatOne) YoruneIcons.RepeatOne else YoruneIcons.Repeat
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        with(painter) {
+                            draw(size = size, colorFilter = ColorFilter.tint(colorAnim.value))
+                        }
+                    }
+            )
+        }
+    }
+}
+
+/**
  * Fires a light tactile haptic tick only when the user's Accessibility > Haptic feedback setting is ON.
  */
 fun performCreamInkLightHaptic(view: View, enabled: Boolean) {
@@ -878,7 +1046,8 @@ fun CreamInkHeroOverlayIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    tint: Color = Color.White
+    tint: Color = Color.White,
+    motion: YoruneIconMotion = YoruneIconMotion.NONE
 ) {
     val shape = RoundedCornerShape(LocalYoruneExtras.current.smallRadius)
     val interactionSource = remember { MutableInteractionSource() }
@@ -900,7 +1069,9 @@ fun CreamInkHeroOverlayIconButton(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .yoruneIconMotion(interactionSource, motion)
             )
         }
     }

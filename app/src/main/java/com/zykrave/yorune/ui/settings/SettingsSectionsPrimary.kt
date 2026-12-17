@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,12 +87,15 @@ import com.zykrave.yorune.ui.theme.FontChoice
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.ThemeMode
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSliderColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
@@ -784,38 +788,50 @@ fun NavigationSubScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        val upInteraction = remember { MutableInteractionSource() }
                         IconButton(
                             enabled = idx > 0,
+                            interactionSource = upInteraction,
                             onClick = {
                                 val m = allNavOrdered.toMutableList()
                                 val item = m.removeAt(idx)
                                 m.add(idx - 1, item)
                                 viewModel.updateSettings { s -> s.copy(navOrderCsv = m.joinToString(",") { it.route }) }
                             },
-                            modifier = Modifier.testTag("nav_order_up_${tab.route}")
+                            modifier = Modifier
+                                .yorunePressScale(upInteraction, pressedScale = 0.92f)
+                                .testTag("nav_order_up_${tab.route}")
                         ) {
                             Icon(
                                 YoruneIcons.ArrowUpward,
                                 contentDescription = "Move ${tab.label} up",
                                 tint = if (idx > 0) colors.onSurface else colors.mutedText.copy(alpha = 0.4f),
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .yoruneIconMotion(upInteraction, YoruneIconMotion.BOUNCE)
                             )
                         }
+                        val downInteraction = remember { MutableInteractionSource() }
                         IconButton(
                             enabled = idx < allNavOrdered.lastIndex,
+                            interactionSource = downInteraction,
                             onClick = {
                                 val m = allNavOrdered.toMutableList()
                                 val item = m.removeAt(idx)
                                 m.add(idx + 1, item)
                                 viewModel.updateSettings { s -> s.copy(navOrderCsv = m.joinToString(",") { it.route }) }
                             },
-                            modifier = Modifier.testTag("nav_order_down_${tab.route}")
+                            modifier = Modifier
+                                .yorunePressScale(downInteraction, pressedScale = 0.92f)
+                                .testTag("nav_order_down_${tab.route}")
                         ) {
                             Icon(
                                 YoruneIcons.ArrowDownward,
                                 contentDescription = "Move ${tab.label} down",
                                 tint = if (idx < allNavOrdered.lastIndex) colors.onSurface else colors.mutedText.copy(alpha = 0.4f),
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .yoruneIconMotion(downInteraction, YoruneIconMotion.BOUNCE)
                             )
                         }
                     }
@@ -1341,15 +1357,21 @@ fun PlaybackProfilesSubScreen(
                                 )
                             }
                             if (!prof.isBuiltIn) {
+                                val deleteInteraction = remember { MutableInteractionSource() }
                                 IconButton(
                                     onClick = { viewModel.deletePlaybackProfile(prof.id) },
-                                    modifier = Modifier.size(48.dp)
+                                    interactionSource = deleteInteraction,
+                                    modifier = Modifier
+                                        .yorunePressScale(deleteInteraction, pressedScale = 0.92f)
+                                        .size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = YoruneIcons.Delete,
                                         contentDescription = "Delete ${prof.name}",
                                         tint = colors.mutedText,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .yoruneIconMotion(deleteInteraction, YoruneIconMotion.WIGGLE)
                                     )
                                 }
                             }
@@ -1759,11 +1781,17 @@ fun LyricsSubScreen(
                         )
                     }
                     if (!folderUriStr.isNullOrBlank()) {
-                        IconButton(onClick = { viewModel.clearLyricsFolder() }) {
+                        val clearFolderInteraction = remember { MutableInteractionSource() }
+                        IconButton(
+                            onClick = { viewModel.clearLyricsFolder() },
+                            interactionSource = clearFolderInteraction,
+                            modifier = Modifier.yorunePressScale(clearFolderInteraction, pressedScale = 0.92f)
+                        ) {
                             Icon(
                                 imageVector = YoruneIcons.Close,
                                 contentDescription = "Remove lyrics folder",
-                                tint = colors.mutedText
+                                tint = colors.mutedText,
+                                modifier = Modifier.yoruneIconMotion(clearFolderInteraction, YoruneIconMotion.WIGGLE)
                             )
                         }
                     }

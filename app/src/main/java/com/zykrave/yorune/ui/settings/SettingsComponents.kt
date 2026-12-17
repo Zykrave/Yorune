@@ -6,6 +6,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,11 +61,13 @@ import com.zykrave.yorune.ui.theme.CreamInkChipMinHeight
 import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCardBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
@@ -89,7 +92,9 @@ fun SettingsGroupLabel(
 @Composable
 fun SettingsIconPlate(
     icon: ImageVector,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    interactionSource: InteractionSource? = null,
+    motion: YoruneIconMotion = YoruneIconMotion.BOUNCE
 ) {
     val extras = LocalYoruneExtras.current
     val cs = MaterialTheme.colorScheme
@@ -105,7 +110,15 @@ fun SettingsIconPlate(
             imageVector = icon,
             contentDescription = null,
             tint = cs.primary,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier
+                .size(20.dp)
+                .then(
+                    if (interactionSource != null) {
+                        Modifier.yoruneIconMotion(interactionSource, motion)
+                    } else {
+                        Modifier
+                    }
+                )
         )
     }
 }
@@ -137,7 +150,7 @@ fun SettingsHubRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SettingsIconPlate(icon = icon)
+        SettingsIconPlate(icon = icon, interactionSource = interactionSource)
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Row(
@@ -583,7 +596,9 @@ fun SettingsNavigationRow(
             imageVector = icon,
             contentDescription = null,
             tint = cs.primary,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier
+                .size(20.dp)
+                .yoruneIconMotion(interactionSource, YoruneIconMotion.BOUNCE)
         )
         Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {

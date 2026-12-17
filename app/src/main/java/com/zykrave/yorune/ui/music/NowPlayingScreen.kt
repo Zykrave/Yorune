@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -112,6 +113,8 @@ import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.CreamInkVerticalEdgeLabel
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneAnimatedRepeatIcon
+import com.zykrave.yorune.ui.theme.YoruneAnimatedShuffleIcon
 import com.zykrave.yorune.ui.theme.YoruneFavoriteIcon
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
@@ -123,9 +126,11 @@ import com.zykrave.yorune.ui.theme.rememberCreamInkHaptic
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneMenuItemColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSliderColors
 import com.zykrave.yorune.ui.theme.yoruneSwitchColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
@@ -351,6 +356,7 @@ fun NowPlayingScreen(
                                 icon = YoruneIcons.KeyboardArrowDown,
                                 contentDescription = "Collapse player",
                                 onClick = onCollapse,
+                                motion = YoruneIconMotion.BOUNCE,
                                 modifier = Modifier.testTag("now_playing_collapse")
                             )
                             Text(
@@ -366,6 +372,7 @@ fun NowPlayingScreen(
                                     icon = YoruneIcons.MoreVert,
                                     contentDescription = "More options",
                                     onClick = { showMoreMenu = true },
+                                    motion = YoruneIconMotion.BOUNCE,
                                     modifier = Modifier.testTag("now_playing_more")
                                 )
                                 NowPlayingOverflowMenu(
@@ -418,6 +425,7 @@ fun NowPlayingScreen(
                                 onClick = onCollapse,
                                 icon = YoruneIcons.KeyboardArrowDown,
                                 contentDescription = "Collapse player",
+                                motion = YoruneIconMotion.BOUNCE,
                                 modifier = Modifier.testTag("now_playing_collapse")
                             )
                             Text(
@@ -509,6 +517,7 @@ fun NowPlayingScreen(
                                 onClick = onCollapse,
                                 icon = YoruneIcons.KeyboardArrowDown,
                                 contentDescription = "Collapse player",
+                                motion = YoruneIconMotion.BOUNCE,
                                 modifier = Modifier.testTag("now_playing_collapse")
                             )
                             Text(
@@ -834,6 +843,7 @@ fun NowPlayingScreen(
                                     icon = YoruneIcons.KeyboardArrowDown,
                                     contentDescription = "Collapse player",
                                     onClick = onCollapse,
+                                    motion = YoruneIconMotion.BOUNCE,
                                     modifier = Modifier.testTag("now_playing_collapse")
                                 )
                                 Text(
@@ -849,6 +859,7 @@ fun NowPlayingScreen(
                                         icon = YoruneIcons.MoreVert,
                                         contentDescription = "More options",
                                         onClick = { showMoreMenu = true },
+                                        motion = YoruneIconMotion.BOUNCE,
                                         modifier = Modifier.testTag("now_playing_more")
                                     )
                                     NowPlayingOverflowMenu(
@@ -989,9 +1000,12 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val prevInteractionSource = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = { viewModel.playback.skipPrevious() },
+                        interactionSource = prevInteractionSource,
                         modifier = Modifier
+                            .yorunePressScale(prevInteractionSource, pressedScale = 0.92f)
                             .size(56.dp)
                             .testTag("now_playing_prev")
                     ) {
@@ -999,7 +1013,9 @@ fun NowPlayingScreen(
                             YoruneIcons.SkipPrevious,
                             contentDescription = "Previous",
                             tint = bodyPrimaryColor,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier
+                                .size(32.dp)
+                                .yoruneIconMotion(prevInteractionSource, YoruneIconMotion.NUDGE_LEFT)
                         )
                     }
                     CreamInkPlayIconPlate(
@@ -1015,9 +1031,12 @@ fun NowPlayingScreen(
                         emphasized = true,
                         modifier = Modifier.testTag("now_playing_play_pause")
                     )
+                    val nextInteractionSource = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = { viewModel.playback.skipNext() },
+                        interactionSource = nextInteractionSource,
                         modifier = Modifier
+                            .yorunePressScale(nextInteractionSource, pressedScale = 0.92f)
                             .size(56.dp)
                             .testTag("now_playing_next")
                     ) {
@@ -1025,7 +1044,9 @@ fun NowPlayingScreen(
                             YoruneIcons.SkipNext,
                             contentDescription = "Next",
                             tint = bodyPrimaryColor,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier
+                                .size(32.dp)
+                                .yoruneIconMotion(nextInteractionSource, YoruneIconMotion.NUDGE_RIGHT)
                         )
                     }
                 }
@@ -1037,30 +1058,39 @@ fun NowPlayingScreen(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val shuffleInteractionSource = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = { viewModel.playback.toggleShuffle() },
+                        interactionSource = shuffleInteractionSource,
                         modifier = Modifier
+                            .yorunePressScale(shuffleInteractionSource, pressedScale = 0.92f)
                             .size(48.dp)
                             .testTag("now_playing_shuffle")
                     ) {
-                        Icon(
-                            YoruneIcons.Shuffle,
+                        YoruneAnimatedShuffleIcon(
+                            shuffleEnabled = playbackState.shuffleEnabled,
+                            activeColor = accent,
+                            inactiveColor = bodyMutedColor,
                             contentDescription = "Shuffle",
-                            tint = if (playbackState.shuffleEnabled) accent else bodyMutedColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(48.dp))
+                    val repeatInteractionSource = remember { MutableInteractionSource() }
                     IconButton(
                         onClick = { viewModel.playback.cycleRepeatMode() },
+                        interactionSource = repeatInteractionSource,
                         modifier = Modifier
+                            .yorunePressScale(repeatInteractionSource, pressedScale = 0.92f)
                             .size(48.dp)
                             .testTag("now_playing_repeat")
                     ) {
-                        Icon(
-                            imageVector = if (playbackState.repeatMode == RepeatMode.ONE) YoruneIcons.RepeatOne else YoruneIcons.Repeat,
+                        YoruneAnimatedRepeatIcon(
+                            isRepeatOne = playbackState.repeatMode == RepeatMode.ONE,
+                            isRepeatActive = playbackState.repeatMode != RepeatMode.OFF,
+                            activeColor = accent,
+                            inactiveColor = bodyMutedColor,
                             contentDescription = playbackState.repeatMode.label,
-                            tint = if (playbackState.repeatMode != RepeatMode.OFF) accent else bodyMutedColor,
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -1084,34 +1114,94 @@ fun NowPlayingScreen(
                     modifier = actionBarModifier,
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(48.dp).testTag("np_queue_btn")) {
-                        Icon(YoruneIcons.QueueMusic, contentDescription = "Queue", tint = bodyActionIconColor, modifier = Modifier.size(24.dp))
+                    val queueInteractionSource = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { showQueueSheet = true },
+                        interactionSource = queueInteractionSource,
+                        modifier = Modifier
+                            .yorunePressScale(queueInteractionSource, pressedScale = 0.92f)
+                            .size(48.dp)
+                            .testTag("np_queue_btn")
+                    ) {
+                        Icon(
+                            YoruneIcons.QueueMusic,
+                            contentDescription = "Queue",
+                            tint = bodyActionIconColor,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .yoruneIconMotion(queueInteractionSource, YoruneIconMotion.NUDGE_RIGHT)
+                        )
                     }
-                    IconButton(onClick = { showLyricsSheet = true }, modifier = Modifier.size(48.dp).testTag("np_lyrics_btn")) {
-                        Icon(YoruneIcons.Lyrics, contentDescription = "Lyrics", tint = bodyActionIconColor, modifier = Modifier.size(24.dp))
+                    val lyricsInteractionSource = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { showLyricsSheet = true },
+                        interactionSource = lyricsInteractionSource,
+                        modifier = Modifier
+                            .yorunePressScale(lyricsInteractionSource, pressedScale = 0.92f)
+                            .size(48.dp)
+                            .testTag("np_lyrics_btn")
+                    ) {
+                        Icon(
+                            YoruneIcons.Lyrics,
+                            contentDescription = "Lyrics",
+                            tint = bodyActionIconColor,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .yoruneIconMotion(lyricsInteractionSource, YoruneIconMotion.TILT)
+                        )
                     }
-                    IconButton(onClick = { showEqSheet = true }, modifier = Modifier.size(48.dp).testTag("np_eq_btn")) {
+                    val eqInteractionSource = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { showEqSheet = true },
+                        interactionSource = eqInteractionSource,
+                        modifier = Modifier
+                            .yorunePressScale(eqInteractionSource, pressedScale = 0.92f)
+                            .size(48.dp)
+                            .testTag("np_eq_btn")
+                    ) {
                         Icon(
                             YoruneIcons.Equalizer,
                             contentDescription = "Equalizer",
                             tint = if (eqState.enabled) accent else bodyActionIconColor,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier
+                                .size(24.dp)
+                                .yoruneIconMotion(eqInteractionSource, YoruneIconMotion.GEAR)
                         )
                     }
-                    IconButton(onClick = { showSpeedSheet = true }, modifier = Modifier.size(48.dp).testTag("np_speed_btn")) {
+                    val speedInteractionSource = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { showSpeedSheet = true },
+                        interactionSource = speedInteractionSource,
+                        modifier = Modifier
+                            .yorunePressScale(speedInteractionSource, pressedScale = 0.92f)
+                            .size(48.dp)
+                            .testTag("np_speed_btn")
+                    ) {
                         Icon(
                             YoruneIcons.Speed,
                             contentDescription = "Playback speed",
                             tint = if (playbackState.playbackSpeed != 1f) accent else bodyActionIconColor,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier
+                                .size(24.dp)
+                                .yoruneIconMotion(speedInteractionSource, YoruneIconMotion.BOUNCE)
                         )
                     }
-                    IconButton(onClick = { showSleepSheet = true }, modifier = Modifier.size(48.dp).testTag("np_sleep_btn")) {
+                    val sleepInteractionSource = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { showSleepSheet = true },
+                        interactionSource = sleepInteractionSource,
+                        modifier = Modifier
+                            .yorunePressScale(sleepInteractionSource, pressedScale = 0.92f)
+                            .size(48.dp)
+                            .testTag("np_sleep_btn")
+                    ) {
                         Icon(
                             YoruneIcons.Bedtime,
                             contentDescription = "Sleep timer",
                             tint = if (playbackState.sleepTimerRemainingMs > 0L) accent else bodyActionIconColor,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier
+                                .size(24.dp)
+                                .yoruneIconMotion(sleepInteractionSource, YoruneIconMotion.WIGGLE)
                         )
                     }
                     if (isJapanesePosterMode) {
@@ -1217,14 +1307,52 @@ fun NowPlayingScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(enabled = idx > 0, onClick = { viewModel.playback.reorderQueue(idx, idx - 1) }) {
-                                Icon(YoruneIcons.ArrowUpward, contentDescription = "Move up", tint = if (idx > 0) colors.onSurface else colors.mutedText.copy(alpha = 0.4f), modifier = Modifier.size(18.dp))
+                            val moveUpInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                enabled = idx > 0,
+                                interactionSource = moveUpInteraction,
+                                onClick = { viewModel.playback.reorderQueue(idx, idx - 1) },
+                                modifier = Modifier.yorunePressScale(moveUpInteraction, pressedScale = 0.92f)
+                            ) {
+                                Icon(
+                                    YoruneIcons.ArrowUpward,
+                                    contentDescription = "Move up",
+                                    tint = if (idx > 0) colors.onSurface else colors.mutedText.copy(alpha = 0.4f),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .yoruneIconMotion(moveUpInteraction, YoruneIconMotion.BOUNCE)
+                                )
                             }
-                            IconButton(enabled = idx < playbackState.queue.lastIndex, onClick = { viewModel.playback.reorderQueue(idx, idx + 1) }) {
-                                Icon(YoruneIcons.ArrowDownward, contentDescription = "Move down", tint = if (idx < playbackState.queue.lastIndex) colors.onSurface else colors.mutedText.copy(alpha = 0.4f), modifier = Modifier.size(18.dp))
+                            val moveDownInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                enabled = idx < playbackState.queue.lastIndex,
+                                interactionSource = moveDownInteraction,
+                                onClick = { viewModel.playback.reorderQueue(idx, idx + 1) },
+                                modifier = Modifier.yorunePressScale(moveDownInteraction, pressedScale = 0.92f)
+                            ) {
+                                Icon(
+                                    YoruneIcons.ArrowDownward,
+                                    contentDescription = "Move down",
+                                    tint = if (idx < playbackState.queue.lastIndex) colors.onSurface else colors.mutedText.copy(alpha = 0.4f),
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .yoruneIconMotion(moveDownInteraction, YoruneIconMotion.BOUNCE)
+                                )
                             }
-                            IconButton(onClick = { viewModel.playback.removeFromQueue(idx) }) {
-                                Icon(YoruneIcons.Close, contentDescription = "Remove", tint = colors.mutedText, modifier = Modifier.size(18.dp))
+                            val removeQueueInteraction = remember { MutableInteractionSource() }
+                            IconButton(
+                                interactionSource = removeQueueInteraction,
+                                onClick = { viewModel.playback.removeFromQueue(idx) },
+                                modifier = Modifier.yorunePressScale(removeQueueInteraction, pressedScale = 0.92f)
+                            ) {
+                                Icon(
+                                    YoruneIcons.Close,
+                                    contentDescription = "Remove",
+                                    tint = colors.mutedText,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .yoruneIconMotion(removeQueueInteraction, YoruneIconMotion.WIGGLE)
+                                )
                             }
                         }
                     }
@@ -1869,11 +1997,31 @@ private fun LyricsBottomSheet(
                     Text(liveTrack.title, style = MaterialTheme.typography.labelMedium, color = colors.mutedText, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row {
-                    IconButton(onClick = triggerImport) {
-                        Icon(YoruneIcons.InsertDriveFile, contentDescription = "Import from file", tint = colors.onSurface)
+                    val importInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = triggerImport,
+                        interactionSource = importInteraction,
+                        modifier = Modifier.yorunePressScale(importInteraction, pressedScale = 0.92f)
+                    ) {
+                        Icon(
+                            YoruneIcons.InsertDriveFile,
+                            contentDescription = "Import from file",
+                            tint = colors.onSurface,
+                            modifier = Modifier.yoruneIconMotion(importInteraction, YoruneIconMotion.BOUNCE)
+                        )
                     }
-                    IconButton(onClick = { isEditing = !isEditing }) {
-                        Icon(if (isEditing) YoruneIcons.Close else YoruneIcons.Edit, contentDescription = "Edit lyrics", tint = colors.onSurface)
+                    val editLyricsInteraction = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { isEditing = !isEditing },
+                        interactionSource = editLyricsInteraction,
+                        modifier = Modifier.yorunePressScale(editLyricsInteraction, pressedScale = 0.92f)
+                    ) {
+                        Icon(
+                            if (isEditing) YoruneIcons.Close else YoruneIcons.Edit,
+                            contentDescription = "Edit lyrics",
+                            tint = colors.onSurface,
+                            modifier = Modifier.yoruneIconMotion(editLyricsInteraction, YoruneIconMotion.TILT)
+                        )
                     }
                 }
             }

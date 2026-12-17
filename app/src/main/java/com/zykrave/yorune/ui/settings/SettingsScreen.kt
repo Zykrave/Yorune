@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,13 +64,16 @@ import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
 import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
+import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCardBorder
 import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
+import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
 
@@ -869,14 +873,20 @@ private fun SettingsHubContent(
                         },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
+                                val clearInteractionSource = remember { MutableInteractionSource() }
                                 IconButton(
                                     onClick = { onSearchQueryChange("") },
-                                    modifier = Modifier.size(48.dp)
+                                    interactionSource = clearInteractionSource,
+                                    modifier = Modifier
+                                        .yorunePressScale(clearInteractionSource, pressedScale = 0.92f)
+                                        .size(48.dp)
                                 ) {
                                     Icon(
                                         imageVector = YoruneIcons.Close,
                                         contentDescription = "Clear search",
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .yoruneIconMotion(clearInteractionSource, YoruneIconMotion.BOUNCE)
                                     )
                                 }
                             }
