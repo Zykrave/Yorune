@@ -247,6 +247,7 @@ fun NowPlayingScreen(
     val isVinylNightMode = settings.playerLayout == PlayerLayoutStyle.VINYL_NIGHT
     val isFullBleedMode = settings.playerLayout == PlayerLayoutStyle.FULL_BLEED
     val isJapanesePosterMode = settings.playerLayout == PlayerLayoutStyle.JAPANESE_POSTER
+    val isStackedCardsMode = settings.playerLayout == PlayerLayoutStyle.STACKED_CARDS
 
     // Ensure status bar icons stay light & legible over the dark top hero scrim on any artwork
     CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode && !isVinylNightMode && !isJapanesePosterMode)
@@ -873,33 +874,50 @@ fun NowPlayingScreen(
                             .fillMaxWidth()
                             .height(heroArtHeight)
                             .clipToBounds()
-                            .then(artworkDragModifier)
+                            .then(if (!isStackedCardsMode) artworkDragModifier else Modifier)
                             .testTag("now_playing_artwork_drag_zone")
                     ) {
                         Box(modifier = Modifier.fillMaxSize().then(artworkRevealModifier)) {
-                            NowPlayingArtworkPager(
-                                previousTrack = playbackState.previousTrack,
-                                currentTrack = liveTrack,
-                                nextTrack = playbackState.nextTrack,
-                                currentQueueIndex = playbackState.currentIndex,
-                                isPlaying = playbackState.isPlaying,
-                                isVisible = isVisible,
-                                playerLayout = settings.playerLayout,
-                                artworkRotation = settings.artworkRotation,
-                                reducedMotion = settings.reducedMotion,
-                                isLowPerformance = isLowPerformance,
-                                enableBlur = perfTier.enableBlur,
-                                maxArtworkPx = perfTier.maxArtworkPx,
-                                maxArtHeightDp = heroArtHeight,
-                                immersiveHero = true,
-                                parallaxEnabled = settings.artworkParallax,
-                                parallaxOffsetPx = { scrollState.value.toFloat() },
-                                onTogglePlayPause = { viewModel.playback.togglePlayPause() },
-                                onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
-                                onSwipeToNext = { viewModel.playback.skipToNextTrack() },
-                                onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            if (isStackedCardsMode) {
+                                NowPlayingStackedArtwork(
+                                    queue = playbackState.queue,
+                                    currentIndex = playbackState.currentIndex,
+                                    currentTrack = liveTrack,
+                                    repeatMode = playbackState.repeatMode,
+                                    reducedMotion = settings.reducedMotion,
+                                    maxArtworkPx = perfTier.maxArtworkPx,
+                                    maxArtHeightDp = heroArtHeight - 48.dp,
+                                    onSkipPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                    onSkipNext = { viewModel.playback.skipToNextTrack() },
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(top = 48.dp)
+                                )
+                            } else {
+                                NowPlayingArtworkPager(
+                                    previousTrack = playbackState.previousTrack,
+                                    currentTrack = liveTrack,
+                                    nextTrack = playbackState.nextTrack,
+                                    currentQueueIndex = playbackState.currentIndex,
+                                    isPlaying = playbackState.isPlaying,
+                                    isVisible = isVisible,
+                                    playerLayout = settings.playerLayout,
+                                    artworkRotation = settings.artworkRotation,
+                                    reducedMotion = settings.reducedMotion,
+                                    isLowPerformance = isLowPerformance,
+                                    enableBlur = perfTier.enableBlur,
+                                    maxArtworkPx = perfTier.maxArtworkPx,
+                                    maxArtHeightDp = heroArtHeight,
+                                    immersiveHero = true,
+                                    parallaxEnabled = settings.artworkParallax,
+                                    parallaxOffsetPx = { scrollState.value.toFloat() },
+                                    onTogglePlayPause = { viewModel.playback.togglePlayPause() },
+                                    onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
+                                    onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                    onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
 
                         Box(
@@ -2772,6 +2790,46 @@ private fun LayoutSchematicPreview(
                         modifier = Modifier
                             .fillMaxWidth(0.42f)
                             .height(3.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(lineColor)
+                    )
+                }
+            }
+            PlayerLayoutStyle.STACKED_CARDS -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(vertical = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.56f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
+                            .background(blockColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(accent.copy(alpha = 0.28f))
+                            .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.56f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp))
+                            .background(blockColor)
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(18.dp)
+                            .height(4.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(lineColor)
                     )
