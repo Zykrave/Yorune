@@ -6,6 +6,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +29,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,32 +44,44 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zykrave.yorune.ui.theme.CreamInkBackIconPlate
 import com.zykrave.yorune.ui.theme.CreamInkBrushStroke
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
 import com.zykrave.yorune.ui.theme.CreamInkChipMinHeight
 import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
+import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
 import com.zykrave.yorune.ui.theme.YoruneIcons
 import com.zykrave.yorune.ui.theme.creamInkCardBorder
+import com.zykrave.yorune.ui.theme.creamInkModalEdgeBorder
 import com.zykrave.yorune.ui.theme.creamInkTonalPlateColor
+import com.zykrave.yorune.ui.theme.performCreamInkLightHaptic
+import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
@@ -73,7 +90,10 @@ import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneSliderColors
 import com.zykrave.yorune.ui.theme.yoruneSwitchColors
+import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun SettingsGroupLabel(
@@ -716,6 +736,280 @@ fun SettingsResetCard(
             )
             Spacer(modifier = Modifier.width(8.dp))
             CreamInkButtonLabel(buttonLabel)
+        }
+    }
+}
+
+@Composable
+fun DurationWheelPickerDialog(
+    title: String,
+    currentMinutes: Int,
+    currentSeconds: Int,
+    minutesRange: IntRange = 0..999,
+    secondsRange: IntRange = 0..59,
+    minutesUnitLabel: String = "min",
+    secondsUnitLabel: String = "sec",
+    onConfirm: (minutes: Int, seconds: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val extras = LocalYoruneExtras.current
+    val colors = LocalYoruneColors.current
+    val scope = rememberCoroutineScope()
+
+    val minuteValues = remember(minutesRange) { minutesRange.toList() }
+    val secondValues = remember(secondsRange) { secondsRange.toList() }
+    val initialMin = currentMinutes.coerceIn(minutesRange)
+    val initialSec = currentSeconds.coerceIn(secondsRange)
+
+    var selectedMinutes by remember { mutableIntStateOf(initialMin) }
+    var selectedSeconds by remember { mutableIntStateOf(initialSec) }
+    var minutesInput by remember { mutableStateOf(initialMin.toString()) }
+    var secondsInput by remember { mutableStateOf(initialSec.toString()) }
+
+    val minListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = minuteValues.indexOf(initialMin).coerceAtLeast(0)
+    )
+    val secListState = rememberLazyListState(
+        initialFirstVisibleItemIndex = secondValues.indexOf(initialSec).coerceAtLeast(0)
+    )
+
+    val dialogShape = RoundedCornerShape(extras.modalRadius)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+        shape = dialogShape,
+        containerColor = colors.cardSurface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
+        title = {
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    DurationNumberWheel(
+                        values = minuteValues,
+                        listState = minListState,
+                        selectedValue = selectedMinutes,
+                        unitLabel = minutesUnitLabel,
+                        onValueChanged = { next ->
+                            selectedMinutes = next
+                            minutesInput = next.toString()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("duration_wheel_minutes_list")
+                    )
+                    DurationNumberWheel(
+                        values = secondValues,
+                        listState = secListState,
+                        selectedValue = selectedSeconds,
+                        unitLabel = secondsUnitLabel,
+                        onValueChanged = { next ->
+                            selectedSeconds = next
+                            secondsInput = next.toString()
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("duration_wheel_seconds_list")
+                    )
+                }
+
+                Text(
+                    text = "0 $minutesUnitLabel 0 $secondsUnitLabel = nothing is hidden",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CreamInkTextField(
+                        value = minutesInput,
+                        onValueChange = { raw ->
+                            if (raw.isEmpty()) {
+                                minutesInput = ""
+                            } else {
+                                val parsed = raw.toIntOrNull()
+                                if (parsed != null && parsed in minutesRange) {
+                                    minutesInput = raw
+                                    selectedMinutes = parsed
+                                    val targetIndex = (parsed - minutesRange.first).coerceIn(0, minuteValues.lastIndex)
+                                    scope.launch { minListState.animateScrollToItem(targetIndex) }
+                                }
+                            }
+                        },
+                        label = { Text(minutesUnitLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("duration_wheel_minutes_input")
+                    )
+                    CreamInkTextField(
+                        value = secondsInput,
+                        onValueChange = { raw ->
+                            if (raw.isEmpty()) {
+                                secondsInput = ""
+                            } else {
+                                val parsed = raw.toIntOrNull()
+                                if (parsed != null && parsed in secondsRange) {
+                                    secondsInput = raw
+                                    selectedSeconds = parsed
+                                    val targetIndex = (parsed - secondsRange.first).coerceIn(0, secondValues.lastIndex)
+                                    scope.launch { secListState.animateScrollToItem(targetIndex) }
+                                }
+                            }
+                        },
+                        label = { Text(secondsUnitLabel) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("duration_wheel_seconds_input")
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                shape = RoundedCornerShape(999.dp),
+                colors = yoruneButtonColors(),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("duration_wheel_save_btn"),
+                onClick = { onConfirm(selectedMinutes, selectedSeconds) }
+            ) {
+                CreamInkButtonLabel("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                colors = yoruneTextButtonColors(),
+                onClick = onDismiss
+            ) {
+                CreamInkButtonLabel("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun DurationNumberWheel(
+    values: List<Int>,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    selectedValue: Int,
+    unitLabel: String,
+    onValueChanged: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val extras = LocalYoruneExtras.current
+    val colors = LocalYoruneColors.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+    val itemHeight = 42.dp
+
+    val centeredIndex by remember(listState, values.size) {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+            layoutInfo.visibleItemsInfo.minByOrNull { item ->
+                abs((item.offset + item.size / 2) - viewportCenter)
+            }?.index ?: 0
+        }
+    }
+
+    var hasInitializedHaptic by remember { mutableStateOf(false) }
+    LaunchedEffect(centeredIndex) {
+        val nextValue = values.getOrNull(centeredIndex) ?: return@LaunchedEffect
+        if (!hasInitializedHaptic) {
+            hasInitializedHaptic = true
+            return@LaunchedEffect
+        }
+        if (nextValue != selectedValue) {
+            onValueChanged(nextValue)
+            performCreamInkLightHaptic(view, enabled = extras.hapticFeedback)
+        }
+    }
+
+    Box(
+        modifier = modifier.height(itemHeight * 5),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(itemHeight)
+                .clip(RoundedCornerShape(extras.smallRadius))
+                .background(creamInkTonalPlateColor(onCard = true))
+                .border(1.dp, colors.outlineSubtle, RoundedCornerShape(extras.smallRadius))
+        )
+        LazyColumn(
+            state = listState,
+            flingBehavior = flingBehavior,
+            contentPadding = PaddingValues(vertical = itemHeight * 2),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize()
+        ) {
+            itemsIndexed(
+                items = values,
+                key = { _, value -> value }
+            ) { index, value ->
+                val distance = abs(index - centeredIndex)
+                val isCentered = distance == 0
+                val targetAlpha = when (distance) {
+                    0 -> 1f
+                    1 -> 0.58f
+                    else -> 0.28f
+                }
+                val targetScale = when (distance) {
+                    0 -> 1f
+                    1 -> 0.86f
+                    else -> 0.74f
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { scope.launch { listState.animateScrollToItem(index) } }
+                        )
+                        .graphicsLayer {
+                            alpha = targetAlpha
+                            scaleX = targetScale
+                            scaleY = targetScale
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (isCentered && unitLabel.isNotBlank()) "$value $unitLabel" else "$value",
+                        style = if (isCentered) {
+                            MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else {
+                            MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp)
+                        },
+                        color = if (isCentered) MaterialTheme.colorScheme.primary else colors.onSurface,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }

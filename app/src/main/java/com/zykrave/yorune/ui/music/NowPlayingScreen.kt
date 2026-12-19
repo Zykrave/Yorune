@@ -187,6 +187,7 @@ fun NowPlayingScreen(
     var showSleepSheet by remember { mutableStateOf(false) }
     var showLayoutSheet by remember { mutableStateOf(false) }
     var showAudioOutputDialog by remember { mutableStateOf(false) }
+    var fallbackLocationPath by remember { mutableStateOf<String?>(null) }
 
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -416,6 +417,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
+                                    showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
@@ -427,6 +429,14 @@ fun NowPlayingScreen(
                                                 )
                                             )
                                         }
+                                    },
+                                    onOpenFileLocation = { track ->
+                                        openTrackFolderOrFallback(
+                                            context = context,
+                                            viewModel = viewModel,
+                                            track = track,
+                                            onFallback = { fallbackLocationPath = it }
+                                        )
                                     }
                                 )
                             }
@@ -485,6 +495,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
+                                    showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
@@ -496,6 +507,14 @@ fun NowPlayingScreen(
                                                 )
                                             )
                                         }
+                                    },
+                                    onOpenFileLocation = { track ->
+                                        openTrackFolderOrFallback(
+                                            context = context,
+                                            viewModel = viewModel,
+                                            track = track,
+                                            onFallback = { fallbackLocationPath = it }
+                                        )
                                     }
                                 )
                             }
@@ -577,6 +596,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
+                                    showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
@@ -588,6 +608,14 @@ fun NowPlayingScreen(
                                                 )
                                             )
                                         }
+                                    },
+                                    onOpenFileLocation = { track ->
+                                        openTrackFolderOrFallback(
+                                            context = context,
+                                            viewModel = viewModel,
+                                            track = track,
+                                            onFallback = { fallbackLocationPath = it }
+                                        )
                                     }
                                 )
                             }
@@ -914,6 +942,7 @@ fun NowPlayingScreen(
                                         onDismiss = { showMoreMenu = false },
                                         currentLayout = settings.playerLayout,
                                         liveTrack = liveTrack,
+                                        showOpenFileLocation = settings.showOpenFileLocation,
                                         onOpenLayoutPicker = { showLayoutSheet = true },
                                         onOpenAudioOutput = { showAudioOutputDialog = true },
                                         onShareTrack = { track ->
@@ -925,6 +954,14 @@ fun NowPlayingScreen(
                                                     )
                                                 )
                                             }
+                                        },
+                                        onOpenFileLocation = { track ->
+                                            openTrackFolderOrFallback(
+                                                context = context,
+                                                viewModel = viewModel,
+                                                track = track,
+                                                onFallback = { fallbackLocationPath = it }
+                                            )
                                         }
                                     )
                                 }
@@ -1812,6 +1849,14 @@ fun NowPlayingScreen(
                 }
             }
         }
+    }
+
+    fallbackLocationPath?.let { path ->
+        OpenFileLocationFallbackDialog(
+            folderPath = path,
+            onCopied = { viewModel.showToast("Path copied") },
+            onDismiss = { fallbackLocationPath = null }
+        )
     }
 
     // Audio Output Dialog
@@ -2726,9 +2771,11 @@ private fun NowPlayingOverflowMenu(
     onDismiss: () -> Unit,
     currentLayout: PlayerLayoutStyle,
     liveTrack: AudioTrackEntity?,
+    showOpenFileLocation: Boolean,
     onOpenLayoutPicker: () -> Unit,
     onOpenAudioOutput: () -> Unit,
-    onShareTrack: (AudioTrackEntity) -> Unit
+    onShareTrack: (AudioTrackEntity) -> Unit,
+    onOpenFileLocation: (AudioTrackEntity) -> Unit
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -2766,6 +2813,17 @@ private fun NowPlayingOverflowMenu(
                     onDismiss()
                 }
             )
+            if (showOpenFileLocation) {
+                DropdownMenuItem(
+                    text = { Text("Open file location") },
+                    leadingIcon = { Icon(YoruneIcons.Folder, contentDescription = null) },
+                    colors = yoruneMenuItemColors(),
+                    onClick = {
+                        onOpenFileLocation(liveTrack)
+                        onDismiss()
+                    }
+                )
+            }
         }
     }
 }

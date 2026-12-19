@@ -535,6 +535,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         anchorId = "hide_short_songs",
         keywords = listOf("hide", "call", "recordings", "phone", "filter", "library")
     ),
+    SettingsSearchEntry(
+        id = "show_open_file_location",
+        title = "Show Open file location",
+        subtitle = "Adds an option to the song menu that opens the folder in your file manager",
+        section = SettingsSection.LIBRARY_SCANNING,
+        anchorId = "hide_short_songs",
+        keywords = listOf("open", "file", "location", "folder", "manager", "menu")
+    ),
 
     // File Manager
     SettingsSearchEntry(

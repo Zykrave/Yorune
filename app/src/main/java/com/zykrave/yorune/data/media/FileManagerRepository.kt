@@ -5,10 +5,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.os.StatFs
+import android.provider.DocumentsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import androidx.documentfile.provider.DocumentFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 
 data class FileEntry(
     val uri: Uri,
@@ -135,6 +138,103 @@ class FileManagerRepository(private val context: Context) {
         return Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
             data = Uri.parse("package:${context.packageName}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+
+    data class TrackFolderLocation(
+        val documentUri: Uri?,
+        val displayPath: String
+    )
+
+    fun resolveTrackFolderLocation(trackUri: String, folderPath: String): TrackFolderLocation {
+        val parsed = runCatching { Uri.parse(trackUri) }.getOrNull()
+
+        // 1. SAF / externalstorage document URI
+        if (parsed != null && DocumentsContract.isDocumentUri(context, parsed)) {
+            val docId = runCatching { DocumentsContract.getDocumentId(parsed) }.getOrNull()
+            if (!docId.isNullOrBlank() && docId.contains(':')) {
+                val volume = docId.substringBefore(':')
+                val relFile = docId.substringAfter(':')
+                val relDir = relFile.substringBeforeLast('/', "").trim('/')
+                val parentDocId = if (relDir.isEmpty()) "$volume:" else "$volume:$relDir"
+                val dirUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", parentDocId)
+                val display = if (volume == "primary") {
+                    if (relDir.isEmpty()) "/storage/emulated/0" else "/storage/emulated/0/$relDir"
+                } else {
+                    if (relDir.isEmpty()) "/storage/$volume" else "/storage/$volume/$relDir"
+                }
+                return TrackFolderLocation(dirUri, display)
+            }
+        }
+
+        // 2. Direct file:// path
+        if (parsed?.scheme == "file" && !parsed.path.isNullOrBlank()) {
+            val parent = File(parsed.path!!).parent ?: folderPath
+            return buildFromAbsoluteDirPath(parent)
+        }
+
+        // 3. MediaStore content:// URI — query DATA column if available for exact volume + path
+        if (parsed != null && parsed.scheme == "content") {
+            val dataPath = runCatching {
+                context.contentResolver.query(
+                    parsed,
+                    arrayOf(MediaStore.MediaColumns.DATA),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()
+            if (!dataPath.isNullOrBlank()) {
+                val parent = File(dataPath).parent
+                if (!parent.isNullOrBlank()) {
+                    return buildFromAbsoluteDirPath(parent)
+                }
+            }
+        }
+
+        // 4. Fallback to stored folderPath on primary external storage
+        val cleanRel = folderPath.trim().trim('/')
+        if (cleanRel.isNotEmpty()) {
+            if (cleanRel.startsWith("storage/")) {
+                return buildFromAbsoluteDirPath("/$cleanRel")
+            }
+            val docId = "primary:$cleanRel"
+            val dirUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", docId)
+            return TrackFolderLocation(dirUri, "/storage/emulated/0/$cleanRel")
+        }
+
+        return TrackFolderLocation(null, folderPath.ifBlank { "Unknown location" })
+    }
+
+    private fun buildFromAbsoluteDirPath(absDirPath: String): TrackFolderLocation {
+        val cleanDir = absDirPath.trimEnd('/')
+        val primaryRoot = "/storage/emulated/0"
+        if (cleanDir == primaryRoot || cleanDir.startsWith("$primaryRoot/")) {
+            val rel = cleanDir.removePrefix(primaryRoot).trim('/')
+            val docId = if (rel.isEmpty()) "primary:" else "primary:$rel"
+            val dirUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", docId)
+            return TrackFolderLocation(dirUri, cleanDir)
+        }
+        val storagePrefix = "/storage/"
+        if (cleanDir.startsWith(storagePrefix)) {
+            val rest = cleanDir.removePrefix(storagePrefix)
+            val volume = rest.substringBefore('/')
+            val rel = rest.substringAfter('/', "").trim('/')
+            if (volume.isNotBlank() && volume != "emulated") {
+                val docId = if (rel.isEmpty()) "$volume:" else "$volume:$rel"
+                val dirUri = DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", docId)
+                return TrackFolderLocation(dirUri, cleanDir)
+            }
+        }
+        return TrackFolderLocation(null, cleanDir.ifBlank { "Unknown location" })
+    }
+
+    fun buildOpenFolderIntent(documentUri: Uri): Intent {
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(documentUri, "vnd.android.document/directory")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 }

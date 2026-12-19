@@ -203,6 +203,7 @@ fun MusicLibraryScreen(
     var fileInfoTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
     var addToPlaylistTargets by remember { mutableStateOf<List<AudioTrackEntity>?>(null) }
     var deleteConfirmTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
+    var fallbackLocationPath by remember { mutableStateOf<String?>(null) }
 
     val navBarVisibility = LocalNavBarVisibility.current
     LaunchedEffect(activeCategory, songViewStyle, selectedAlbum, selectedArtist, selectedGenre, selectedFolder, navBarVisibility) {
@@ -213,6 +214,7 @@ fun MusicLibraryScreen(
             contextTrack != null ||
             metadataTrack != null ||
             fileInfoTrack != null ||
+            fallbackLocationPath != null ||
             addToPlaylistTargets != null ||
             deleteConfirmTrack != null,
         navBarVisibility = navBarVisibility
@@ -1120,11 +1122,30 @@ fun MusicLibraryScreen(
                 ActionSheetRow(YoruneIcons.Info, "View file information") {
                     fileInfoTrack = track; contextTrack = null
                 }
+                if (settings.showOpenFileLocation) {
+                    ActionSheetRow(YoruneIcons.Folder, "Open file location") {
+                        openTrackFolderOrFallback(
+                            context = context,
+                            viewModel = viewModel,
+                            track = track,
+                            onFallback = { fallbackLocationPath = it }
+                        )
+                        contextTrack = null
+                    }
+                }
                 ActionSheetRow(YoruneIcons.Delete, "Delete from library") {
                     deleteConfirmTrack = track; contextTrack = null
                 }
             }
         }
+    }
+
+    fallbackLocationPath?.let { path ->
+        OpenFileLocationFallbackDialog(
+            folderPath = path,
+            onCopied = { viewModel.showToast("Path copied") },
+            onDismiss = { fallbackLocationPath = null }
+        )
     }
 
     // Metadata Editor Dialog
@@ -2043,4 +2064,75 @@ private fun ActionSheetRow(
         Spacer(modifier = Modifier.width(16.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
     }
+}
+
+internal fun openTrackFolderOrFallback(
+    context: android.content.Context,
+    viewModel: YoruneViewModel,
+    track: AudioTrackEntity,
+    onFallback: (String) -> Unit
+) {
+    val location = viewModel.fileManager.resolveTrackFolderLocation(track.uri, track.folderPath)
+    val docUri = location.documentUri
+    if (docUri == null) {
+        onFallback(location.displayPath)
+        return
+    }
+    try {
+        context.startActivity(viewModel.fileManager.buildOpenFolderIntent(docUri))
+    } catch (_: android.content.ActivityNotFoundException) {
+        onFallback(location.displayPath)
+    } catch (_: Exception) {
+        onFallback(location.displayPath)
+    }
+}
+
+@Composable
+internal fun OpenFileLocationFallbackDialog(
+    folderPath: String,
+    onCopied: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val dialogShape = RoundedCornerShape(extras.modalRadius)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+        shape = dialogShape,
+        containerColor = colors.cardSurface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
+        title = { Text("File Location", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Text(
+                text = folderPath,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurface
+            )
+        },
+        confirmButton = {
+            TextButton(
+                colors = yoruneTextButtonColors(),
+                onClick = {
+                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as? android.content.ClipboardManager
+                    clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Folder path", folderPath))
+                    onCopied()
+                    onDismiss()
+                }
+            ) {
+                CreamInkButtonLabel("Copy path")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                colors = yoruneTextButtonColors(),
+                onClick = onDismiss
+            ) {
+                CreamInkButtonLabel("Close")
+            }
+        }
+    )
 }

@@ -229,12 +229,20 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     val equalizerState: StateFlow<EqualizerState> = equalizer.state
     val scanStatus: StateFlow<ScanStatus> = scanner.status
 
+    private data class LibraryTrackFilter(
+        val hideShortEnabled: Boolean,
+        val shortMinutes: Int,
+        val shortSeconds: Int,
+        val hideCallRecordings: Boolean
+    )
+
     private val libraryFilterFlow = settings
         .map {
-            Triple(
-                it.hideShortSongsEnabled,
-                it.hideShortSongsMinutes.coerceIn(1, 999),
-                it.hideCallRecordingsEnabled
+            LibraryTrackFilter(
+                hideShortEnabled = it.hideShortSongsEnabled,
+                shortMinutes = it.hideShortSongsMinutes.coerceIn(0, 999),
+                shortSeconds = it.hideShortSongsSeconds.coerceIn(0, 59),
+                hideCallRecordings = it.hideCallRecordingsEnabled
             )
         }
         .distinctUntilChanged()
@@ -251,23 +259,24 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         return CALL_RECORDING_FILE_PREFIXES.any { fileNameLower.startsWith(it) }
     }
 
-    private fun List<AudioTrackEntity>.filterShortSongs(enabled: Boolean, minutes: Int): List<AudioTrackEntity> {
+    private fun List<AudioTrackEntity>.filterShortSongs(enabled: Boolean, minutes: Int, seconds: Int): List<AudioTrackEntity> {
         if (!enabled) return this
-        val minDurationMs = minutes.coerceIn(1, 999) * 60_000L
-        return filter { it.durationMs <= 0L || it.durationMs >= minDurationMs }
+        val thresholdMs = minutes.coerceIn(0, 999) * 60_000L + seconds.coerceIn(0, 59) * 1_000L
+        if (thresholdMs <= 0L) return this
+        return filter { it.durationMs <= 0L || it.durationMs >= thresholdMs }
     }
 
     // Music Library Flows (30s keep-alive prevents Room re-query on rapid tab switches)
     val allTracks: StateFlow<List<AudioTrackEntity>> = combine(
         db.audioTrackDao().observeAllTracks(),
         libraryFilterFlow
-    ) { tracks, (hideShortEnabled, shortMinutes, hideCallRecordings) ->
-        val withoutCallRecordings = if (hideCallRecordings) {
+    ) { tracks, filter ->
+        val withoutCallRecordings = if (filter.hideCallRecordings) {
             tracks.filterNot { it.isCallRecording() }
         } else {
             tracks
         }
-        withoutCallRecordings.filterShortSongs(hideShortEnabled, shortMinutes)
+        withoutCallRecordings.filterShortSongs(filter.hideShortEnabled, filter.shortMinutes, filter.shortSeconds)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())

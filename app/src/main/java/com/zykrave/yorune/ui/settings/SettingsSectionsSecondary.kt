@@ -3,7 +3,10 @@ package com.zykrave.yorune.ui.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,7 +53,6 @@ import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.common.formatFileSize
 import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
-import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
@@ -59,6 +60,7 @@ import com.zykrave.yorune.ui.theme.yoruneButtonColors
 import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
 import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
+import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.ui.theme.performCreamInkLightHaptic
 import com.zykrave.yorune.viewmodel.YoruneViewModel
@@ -79,6 +81,7 @@ fun LibraryScanningSubScreen(
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    var showShortSongsDurationPicker by remember { mutableStateOf(false) }
     val anchors = remember { listOf("library_scan_actions", "hide_short_songs", "folder_exclusions", "reset_library") }
 
     SettingsSubScreenScaffold(
@@ -126,9 +129,6 @@ fun LibraryScanningSubScreen(
         }
 
         item(key = "hide_short_songs") {
-            var minutesInput by remember(settings.hideShortSongsMinutes) {
-                mutableStateOf(settings.hideShortSongsMinutes.toString())
-            }
             SettingsSectionCard(
                 title = "Library Filtering",
                 subtitle = "Control which audio files appear in your library",
@@ -145,26 +145,47 @@ fun LibraryScanningSubScreen(
                 )
                 if (settings.hideShortSongsEnabled) {
                     SettingsDivider()
-                    CreamInkTextField(
-                        value = minutesInput,
-                        onValueChange = { raw ->
-                            if (raw.isEmpty()) {
-                                minutesInput = ""
-                            } else {
-                                val parsed = raw.toIntOrNull()
-                                if (parsed != null && parsed in 1..999) {
-                                    minutesInput = raw
-                                    viewModel.updateSettings { it.copy(hideShortSongsMinutes = parsed) }
-                                }
-                            }
-                        },
-                        label = { Text("Minimum duration (minutes)") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    val rowInteraction = remember { MutableInteractionSource() }
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("settings_hide_short_songs_minutes_input")
-                    )
+                            .heightIn(min = 48.dp)
+                            .yorunePressScale(rowInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = rowInteraction,
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                                onClick = { showShortSongsDurationPicker = true }
+                            )
+                            .padding(vertical = 4.dp)
+                            .testTag("settings_hide_short_songs_duration_row"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Minimum duration",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp)
+                        )
+                        val minVal = settings.hideShortSongsMinutes.coerceIn(0, 999)
+                        val secVal = settings.hideShortSongsSeconds.coerceIn(0, 59)
+                        val durationLabel = when {
+                            minVal == 0 && secVal == 0 -> "Off (0)"
+                            minVal > 0 && secVal > 0 -> "$minVal min $secVal sec"
+                            minVal > 0 -> "$minVal min"
+                            else -> "$secVal sec"
+                        }
+                        Text(
+                            text = durationLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
                 SettingsDivider()
                 SettingsSwitchRow(
@@ -175,6 +196,16 @@ fun LibraryScanningSubScreen(
                         viewModel.updateSettings { it.copy(hideCallRecordingsEnabled = enabled) }
                     },
                     switchTestTag = "settings_hide_call_recordings_switch"
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Show Open file location",
+                    subtitle = "Adds an option to the song menu that opens the folder in your file manager",
+                    checked = settings.showOpenFileLocation,
+                    onCheckedChange = { enabled ->
+                        viewModel.updateSettings { it.copy(showOpenFileLocation = enabled) }
+                    },
+                    switchTestTag = "settings_show_open_file_location_switch"
                 )
             }
         }
@@ -238,6 +269,24 @@ fun LibraryScanningSubScreen(
                 highlighted = highlighted == "reset_library"
             )
         }
+    }
+
+    if (showShortSongsDurationPicker) {
+        DurationWheelPickerDialog(
+            title = "Minimum duration",
+            currentMinutes = settings.hideShortSongsMinutes,
+            currentSeconds = settings.hideShortSongsSeconds,
+            onConfirm = { minutes, seconds ->
+                viewModel.updateSettings {
+                    it.copy(
+                        hideShortSongsMinutes = minutes,
+                        hideShortSongsSeconds = seconds
+                    )
+                }
+                showShortSongsDurationPicker = false
+            },
+            onDismiss = { showShortSongsDurationPicker = false }
+        )
     }
 }
 
