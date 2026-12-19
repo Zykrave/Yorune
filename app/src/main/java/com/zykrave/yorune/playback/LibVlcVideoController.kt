@@ -262,6 +262,7 @@ class LibVlcVideoController(
             }
 
             try {
+                media.setHWDecoderEnabled(true, false)
                 player.media = media
             } finally {
                 // MediaPlayer.setMedia retains its own native reference.
@@ -411,7 +412,13 @@ class LibVlcVideoController(
             return existingPlayer
         }
         return runCatching {
-            val vlc = libVlc?.takeIf { !it.isReleased } ?: LibVLC(appContext).also { libVlc = it }
+            val options = arrayListOf(
+                "--file-caching=1500",
+                "--network-caching=1500",
+                "--drop-late-frames",
+                "--skip-frames"
+            )
+            val vlc = libVlc?.takeIf { !it.isReleased } ?: LibVLC(appContext, options).also { libVlc = it }
             MediaPlayer(vlc).also { player ->
                 player.setEventListener(eventListener)
                 mediaPlayer = player
