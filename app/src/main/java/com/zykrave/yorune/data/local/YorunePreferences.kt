@@ -156,6 +156,7 @@ data class YoruneSettings(
     val followPlayingSong: Boolean = true,
     val hideShortSongsEnabled: Boolean = false,
     val hideShortSongsMinutes: Int = 1,
+    val hideCallRecordingsEnabled: Boolean = true,
 
     // Music Playback & Now Playing
     val zeroVolumeAutoPause: Boolean = true,
@@ -285,6 +286,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val FOLLOW_PLAYING_SONG = booleanPreferencesKey("follow_playing_song")
         val HIDE_SHORT_SONGS_ENABLED = booleanPreferencesKey("hide_short_songs_enabled")
         val HIDE_SHORT_SONGS_MINUTES = intPreferencesKey("hide_short_songs_minutes")
+        val HIDE_CALL_RECORDINGS_ENABLED = booleanPreferencesKey("hide_call_recordings_enabled")
 
         val ZERO_VOLUME = booleanPreferencesKey("zero_volume")
         val HEADPHONE_PAUSE = booleanPreferencesKey("headphone_pause")
@@ -379,6 +381,7 @@ class YorunePreferencesRepository(private val context: Context) {
             followPlayingSong = p[Keys.FOLLOW_PLAYING_SONG] ?: true,
             hideShortSongsEnabled = p[Keys.HIDE_SHORT_SONGS_ENABLED] ?: false,
             hideShortSongsMinutes = (p[Keys.HIDE_SHORT_SONGS_MINUTES] ?: 1).coerceIn(1, 999),
+            hideCallRecordingsEnabled = p[Keys.HIDE_CALL_RECORDINGS_ENABLED] ?: true,
             zeroVolumeAutoPause = p[Keys.ZERO_VOLUME] ?: true,
             pauseOnHeadphoneDisconnect = p[Keys.HEADPHONE_PAUSE] ?: true,
             autoResumeOnBluetoothReconnect = p[Keys.BT_AUTO_RESUME] ?: false,
@@ -478,6 +481,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.FOLLOW_PLAYING_SONG] = s.followPlayingSong
             p[Keys.HIDE_SHORT_SONGS_ENABLED] = s.hideShortSongsEnabled
             p[Keys.HIDE_SHORT_SONGS_MINUTES] = s.hideShortSongsMinutes.coerceIn(1, 999)
+            p[Keys.HIDE_CALL_RECORDINGS_ENABLED] = s.hideCallRecordingsEnabled
             p[Keys.ZERO_VOLUME] = s.zeroVolumeAutoPause
             p[Keys.HEADPHONE_PAUSE] = s.pauseOnHeadphoneDisconnect
             p[Keys.BT_AUTO_RESUME] = s.autoResumeOnBluetoothReconnect

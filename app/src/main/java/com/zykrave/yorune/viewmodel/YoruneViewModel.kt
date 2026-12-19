@@ -72,7 +72,6 @@ import com.zykrave.yorune.widget.WidgetArtworkLoader
 import com.zykrave.yorune.widget.WidgetStateStore
 import com.zykrave.yorune.widget.YoruneWidgetUpdater
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -86,7 +85,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -143,7 +141,25 @@ data class HomeUiState(
     val scanStatus: ScanStatus = ScanStatus()
 )
 
-@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+private val CALL_RECORDING_FOLDER_SEGMENTS = setOf(
+    "call",
+    "calls",
+    "call recording",
+    "call recordings",
+    "callrecording",
+    "callrecordings",
+    "call_recording",
+    "call_recordings",
+    "call_rec"
+)
+
+private val CALL_RECORDING_FILE_PREFIXES = listOf(
+    "call recording",
+    "call_recording",
+    "callrecording"
+)
+
+@OptIn(FlowPreview::class)
 class YoruneViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as YoruneApplication
     val db = app.database
@@ -213,9 +229,27 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     val equalizerState: StateFlow<EqualizerState> = equalizer.state
     val scanStatus: StateFlow<ScanStatus> = scanner.status
 
-    private val shortSongFilterFlow = settings
-        .map { it.hideShortSongsEnabled to it.hideShortSongsMinutes.coerceIn(1, 999) }
+    private val libraryFilterFlow = settings
+        .map {
+            Triple(
+                it.hideShortSongsEnabled,
+                it.hideShortSongsMinutes.coerceIn(1, 999),
+                it.hideCallRecordingsEnabled
+            )
+        }
         .distinctUntilChanged()
+
+    private fun AudioTrackEntity.isCallRecording(): Boolean {
+        val folderSegments = folderPath.split('/', '\\')
+        for (segment in folderSegments) {
+            val normalized = segment.trim().lowercase()
+            if (normalized.isNotEmpty() && normalized in CALL_RECORDING_FOLDER_SEGMENTS) {
+                return true
+            }
+        }
+        val fileNameLower = displayName.trim().lowercase()
+        return CALL_RECORDING_FILE_PREFIXES.any { fileNameLower.startsWith(it) }
+    }
 
     private fun List<AudioTrackEntity>.filterShortSongs(enabled: Boolean, minutes: Int): List<AudioTrackEntity> {
         if (!enabled) return this
@@ -226,141 +260,98 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     // Music Library Flows (30s keep-alive prevents Room re-query on rapid tab switches)
     val allTracks: StateFlow<List<AudioTrackEntity>> = combine(
         db.audioTrackDao().observeAllTracks(),
-        shortSongFilterFlow
-    ) { tracks, (enabled, minutes) ->
-        tracks.filterShortSongs(enabled, minutes)
+        libraryFilterFlow
+    ) { tracks, (hideShortEnabled, shortMinutes, hideCallRecordings) ->
+        val withoutCallRecordings = if (hideCallRecordings) {
+            tracks.filterNot { it.isCallRecording() }
+        } else {
+            tracks
+        }
+        withoutCallRecordings.filterShortSongs(hideShortEnabled, shortMinutes)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val recentAddedTracks: StateFlow<List<AudioTrackEntity>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeRecentlyAdded()
-            } else {
-                allTracks.map { tracks -> tracks.sortedByDescending { it.dateAddedSec }.take(30) }
-            }
+    val recentAddedTracks: StateFlow<List<AudioTrackEntity>> = allTracks
+        .map { tracks -> tracks.sortedByDescending { it.dateAddedSec }.take(30) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
+    val recentPlayedTracks: StateFlow<List<AudioTrackEntity>> = allTracks
+        .map { tracks ->
+            tracks.filter { it.lastPlayedAt > 0L }
+                .sortedByDescending { it.lastPlayedAt }
+                .take(30)
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val recentPlayedTracks: StateFlow<List<AudioTrackEntity>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeRecentlyPlayed()
-            } else {
-                allTracks.map { tracks ->
-                    tracks.filter { it.lastPlayedAt > 0L }
-                        .sortedByDescending { it.lastPlayedAt }
-                        .take(30)
+    val favoriteTracks: StateFlow<List<AudioTrackEntity>> = allTracks
+        .map { tracks -> tracks.filter { it.isFavorite } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
+    val mostPlayedTracks: StateFlow<List<AudioTrackEntity>> = allTracks
+        .map { tracks ->
+            tracks.filter { it.playCount > 0 }
+                .sortedWith(compareByDescending<AudioTrackEntity> { it.playCount }.thenByDescending { it.lastPlayedAt })
+                .take(30)
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
+    val albums: StateFlow<List<AlbumSummary>> = allTracks
+        .map { tracks ->
+            tracks.groupBy { it.album to it.artist }
+                .map { (key, group) ->
+                    AlbumSummary(
+                        album = key.first,
+                        artist = key.second,
+                        albumId = group.first().albumId,
+                        year = group.maxOf { it.year },
+                        trackCount = group.size,
+                        totalDurationMs = group.sumOf { it.durationMs },
+                        artworkUri = group.mapNotNull { it.artworkUri }.maxOrNull()
+                    )
                 }
-            }
+                .sortedBy { it.album.lowercase() }
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val favoriteTracks: StateFlow<List<AudioTrackEntity>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeFavorites()
-            } else {
-                allTracks.map { tracks -> tracks.filter { it.isFavorite } }
-            }
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val mostPlayedTracks: StateFlow<List<AudioTrackEntity>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeMostPlayed()
-            } else {
-                allTracks.map { tracks ->
-                    tracks.filter { it.playCount > 0 }
-                        .sortedWith(compareByDescending<AudioTrackEntity> { it.playCount }.thenByDescending { it.lastPlayedAt })
-                        .take(30)
+    val artists: StateFlow<List<ArtistSummary>> = allTracks
+        .map { tracks ->
+            tracks.groupBy { it.artist }
+                .map { (artist, group) ->
+                    ArtistSummary(
+                        artist = artist,
+                        albumCount = group.map { it.album }.distinct().size,
+                        trackCount = group.size,
+                        artworkUri = group.mapNotNull { it.artworkUri }.maxOrNull()
+                    )
                 }
-            }
+                .sortedBy { it.artist.lowercase() }
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val albums: StateFlow<List<AlbumSummary>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeAlbums()
-            } else {
-                allTracks.map { tracks ->
-                    tracks.groupBy { it.album to it.artist }
-                        .map { (key, group) ->
-                            AlbumSummary(
-                                album = key.first,
-                                artist = key.second,
-                                albumId = group.first().albumId,
-                                year = group.maxOf { it.year },
-                                trackCount = group.size,
-                                totalDurationMs = group.sumOf { it.durationMs },
-                                artworkUri = group.mapNotNull { it.artworkUri }.maxOrNull()
-                            )
-                        }
-                        .sortedBy { it.album.lowercase() }
+    val genres: StateFlow<List<GenreSummary>> = allTracks
+        .map { tracks ->
+            tracks.groupBy { it.genre }
+                .map { (genre, group) ->
+                    GenreSummary(
+                        genre = genre,
+                        trackCount = group.size
+                    )
                 }
-            }
+                .sortedBy { it.genre.lowercase() }
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val artists: StateFlow<List<ArtistSummary>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeArtists()
-            } else {
-                allTracks.map { tracks ->
-                    tracks.groupBy { it.artist }
-                        .map { (artist, group) ->
-                            ArtistSummary(
-                                artist = artist,
-                                albumCount = group.map { it.album }.distinct().size,
-                                trackCount = group.size,
-                                artworkUri = group.mapNotNull { it.artworkUri }.maxOrNull()
-                            )
-                        }
-                        .sortedBy { it.artist.lowercase() }
+    val audioFolders: StateFlow<List<FolderSummary>> = allTracks
+        .map { tracks ->
+            tracks.groupBy { it.folderPath }
+                .map { (path, group) ->
+                    FolderSummary(
+                        folderPath = path,
+                        itemCount = group.size,
+                        totalDurationMs = group.sumOf { it.durationMs }
+                    )
                 }
-            }
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val genres: StateFlow<List<GenreSummary>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeGenres()
-            } else {
-                allTracks.map { tracks ->
-                    tracks.groupBy { it.genre }
-                        .map { (genre, group) ->
-                            GenreSummary(
-                                genre = genre,
-                                trackCount = group.size
-                            )
-                        }
-                        .sortedBy { it.genre.lowercase() }
-                }
-            }
-        }
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val audioFolders: StateFlow<List<FolderSummary>> = shortSongFilterFlow
-        .flatMapLatest { (enabled, _) ->
-            if (!enabled) {
-                db.audioTrackDao().observeFolders()
-            } else {
-                allTracks.map { tracks ->
-                    tracks.groupBy { it.folderPath }
-                        .map { (path, group) ->
-                            FolderSummary(
-                                folderPath = path,
-                                itemCount = group.size,
-                                totalDurationMs = group.sumOf { it.durationMs }
-                            )
-                        }
-                        .sortedBy { it.folderPath.lowercase() }
-                }
-            }
+                .sortedBy { it.folderPath.lowercase() }
         }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())

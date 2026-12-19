@@ -166,6 +166,16 @@ fun LibraryScanningSubScreen(
                             .testTag("settings_hide_short_songs_minutes_input")
                     )
                 }
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Hide call recordings",
+                    subtitle = "Phone call recordings will not show in the app",
+                    checked = settings.hideCallRecordingsEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.updateSettings { it.copy(hideCallRecordingsEnabled = enabled) }
+                    },
+                    switchTestTag = "settings_hide_call_recordings_switch"
+                )
             }
         }
 

@@ -527,6 +527,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         anchorId = "hide_short_songs",
         keywords = listOf("hide", "short", "songs", "duration", "minutes", "filter", "library")
     ),
+    SettingsSearchEntry(
+        id = "hide_call_recordings",
+        title = "Hide call recordings",
+        subtitle = "Phone call recordings will not show in the app",
+        section = SettingsSection.LIBRARY_SCANNING,
+        anchorId = "hide_short_songs",
+        keywords = listOf("hide", "call", "recordings", "phone", "filter", "library")
+    ),
 
     // File Manager
     SettingsSearchEntry(
