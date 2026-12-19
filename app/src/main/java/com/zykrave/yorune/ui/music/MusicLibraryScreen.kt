@@ -499,7 +499,8 @@ fun MusicLibraryScreen(
                 MusicCategory.MOST_PLAYED -> {
                     when (songViewStyle) {
                         SongViewStyle.COVER_FLOW,
-                        SongViewStyle.STACKED_DECK -> 0f
+                        SongViewStyle.STACKED_DECK,
+                        SongViewStyle.WHEEL -> 0f
                         SongViewStyle.GRID,
                         SongViewStyle.THREE_COLUMN -> songsGridState.collapsingTopBarFraction(collapseRangePx)
                         else -> songsListState.collapsingTopBarFraction(collapseRangePx)
@@ -653,6 +654,22 @@ fun MusicLibraryScreen(
                                 onPickSafFolder = onPickSafFolder,
                                 openingKey = "stackeddeck_${activeCategory.name}",
                                 followPlayingSong = settings.followPlayingSong
+                            )
+                            SongViewStyle.WHEEL -> SongWheelContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                isPlaying = playbackState.isPlaying,
+                                selectedUris = selectedUris,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onToggleSelect = { uri -> if (uri in selectedUris) selectedUris.remove(uri) else selectedUris.add(uri) },
+                                onMenuClick = { contextTrack = it },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                onPickSafFolder = onPickSafFolder,
+                                openingKey = "wheel_${activeCategory.name}"
                             )
                             SongViewStyle.LIST -> TrackListContent(
                                 tracks = list,
@@ -1331,6 +1348,7 @@ private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphic
     SongViewStyle.THREE_COLUMN -> YoruneIcons.Apps
     SongViewStyle.COVER_FLOW -> YoruneIcons.ViewCarousel
     SongViewStyle.STACKED_DECK -> YoruneIcons.Layers
+    SongViewStyle.WHEEL -> YoruneIcons.GraphicEq
 }
 
 @Composable
