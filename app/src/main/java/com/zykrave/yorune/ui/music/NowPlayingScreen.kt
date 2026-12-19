@@ -275,7 +275,7 @@ fun NowPlayingScreen(
             val heroArtHeight = when {
                 isJapanesePosterMode -> (maxHeight * artHeightRatio).coerceIn(190.dp, 320.dp)
                 isSidePeekMode || isVinylNightMode -> (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
-                isCurvedPillMode -> (maxHeight * artHeightRatio).coerceIn(260.dp, 460.dp)
+                isCurvedPillMode -> (maxHeight * artHeightRatio).coerceIn(280.dp, 470.dp)
                 else -> (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
             }
             val sectionGap = if (isCompactHeight) 12.dp else 16.dp
@@ -897,17 +897,32 @@ fun NowPlayingScreen(
                                         .padding(top = 48.dp)
                                 )
                             } else if (isCurvedPillMode) {
-                                NowPlayingPillArtwork(
-                                    previousTrack = playbackState.previousTrack,
-                                    currentTrack = liveTrack,
-                                    nextTrack = playbackState.nextTrack,
-                                    currentQueueIndex = playbackState.currentIndex,
-                                    maxArtworkPx = perfTier.maxArtworkPx,
-                                    maxArtHeightDp = heroArtHeight,
-                                    onSwipeToNext = { viewModel.playback.skipToNextTrack() },
-                                    onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
-                                    modifier = Modifier.fillMaxSize()
-                                )
+                                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                    val pillMaxArtHeight = (heroArtHeight - 44.dp).coerceAtLeast(180.dp)
+                                    val pillWidth = (maxWidth * 0.78f).coerceAtMost(320.dp)
+                                    val pillHeight = (pillWidth * 1.5f).coerceAtMost(pillMaxArtHeight)
+                                    NowPlayingPillArtwork(
+                                        previousTrack = playbackState.previousTrack,
+                                        currentTrack = liveTrack,
+                                        nextTrack = playbackState.nextTrack,
+                                        currentQueueIndex = playbackState.currentIndex,
+                                        maxArtworkPx = perfTier.maxArtworkPx,
+                                        maxArtHeightDp = pillMaxArtHeight,
+                                        onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                        onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    NowPlayingArcSeekBar(
+                                        positionMsFlow = viewModel.playbackPositionMs,
+                                        durationMs = resolvedDurationMs,
+                                        isVisible = isVisible,
+                                        reducedMotion = settings.reducedMotion,
+                                        pillWidth = pillWidth,
+                                        pillHeight = pillHeight,
+                                        onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
+                                        modifier = Modifier.align(Alignment.TopCenter)
+                                    )
+                                }
                             } else {
                                 NowPlayingArtworkPager(
                                     previousTrack = playbackState.previousTrack,
@@ -1150,21 +1165,23 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
+                if (!isCurvedPillMode) {
+                    Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
 
-                Box(modifier = progressRevealModifier) {
-                    WavyProgressSection(
-                        positionMsFlow = viewModel.playbackPositionMs,
-                        durationMs = resolvedDurationMs,
-                        isPlaying = playbackState.isPlaying,
-                        isVisible = isVisible,
-                        reducedMotion = settings.reducedMotion,
-                        isLowPerformance = isLowPerformance,
-                        onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
-                        modifier = contentWidthModifier,
-                        trackColorOverride = bodyTrackColorOverride,
-                        labelColorOverride = bodyLabelColorOverride
-                    )
+                    Box(modifier = progressRevealModifier) {
+                        WavyProgressSection(
+                            positionMsFlow = viewModel.playbackPositionMs,
+                            durationMs = resolvedDurationMs,
+                            isPlaying = playbackState.isPlaying,
+                            isVisible = isVisible,
+                            reducedMotion = settings.reducedMotion,
+                            isLowPerformance = isLowPerformance,
+                            onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
+                            modifier = contentWidthModifier,
+                            trackColorOverride = bodyTrackColorOverride,
+                            labelColorOverride = bodyLabelColorOverride
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(sectionGap))
