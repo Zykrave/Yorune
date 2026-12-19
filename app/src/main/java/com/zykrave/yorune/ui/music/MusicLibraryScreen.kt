@@ -4,6 +4,9 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -204,6 +207,16 @@ fun MusicLibraryScreen(
     var addToPlaylistTargets by remember { mutableStateOf<List<AudioTrackEntity>?>(null) }
     var deleteConfirmTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
     var fallbackLocationPath by remember { mutableStateOf<String?>(null) }
+    var pendingCoverTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
+    val pickCoverLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        val target = pendingCoverTrack
+        pendingCoverTrack = null
+        if (pickedUri != null && target != null) {
+            viewModel.setCustomCover(target, pickedUri)
+        }
+    }
 
     val navBarVisibility = LocalNavBarVisibility.current
     LaunchedEffect(activeCategory, songViewStyle, selectedAlbum, selectedArtist, selectedGenre, selectedFolder, navBarVisibility) {
@@ -1121,6 +1134,19 @@ fun MusicLibraryScreen(
                 }
                 ActionSheetRow(YoruneIcons.Info, "View file information") {
                     fileInfoTrack = track; contextTrack = null
+                }
+                ActionSheetRow(YoruneIcons.Image, "Change cover") {
+                    pendingCoverTrack = track
+                    contextTrack = null
+                    pickCoverLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+                if (viewModel.customCoverStore.hasCustomCover(track)) {
+                    ActionSheetRow(YoruneIcons.Delete, "Remove custom cover") {
+                        viewModel.removeCustomCover(track)
+                        contextTrack = null
+                    }
                 }
                 if (settings.showOpenFileLocation) {
                     ActionSheetRow(YoruneIcons.Folder, "Open file location") {

@@ -337,6 +337,12 @@ fun MediaArtworkBox(
                 }
                 ImageRequest.Builder(context)
                     .data(model)
+                    .apply {
+                        if (!isVideo) {
+                            memoryCacheKey(artworkUri)
+                            diskCacheKey(artworkUri)
+                        }
+                    }
                     .size(targetW, targetH)
                     .precision(Precision.INEXACT)
                     .memoryCachePolicy(CachePolicy.ENABLED)

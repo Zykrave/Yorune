@@ -112,7 +112,8 @@ class AudioPlaybackManager(
     private val context: Context,
     private val db: YoruneDatabase,
     private val prefs: YorunePreferencesRepository,
-    val equalizerController: EqualizerController
+    val equalizerController: EqualizerController,
+    private val customCoverStore: com.zykrave.yorune.data.media.CustomCoverStore
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val _state = MutableStateFlow(PlaybackUiState())
@@ -348,18 +349,19 @@ class AudioPlaybackManager(
         if (tracks.isEmpty()) return
         lastStoppedSnapshot = null
         zeroVolumeMonitor.notifyManualUserAction()
-        val safeIdx = startIndex.coerceIn(0, tracks.lastIndex)
-        val selected = tracks[safeIdx]
+        val resolvedTracks = tracks.map { customCoverStore.applyToTrack(it) }
+        val safeIdx = startIndex.coerceIn(0, resolvedTracks.lastIndex)
+        val selected = resolvedTracks[safeIdx]
         val (prev, next) = resolveNeighborTracks(
             ctrl = null,
-            queue = tracks,
+            queue = resolvedTracks,
             currentIndex = safeIdx,
             repeatMode = _state.value.repeatMode
         )
 
         _positionMs.value = startPositionMs
         _state.value = _state.value.copy(
-            queue = tracks,
+            queue = resolvedTracks,
             currentIndex = safeIdx,
             currentTrack = selected,
             previousTrack = prev,
@@ -370,7 +372,7 @@ class AudioPlaybackManager(
         )
 
         ensureControllerConnected { ctrl ->
-            val items = tracks.map { it.toMediaItem() }
+            val items = resolvedTracks.map { it.toMediaItem() }
             ctrl.setMediaItems(items, safeIdx, startPositionMs)
             ctrl.prepare()
             ctrl.play()
@@ -388,27 +390,29 @@ class AudioPlaybackManager(
     }
 
     fun playNext(track: AudioTrackEntity) {
+        val resolvedTrack = customCoverStore.applyToTrack(track)
         val s = _state.value
         if (s.queue.isEmpty()) {
-            playTrackList(listOf(track), 0)
+            playTrackList(listOf(resolvedTrack), 0)
             return
         }
         val insertPos = (s.currentIndex + 1).coerceIn(0, s.queue.size)
-        val updated = QueueOperations.insertNext(s.queue, s.currentIndex, track)
-        mediaController?.addMediaItem(insertPos, track.toMediaItem())
+        val updated = QueueOperations.insertNext(s.queue, s.currentIndex, resolvedTrack)
+        mediaController?.addMediaItem(insertPos, resolvedTrack.toMediaItem())
         val (prev, next) = resolveNeighborTracks(mediaController, updated, s.currentIndex, s.repeatMode)
         _state.value = s.copy(queue = updated, previousTrack = prev, nextTrack = next)
         persistQueueAsync(updated)
     }
 
     fun addToQueue(track: AudioTrackEntity) {
+        val resolvedTrack = customCoverStore.applyToTrack(track)
         val s = _state.value
         if (s.queue.isEmpty()) {
-            playTrackList(listOf(track), 0)
+            playTrackList(listOf(resolvedTrack), 0)
             return
         }
-        val updated = s.queue + track
-        mediaController?.addMediaItem(track.toMediaItem())
+        val updated = s.queue + resolvedTrack
+        mediaController?.addMediaItem(resolvedTrack.toMediaItem())
         val (prev, next) = resolveNeighborTracks(mediaController, updated, s.currentIndex, s.repeatMode)
         _state.value = s.copy(queue = updated, previousTrack = prev, nextTrack = next)
         persistQueueAsync(updated)
@@ -1113,6 +1117,7 @@ class AudioPlaybackManager(
             if (savedQueue.isEmpty()) return@withContext
             val allByUri = db.audioTrackDao().getAllSnapshot().associateBy { it.uri }
             val resolved = savedQueue.mapNotNull { allByUri[it.trackUri] }
+                .map { customCoverStore.applyToTrack(it) }
             if (resolved.isEmpty()) return@withContext
             val lastIdx = resolved.indexOfFirst { it.uri == settings.lastTrackUri }.coerceAtLeast(0)
             val track = resolved[lastIdx]
@@ -1128,6 +1133,50 @@ class AudioPlaybackManager(
                 durationMs = track.durationMs
             )
             pushWidgetUpdate()
+        }
+    }
+
+    fun refreshTrackArtwork(targetTrack: AudioTrackEntity) {
+        val targetKey = customCoverStore.trackKey(targetTrack)
+        val s = _state.value
+        if (s.queue.isEmpty() && s.currentTrack == null) return
+
+        val updatedByUri = mutableMapOf<String, AudioTrackEntity>()
+        val updatedQueue = s.queue.map { queued ->
+            if (queued.uri == targetTrack.uri || customCoverStore.trackKey(queued) == targetKey) {
+                customCoverStore.applyToTrack(queued).also { updatedByUri[it.uri] = it }
+            } else {
+                queued
+            }
+        }
+        val updatedCurrent = s.currentTrack?.let { cur ->
+            updatedByUri[cur.uri] ?: if (cur.uri == targetTrack.uri || customCoverStore.trackKey(cur) == targetKey) {
+                customCoverStore.applyToTrack(cur).also { updatedByUri[it.uri] = it }
+            } else {
+                cur
+            }
+        }
+        if (updatedByUri.isEmpty()) return
+
+        val safeIdx = updatedCurrent?.let { cur -> updatedQueue.indexOfFirst { it.uri == cur.uri } }
+            ?.takeIf { it >= 0 } ?: s.currentIndex
+        val (prev, next) = resolveNeighborTracks(mediaController, updatedQueue, safeIdx, s.repeatMode)
+
+        _state.value = s.copy(
+            queue = updatedQueue,
+            currentTrack = updatedCurrent,
+            previousTrack = prev,
+            nextTrack = next
+        )
+        pushWidgetUpdate()
+
+        val ctrl = mediaController
+        if (ctrl != null) {
+            for (i in 0 until ctrl.mediaItemCount) {
+                val id = ctrl.getMediaItemAt(i).mediaId
+                val updated = updatedByUri[id] ?: continue
+                ctrl.replaceMediaItem(i, updated.toMediaItem())
+            }
         }
     }
 
@@ -1147,11 +1196,12 @@ class AudioPlaybackManager(
     }
 
     private fun AudioTrackEntity.toMediaItem(): MediaItem {
+        val resolvedArtwork = customCoverStore.resolveArtworkUri(this)
         val meta = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
-            .setArtworkUri(artworkUri?.let { Uri.parse(it) })
+            .setArtworkUri(resolvedArtwork?.let { Uri.parse(it) })
             .build()
         return MediaItem.Builder()
             .setMediaId(uri)

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -188,6 +189,20 @@ fun NowPlayingScreen(
     var showLayoutSheet by remember { mutableStateOf(false) }
     var showAudioOutputDialog by remember { mutableStateOf(false) }
     var fallbackLocationPath by remember { mutableStateOf<String?>(null) }
+    var pendingCoverTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
+    val customCoverVersion by viewModel.customCoverVersion.collectAsStateWithLifecycle()
+    val hasCustomCoverForLiveTrack = remember(liveTrack?.uri, customCoverVersion) {
+        liveTrack?.let { viewModel.customCoverStore.hasCustomCover(it) } == true
+    }
+    val pickCoverLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { pickedUri ->
+        val target = pendingCoverTrack
+        pendingCoverTrack = null
+        if (pickedUri != null && target != null) {
+            viewModel.setCustomCover(target, pickedUri)
+        }
+    }
 
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -417,6 +432,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
+                                    hasCustomCover = hasCustomCoverForLiveTrack,
                                     showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
@@ -429,6 +445,15 @@ fun NowPlayingScreen(
                                                 )
                                             )
                                         }
+                                    },
+                                    onChangeCover = { track ->
+                                        pendingCoverTrack = track
+                                        pickCoverLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    onRemoveCustomCover = { track ->
+                                        viewModel.removeCustomCover(track)
                                     },
                                     onOpenFileLocation = { track ->
                                         openTrackFolderOrFallback(
@@ -495,6 +520,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
+                                    hasCustomCover = hasCustomCoverForLiveTrack,
                                     showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
@@ -507,6 +533,15 @@ fun NowPlayingScreen(
                                                 )
                                             )
                                         }
+                                    },
+                                    onChangeCover = { track ->
+                                        pendingCoverTrack = track
+                                        pickCoverLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    onRemoveCustomCover = { track ->
+                                        viewModel.removeCustomCover(track)
                                     },
                                     onOpenFileLocation = { track ->
                                         openTrackFolderOrFallback(
@@ -596,6 +631,7 @@ fun NowPlayingScreen(
                                     onDismiss = { showMoreMenu = false },
                                     currentLayout = settings.playerLayout,
                                     liveTrack = liveTrack,
+                                    hasCustomCover = hasCustomCoverForLiveTrack,
                                     showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
@@ -608,6 +644,15 @@ fun NowPlayingScreen(
                                                 )
                                             )
                                         }
+                                    },
+                                    onChangeCover = { track ->
+                                        pendingCoverTrack = track
+                                        pickCoverLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    onRemoveCustomCover = { track ->
+                                        viewModel.removeCustomCover(track)
                                     },
                                     onOpenFileLocation = { track ->
                                         openTrackFolderOrFallback(
@@ -942,6 +987,7 @@ fun NowPlayingScreen(
                                         onDismiss = { showMoreMenu = false },
                                         currentLayout = settings.playerLayout,
                                         liveTrack = liveTrack,
+                                        hasCustomCover = hasCustomCoverForLiveTrack,
                                         showOpenFileLocation = settings.showOpenFileLocation,
                                         onOpenLayoutPicker = { showLayoutSheet = true },
                                         onOpenAudioOutput = { showAudioOutputDialog = true },
@@ -954,6 +1000,15 @@ fun NowPlayingScreen(
                                                     )
                                                 )
                                             }
+                                        },
+                                        onChangeCover = { track ->
+                                            pendingCoverTrack = track
+                                            pickCoverLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        onRemoveCustomCover = { track ->
+                                            viewModel.removeCustomCover(track)
                                         },
                                         onOpenFileLocation = { track ->
                                             openTrackFolderOrFallback(
@@ -2771,10 +2826,13 @@ private fun NowPlayingOverflowMenu(
     onDismiss: () -> Unit,
     currentLayout: PlayerLayoutStyle,
     liveTrack: AudioTrackEntity?,
+    hasCustomCover: Boolean,
     showOpenFileLocation: Boolean,
     onOpenLayoutPicker: () -> Unit,
     onOpenAudioOutput: () -> Unit,
     onShareTrack: (AudioTrackEntity) -> Unit,
+    onChangeCover: (AudioTrackEntity) -> Unit,
+    onRemoveCustomCover: (AudioTrackEntity) -> Unit,
     onOpenFileLocation: (AudioTrackEntity) -> Unit
 ) {
     val extras = LocalYoruneExtras.current
@@ -2813,6 +2871,26 @@ private fun NowPlayingOverflowMenu(
                     onDismiss()
                 }
             )
+            DropdownMenuItem(
+                text = { Text("Change cover") },
+                leadingIcon = { Icon(YoruneIcons.Image, contentDescription = null) },
+                colors = yoruneMenuItemColors(),
+                onClick = {
+                    onChangeCover(liveTrack)
+                    onDismiss()
+                }
+            )
+            if (hasCustomCover) {
+                DropdownMenuItem(
+                    text = { Text("Remove custom cover") },
+                    leadingIcon = { Icon(YoruneIcons.Delete, contentDescription = null) },
+                    colors = yoruneMenuItemColors(),
+                    onClick = {
+                        onRemoveCustomCover(liveTrack)
+                        onDismiss()
+                    }
+                )
+            }
             if (showOpenFileLocation) {
                 DropdownMenuItem(
                     text = { Text("Open file location") },

@@ -12,6 +12,7 @@ import com.zykrave.yorune.data.local.YoruneDatabase
 import com.zykrave.yorune.data.local.YorunePreferencesRepository
 import com.zykrave.yorune.data.media.BackupRestoreManager
 import com.zykrave.yorune.data.media.ChapterRepository
+import com.zykrave.yorune.data.media.CustomCoverStore
 import com.zykrave.yorune.data.media.FileManagerRepository
 import com.zykrave.yorune.data.media.GitHubUpdateChecker
 import com.zykrave.yorune.data.media.MediaScanner
@@ -33,6 +34,7 @@ class YoruneApplication : Application(), ImageLoaderFactory {
     lateinit var mediaScanner: MediaScanner
         private set
     val fileManager: FileManagerRepository by lazy { FileManagerRepository(this) }
+    val customCoverStore: CustomCoverStore by lazy { CustomCoverStore(this) }
     val backupRestoreManager: BackupRestoreManager by lazy {
         BackupRestoreManager(this, database, preferences)
     }
@@ -55,7 +57,8 @@ class YoruneApplication : Application(), ImageLoaderFactory {
             context = this,
             db = database,
             prefs = preferences,
-            equalizerController = equalizerController
+            equalizerController = equalizerController,
+            customCoverStore = customCoverStore
         )
 
         // Seed built-in playback profiles once on first launch (off main thread)

@@ -166,6 +166,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     val prefs = app.preferences
     val scanner = app.mediaScanner
     val fileManager get() = app.fileManager
+    val customCoverStore get() = app.customCoverStore
     val backupManager get() = app.backupRestoreManager
     val updateChecker get() = app.updateChecker
     val chapterRepository: ChapterRepository get() = app.chapterRepository
@@ -228,6 +229,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     val playbackPositionMs: StateFlow<Long> = playback.positionMs
     val equalizerState: StateFlow<EqualizerState> = equalizer.state
     val scanStatus: StateFlow<ScanStatus> = scanner.status
+    val customCoverVersion: StateFlow<Long> = app.customCoverStore.version
 
     private data class LibraryTrackFilter(
         val hideShortEnabled: Boolean,
@@ -269,14 +271,17 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     // Music Library Flows (30s keep-alive prevents Room re-query on rapid tab switches)
     val allTracks: StateFlow<List<AudioTrackEntity>> = combine(
         db.audioTrackDao().observeAllTracks(),
-        libraryFilterFlow
-    ) { tracks, filter ->
+        libraryFilterFlow,
+        customCoverVersion
+    ) { tracks, filter, _ ->
         val withoutCallRecordings = if (filter.hideCallRecordings) {
             tracks.filterNot { it.isCallRecording() }
         } else {
             tracks
         }
-        withoutCallRecordings.filterShortSongs(filter.hideShortEnabled, filter.shortMinutes, filter.shortSeconds)
+        withoutCallRecordings
+            .filterShortSongs(filter.hideShortEnabled, filter.shortMinutes, filter.shortSeconds)
+            .map { customCoverStore.applyToTrack(it) }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
@@ -613,7 +618,34 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun observeTrackByUri(uri: String): Flow<AudioTrackEntity?> =
-        db.audioTrackDao().observeTrackByUri(uri).distinctUntilChanged()
+        combine(
+            db.audioTrackDao().observeTrackByUri(uri).distinctUntilChanged(),
+            customCoverVersion
+        ) { track, _ ->
+            track?.let { customCoverStore.applyToTrack(it) }
+        }
+
+    fun setCustomCover(track: AudioTrackEntity, imageUri: Uri) {
+        viewModelScope.launch {
+            val saved = customCoverStore.saveCover(track, imageUri)
+            if (saved) {
+                playback.refreshTrackArtwork(track)
+                showToast("Cover updated")
+            } else {
+                showToast("Could not save cover image")
+            }
+        }
+    }
+
+    fun removeCustomCover(track: AudioTrackEntity) {
+        viewModelScope.launch {
+            val removed = customCoverStore.removeCover(track)
+            if (removed) {
+                playback.refreshTrackArtwork(track)
+                showToast("Custom cover removed")
+            }
+        }
+    }
 
     // Cached hierarchical Video Folder Tree built on Dispatchers.Default (debounced on rapid progress updates)
     val videoFolderTree: StateFlow<VideoFolderTree> = combine(
