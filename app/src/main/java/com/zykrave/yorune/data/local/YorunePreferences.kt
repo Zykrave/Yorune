@@ -40,7 +40,8 @@ enum class PlayerLayoutStyle(val label: String) {
     VINYL_NIGHT("Vinyl Night"),
     FULL_BLEED("Full Bleed"),
     JAPANESE_POSTER("Japanese Poster"),
-    STACKED_CARDS("Stacked Cards")
+    STACKED_CARDS("Stacked Cards"),
+    CURVED_PILL("Curved Pill")
 }
 
 enum class SongViewStyle(val label: String, val isAvailable: Boolean) {

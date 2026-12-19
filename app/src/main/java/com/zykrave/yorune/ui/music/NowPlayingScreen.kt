@@ -248,6 +248,7 @@ fun NowPlayingScreen(
     val isFullBleedMode = settings.playerLayout == PlayerLayoutStyle.FULL_BLEED
     val isJapanesePosterMode = settings.playerLayout == PlayerLayoutStyle.JAPANESE_POSTER
     val isStackedCardsMode = settings.playerLayout == PlayerLayoutStyle.STACKED_CARDS
+    val isCurvedPillMode = settings.playerLayout == PlayerLayoutStyle.CURVED_PILL
 
     // Ensure status bar icons stay light & legible over the dark top hero scrim on any artwork
     CreamInkHeroStatusBarEffect(active = isExpandedForStatusBar && !isLyricsFirstMode && !isSidePeekMode && !isVinylNightMode && !isJapanesePosterMode)
@@ -268,11 +269,13 @@ fun NowPlayingScreen(
                 PlayerLayoutStyle.SIDE_PEEK -> if (isCompactHeight) 0.36f else 0.43f
                 PlayerLayoutStyle.VINYL_NIGHT -> if (isCompactHeight) 0.36f else 0.44f
                 PlayerLayoutStyle.JAPANESE_POSTER -> if (isCompactHeight) 0.34f else 0.40f
+                PlayerLayoutStyle.CURVED_PILL -> if (isCompactHeight) 0.48f else 0.54f
                 else -> if (isCompactHeight) 0.43f else 0.47f
             }
             val heroArtHeight = when {
                 isJapanesePosterMode -> (maxHeight * artHeightRatio).coerceIn(190.dp, 320.dp)
                 isSidePeekMode || isVinylNightMode -> (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
+                isCurvedPillMode -> (maxHeight * artHeightRatio).coerceIn(260.dp, 460.dp)
                 else -> (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
             }
             val sectionGap = if (isCompactHeight) 12.dp else 16.dp
@@ -893,6 +896,18 @@ fun NowPlayingScreen(
                                         .fillMaxSize()
                                         .padding(top = 48.dp)
                                 )
+                            } else if (isCurvedPillMode) {
+                                NowPlayingPillArtwork(
+                                    previousTrack = playbackState.previousTrack,
+                                    currentTrack = liveTrack,
+                                    nextTrack = playbackState.nextTrack,
+                                    currentQueueIndex = playbackState.currentIndex,
+                                    maxArtworkPx = perfTier.maxArtworkPx,
+                                    maxArtHeightDp = heroArtHeight,
+                                    onSwipeToNext = { viewModel.playback.skipToNextTrack() },
+                                    onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             } else {
                                 NowPlayingArtworkPager(
                                     previousTrack = playbackState.previousTrack,
@@ -1082,7 +1097,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                if (!isJapanesePosterMode) {
+                if (!isJapanesePosterMode && !isCurvedPillMode) {
                     Spacer(modifier = Modifier.height(sectionGap))
 
                     Row(
@@ -2832,6 +2847,29 @@ private fun LayoutSchematicPreview(
                             .height(4.dp)
                             .clip(RoundedCornerShape(999.dp))
                             .background(lineColor)
+                    )
+                }
+            }
+            PlayerLayoutStyle.CURVED_PILL -> {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.68f)
+                            .fillMaxHeight(0.88f)
+                            .clip(
+                                RoundedCornerShape(
+                                    topStartPercent = 0,
+                                    topEndPercent = 0,
+                                    bottomStartPercent = 50,
+                                    bottomEndPercent = 50
+                                )
+                            )
+                            .background(accent.copy(alpha = 0.28f))
                     )
                 }
             }
