@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -31,8 +35,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zykrave.yorune.BuildConfig
 import com.zykrave.yorune.R
 import com.zykrave.yorune.data.local.PerformanceMode
@@ -45,6 +51,7 @@ import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.common.formatFileSize
 import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
+import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
@@ -71,7 +78,8 @@ fun LibraryScanningSubScreen(
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
-    val anchors = remember { listOf("library_scan_actions", "folder_exclusions", "reset_library") }
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val anchors = remember { listOf("library_scan_actions", "hide_short_songs", "folder_exclusions", "reset_library") }
 
     SettingsSubScreenScaffold(
         title = SettingsSection.LIBRARY_SCANNING.title,
@@ -113,6 +121,50 @@ fun LibraryScanningSubScreen(
                         .testTag("settings_add_saf_folder_btn")
                 ) {
                     CreamInkButtonLabel("+ Add Storage Folder (SAF)")
+                }
+            }
+        }
+
+        item(key = "hide_short_songs") {
+            var minutesInput by remember(settings.hideShortSongsMinutes) {
+                mutableStateOf(settings.hideShortSongsMinutes.toString())
+            }
+            SettingsSectionCard(
+                title = "Library Filtering",
+                subtitle = "Control which audio files appear in your library",
+                highlighted = highlighted == "hide_short_songs"
+            ) {
+                SettingsSwitchRow(
+                    title = "Hide short songs",
+                    subtitle = "Songs shorter than the set duration will not show in the app",
+                    checked = settings.hideShortSongsEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.updateSettings { it.copy(hideShortSongsEnabled = enabled) }
+                    },
+                    switchTestTag = "settings_hide_short_songs_switch"
+                )
+                if (settings.hideShortSongsEnabled) {
+                    SettingsDivider()
+                    CreamInkTextField(
+                        value = minutesInput,
+                        onValueChange = { raw ->
+                            if (raw.isEmpty()) {
+                                minutesInput = ""
+                            } else {
+                                val parsed = raw.toIntOrNull()
+                                if (parsed != null && parsed in 1..999) {
+                                    minutesInput = raw
+                                    viewModel.updateSettings { it.copy(hideShortSongsMinutes = parsed) }
+                                }
+                            }
+                        },
+                        label = { Text("Minimum duration (minutes)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_hide_short_songs_minutes_input")
+                    )
                 }
             }
         }

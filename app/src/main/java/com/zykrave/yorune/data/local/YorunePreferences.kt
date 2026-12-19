@@ -154,6 +154,8 @@ data class YoruneSettings(
     val hideNavBarOnScroll: Boolean = true,
     val songViewStyle: SongViewStyle = SongViewStyle.LIST,
     val followPlayingSong: Boolean = true,
+    val hideShortSongsEnabled: Boolean = false,
+    val hideShortSongsMinutes: Int = 1,
 
     // Music Playback & Now Playing
     val zeroVolumeAutoPause: Boolean = true,
@@ -281,6 +283,8 @@ class YorunePreferencesRepository(private val context: Context) {
         val HIDE_NAV_ON_SCROLL = booleanPreferencesKey("hide_nav_on_scroll")
         val SONG_VIEW_STYLE = stringPreferencesKey("song_view_style")
         val FOLLOW_PLAYING_SONG = booleanPreferencesKey("follow_playing_song")
+        val HIDE_SHORT_SONGS_ENABLED = booleanPreferencesKey("hide_short_songs_enabled")
+        val HIDE_SHORT_SONGS_MINUTES = intPreferencesKey("hide_short_songs_minutes")
 
         val ZERO_VOLUME = booleanPreferencesKey("zero_volume")
         val HEADPHONE_PAUSE = booleanPreferencesKey("headphone_pause")
@@ -373,6 +377,8 @@ class YorunePreferencesRepository(private val context: Context) {
             hideNavBarOnScroll = p[Keys.HIDE_NAV_ON_SCROLL] ?: true,
             songViewStyle = SongViewStyle.fromStored(p[Keys.SONG_VIEW_STYLE]),
             followPlayingSong = p[Keys.FOLLOW_PLAYING_SONG] ?: true,
+            hideShortSongsEnabled = p[Keys.HIDE_SHORT_SONGS_ENABLED] ?: false,
+            hideShortSongsMinutes = (p[Keys.HIDE_SHORT_SONGS_MINUTES] ?: 1).coerceIn(1, 999),
             zeroVolumeAutoPause = p[Keys.ZERO_VOLUME] ?: true,
             pauseOnHeadphoneDisconnect = p[Keys.HEADPHONE_PAUSE] ?: true,
             autoResumeOnBluetoothReconnect = p[Keys.BT_AUTO_RESUME] ?: false,
@@ -470,6 +476,8 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.HIDE_NAV_ON_SCROLL] = s.hideNavBarOnScroll
             p[Keys.SONG_VIEW_STYLE] = (if (s.songViewStyle.isAvailable) s.songViewStyle else SongViewStyle.LIST).name
             p[Keys.FOLLOW_PLAYING_SONG] = s.followPlayingSong
+            p[Keys.HIDE_SHORT_SONGS_ENABLED] = s.hideShortSongsEnabled
+            p[Keys.HIDE_SHORT_SONGS_MINUTES] = s.hideShortSongsMinutes.coerceIn(1, 999)
             p[Keys.ZERO_VOLUME] = s.zeroVolumeAutoPause
             p[Keys.HEADPHONE_PAUSE] = s.pauseOnHeadphoneDisconnect
             p[Keys.BT_AUTO_RESUME] = s.autoResumeOnBluetoothReconnect

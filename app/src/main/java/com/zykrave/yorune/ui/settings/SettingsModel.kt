@@ -519,6 +519,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         anchorId = "folder_exclusions",
         keywords = listOf("exclude", "excluded", "folder", "hide folder", "restore folder")
     ),
+    SettingsSearchEntry(
+        id = "hide_short_songs",
+        title = "Hide short songs",
+        subtitle = "Songs shorter than the set duration will not show in the app",
+        section = SettingsSection.LIBRARY_SCANNING,
+        anchorId = "hide_short_songs",
+        keywords = listOf("hide", "short", "songs", "duration", "minutes", "filter", "library")
+    ),
 
     // File Manager
     SettingsSearchEntry(
