@@ -87,6 +87,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,6 +110,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.TrackGroup
@@ -118,6 +120,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.zykrave.yorune.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import com.zykrave.yorune.data.local.VideoBookmarkEntity
 import com.zykrave.yorune.data.local.VideoItemEntity
 import com.zykrave.yorune.data.media.VideoChapter
@@ -237,13 +241,13 @@ internal fun VideoTimelineBar(
     controlsVisible: Boolean,
     isInForeground: Boolean,
     isInPipMode: Boolean,
-    seekSignal: Int,
+    seekSignalProvider: () -> Int,
     onTouchHud: () -> Unit,
     chapters: List<VideoChapter> = emptyList(),
     onPositionSeeked: (Long) -> Unit = {},
     onScrubPreviewChanged: (String?) -> Unit = {},
     onScrubbingChanged: (Boolean) -> Unit = {},
-    externalPositionMs: Long? = null,
+    externalPositionMsFlow: StateFlow<Long>? = null,
     onExternalSeekTo: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -252,8 +256,16 @@ internal fun VideoTimelineBar(
     val trackColor = colors.onOverlay.copy(alpha = 0.35f)
     val thumbColor = colors.onOverlay
 
+    val fallbackPositionFlow = remember { MutableStateFlow(0L) }
+    val activeExternalPositionFlow = externalPositionMsFlow ?: fallbackPositionFlow
+    val externalPositionMs by activeExternalPositionFlow.collectAsStateWithLifecycle()
+    val hasExternalPosition = externalPositionMsFlow != null
+
     var displayPositionMs by remember(videoUri) {
-        mutableLongStateOf(player?.currentPosition?.coerceAtLeast(0L) ?: externalPositionMs?.coerceAtLeast(0L) ?: 0L)
+        mutableLongStateOf(
+            player?.currentPosition?.coerceAtLeast(0L)
+                ?: if (hasExternalPosition) externalPositionMs.coerceAtLeast(0L) else 0L
+        )
     }
     var isScrubbing by remember(videoUri) { mutableStateOf(false) }
 
@@ -267,6 +279,7 @@ internal fun VideoTimelineBar(
     val latestOnPositionSeeked by rememberUpdatedState(onPositionSeeked)
     val latestOnScrubPreviewChanged by rememberUpdatedState(onScrubPreviewChanged)
     val latestOnScrubbingChanged by rememberUpdatedState(onScrubbingChanged)
+    val latestSeekSignalProvider by rememberUpdatedState(seekSignalProvider)
 
     DisposableEffect(videoUri) {
         onDispose {
@@ -275,13 +288,26 @@ internal fun VideoTimelineBar(
         }
     }
 
-    // Sync immediately whenever controls become visible, video changes, or an external seek fires
-    LaunchedEffect(player, externalPositionMs, videoUri, controlsVisible, seekSignal) {
+    // Sync immediately whenever controls become visible, video changes, or external position updates
+    LaunchedEffect(player, hasExternalPosition, externalPositionMs, videoUri, controlsVisible) {
         if (!isScrubbing) {
             if (player != null) {
                 displayPositionMs = player.currentPosition.coerceAtLeast(0L)
-            } else if (externalPositionMs != null) {
+            } else if (hasExternalPosition) {
                 displayPositionMs = externalPositionMs.coerceAtLeast(0L)
+            }
+        }
+    }
+
+    // Sync immediately whenever an external seek fires without recomposing parent overlays
+    LaunchedEffect(player, hasExternalPosition, videoUri, controlsVisible) {
+        snapshotFlow { latestSeekSignalProvider() }.collect {
+            if (!isScrubbing) {
+                if (player != null) {
+                    displayPositionMs = player.currentPosition.coerceAtLeast(0L)
+                } else if (hasExternalPosition) {
+                    displayPositionMs = activeExternalPositionFlow.value.coerceAtLeast(0L)
+                }
             }
         }
     }
@@ -481,7 +507,8 @@ internal fun VideoControlsOverlay(
     hasPrevious: Boolean,
     hasNext: Boolean,
     hiddenCtrls: Set<String>,
-    seekSignal: Int,
+    seekSignal: Int = 0,
+    seekSignalProvider: () -> Int = { seekSignal },
     chapters: List<VideoChapter>,
     currentChapter: VideoChapter?,
     chaptersSheetOpen: Boolean,
@@ -509,7 +536,7 @@ internal fun VideoControlsOverlay(
     onScrubPreviewChanged: (String?) -> Unit,
     onTouchHud: () -> Unit,
     onScrubbingChanged: (Boolean) -> Unit = {},
-    externalPositionMs: Long? = null,
+    externalPositionMsFlow: StateFlow<Long>? = null,
     onExternalSeekTo: ((Long) -> Unit)? = null
 ) {
     val colors = LocalYoruneColors.current
@@ -863,13 +890,13 @@ internal fun VideoControlsOverlay(
                         controlsVisible = controlsVisible,
                         isInForeground = isInForeground,
                         isInPipMode = isInPipMode,
-                        seekSignal = seekSignal,
+                        seekSignalProvider = seekSignalProvider,
                         onTouchHud = onTouchHud,
                         chapters = chapters,
                         onPositionSeeked = onPositionSeeked,
                         onScrubPreviewChanged = onScrubPreviewChanged,
                         onScrubbingChanged = onScrubbingChanged,
-                        externalPositionMs = externalPositionMs,
+                        externalPositionMsFlow = externalPositionMsFlow,
                         onExternalSeekTo = onExternalSeekTo
                     )
                 }

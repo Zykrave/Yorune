@@ -62,6 +62,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -253,7 +254,8 @@ fun VideoPlayerScreen(
     }
     var controlsVisible by remember { mutableStateOf(true) }
     var hudInteractionTick by remember { mutableIntStateOf(0) }
-    var seekSignal by remember { mutableIntStateOf(0) }
+    val seekSignalState = remember { mutableIntStateOf(0) }
+    var seekSignal by seekSignalState
     var zoomScale by remember { mutableFloatStateOf(videoPlayerHolder.zoomScale) }
     var aspectMode by remember {
         mutableStateOf(
@@ -262,8 +264,10 @@ fun VideoPlayerScreen(
     }
     var abPointAMs by remember(video.uri) { mutableStateOf<Long?>(null) }
     var abPointBMs by remember(video.uri) { mutableStateOf<Long?>(null) }
-    var gestureHudText by remember { mutableStateOf<String?>(null) }
-    var scrubPreviewText by remember { mutableStateOf<String?>(null) }
+    val gestureHudTextState = remember { mutableStateOf<String?>(null) }
+    var gestureHudText by gestureHudTextState
+    val scrubPreviewTextState = remember { mutableStateOf<String?>(null) }
+    var scrubPreviewText by scrubPreviewTextState
     var isLongPressSpeedActive by remember { mutableStateOf(false) }
     var verticalIndicatorState by remember { mutableStateOf<VerticalLevelIndicatorState?>(null) }
     var verticalIndicatorVisible by remember { mutableStateOf(false) }
@@ -300,7 +304,6 @@ fun VideoPlayerScreen(
 
     val activeVlcController = if (engine == VideoEngine.VLC) videoPlayerHolder.vlcController else null
     val vlcIsPlaying by (activeVlcController?.isPlaying ?: remember { kotlinx.coroutines.flow.MutableStateFlow(false) }).collectAsStateWithLifecycle()
-    val vlcPositionMs by (activeVlcController?.positionMs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsStateWithLifecycle()
     val vlcDurationMs by (activeVlcController?.durationMs ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0L) }).collectAsStateWithLifecycle()
     val vlcVideoWidth by (activeVlcController?.videoWidth ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0) }).collectAsStateWithLifecycle()
     val vlcVideoHeight by (activeVlcController?.videoHeight ?: remember { kotlinx.coroutines.flow.MutableStateFlow(0) }).collectAsStateWithLifecycle()
@@ -1163,13 +1166,21 @@ fun VideoPlayerScreen(
             scrubPreviewText = null
         }
     }
-    LaunchedEffect(activePlayer, engine, isPlaying, hasChapters, seekSignal) {
+    LaunchedEffect(activePlayer, engine, isPlaying, hasChapters) {
         if (!hasChapters) return@LaunchedEffect
         if (engine == VideoEngine.EXO && activePlayer == null) return@LaunchedEffect
         viewModel.updateCurrentChapterForPosition(
             positionMs = videoPlayerHolder.currentPlaybackPositionMs(),
             force = true
         )
+        launch {
+            snapshotFlow { seekSignalState.intValue }.collect {
+                viewModel.updateCurrentChapterForPosition(
+                    positionMs = videoPlayerHolder.currentPlaybackPositionMs(),
+                    force = true
+                )
+            }
+        }
         if (!isPlaying) return@LaunchedEffect
         while (true) {
             delay(250L)
@@ -1346,13 +1357,6 @@ fun VideoPlayerScreen(
                 }
                 delay(150L)
             }
-        }
-    }
-
-    LaunchedEffect(gestureHudText, isLongPressSpeedActive) {
-        if (gestureHudText != null && !isLongPressSpeedActive) {
-            delay(1_100L)
-            gestureHudText = null
         }
     }
 
@@ -1755,36 +1759,15 @@ fun VideoPlayerScreen(
                 )
             }
 
-            // Transient Gesture / Scrub Preview HUD pill (animated purely with graphicsLayer alpha)
-            val displayedHudText = scrubPreviewText ?: gestureHudText
-            val hudAlpha by animateFloatAsState(
-                targetValue = if (displayedHudText != null) 1f else 0f,
-                animationSpec = tween(durationMillis = 150),
-                label = "video_hud_alpha"
+            // Transient Gesture / Scrub Preview HUD pill (isolated so HUD updates never recompose VideoPlayerScreen)
+            VideoGestureHudPill(
+                gestureHudTextProvider = { gestureHudTextState.value },
+                scrubPreviewTextProvider = { scrubPreviewTextState.value },
+                isLongPressSpeedActive = isLongPressSpeedActive,
+                onClearGestureHud = { gestureHudTextState.value = null },
+                safeHudInsets = safeHudInsets,
+                modifier = Modifier.align(Alignment.TopCenter)
             )
-            if (displayedHudText != null && hudAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .windowInsetsPadding(safeHudInsets)
-                        .padding(top = 74.dp, start = 20.dp, end = 20.dp)
-                        .widthIn(max = 340.dp)
-                        .graphicsLayer { alpha = hudAlpha }
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(colors.overlay)
-                        .border(1.dp, colors.overlayBorder, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .testTag(if (scrubPreviewText != null) "video_scrub_preview" else "video_gesture_hud")
-                ) {
-                    Text(
-                        text = displayedHudText,
-                        color = colors.onOverlay,
-                        style = MaterialTheme.typography.labelLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
 
             // Full Controls Overlay (animated via graphicsLayer alpha, isolated 4Hz timeline bar)
             VideoControlsOverlay(
@@ -1806,7 +1789,7 @@ fun VideoPlayerScreen(
                 hasPrevious = hasPrevious,
                 hasNext = hasNext,
                 hiddenCtrls = hiddenCtrls,
-                seekSignal = seekSignal,
+                seekSignalProvider = { seekSignalState.intValue },
                 chapters = videoChapters,
                 currentChapter = currentChapter,
                 chaptersSheetOpen = showChaptersSection,
@@ -1902,7 +1885,7 @@ fun VideoPlayerScreen(
                 onScrubbingChanged = { scrubbing ->
                     viewModel.chapterSkipTracker.onScrubbingChanged(scrubbing)
                 },
-                externalPositionMs = if (engine == VideoEngine.VLC) vlcPositionMs else null,
+                externalPositionMsFlow = if (engine == VideoEngine.VLC) activeVlcController?.positionMs else null,
                 onExternalSeekTo = if (engine == VideoEngine.VLC) {
                     { targetMs ->
                         videoPlayerHolder.vlcController?.seekTo(targetMs)
@@ -2091,4 +2074,55 @@ private fun readInitialWindowBrightness(context: Context, activity: Activity?): 
     }.getOrDefault(128)
     val maxScale = if (sysInt > 255) 1023f else 255f
     return (sysInt / maxScale).coerceIn(VIDEO_MIN_BRIGHTNESS, 1f)
+}
+
+@Composable
+private fun VideoGestureHudPill(
+    gestureHudTextProvider: () -> String?,
+    scrubPreviewTextProvider: () -> String?,
+    isLongPressSpeedActive: Boolean,
+    onClearGestureHud: () -> Unit,
+    safeHudInsets: WindowInsets,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalYoruneColors.current
+    val latestOnClear by rememberUpdatedState(onClearGestureHud)
+
+    val gestureText = gestureHudTextProvider()
+    LaunchedEffect(gestureText, isLongPressSpeedActive) {
+        if (gestureText != null && !isLongPressSpeedActive) {
+            delay(1_100L)
+            latestOnClear()
+        }
+    }
+
+    val scrubPreview = scrubPreviewTextProvider()
+    val displayedHudText = scrubPreview ?: gestureText
+    val hudAlpha by animateFloatAsState(
+        targetValue = if (displayedHudText != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 150),
+        label = "video_hud_alpha"
+    )
+    if (displayedHudText != null && hudAlpha > 0.01f) {
+        Box(
+            modifier = modifier
+                .windowInsetsPadding(safeHudInsets)
+                .padding(top = 74.dp, start = 20.dp, end = 20.dp)
+                .widthIn(max = 340.dp)
+                .graphicsLayer { alpha = hudAlpha }
+                .clip(RoundedCornerShape(999.dp))
+                .background(colors.overlay)
+                .border(1.dp, colors.overlayBorder, RoundedCornerShape(999.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag(if (scrubPreview != null) "video_scrub_preview" else "video_gesture_hud")
+        ) {
+            Text(
+                text = displayedHudText,
+                color = colors.onOverlay,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
 }
