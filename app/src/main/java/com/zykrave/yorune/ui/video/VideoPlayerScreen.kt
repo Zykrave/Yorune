@@ -157,6 +157,8 @@ private class GestureDragSession {
     var startBrightness: Float = 0.5f
     var startSeekPosMs: Long = 0L
     var lastScrubTargetMs: Long = 0L
+    var lastDispatchedSeekUptimeMs: Long = 0L
+    var lastDispatchedSeekTargetMs: Long = -1L
     var speedBeforeLongPress: Float = 1.0f
     var indicatorHideJob: Job? = null
 }
@@ -1416,6 +1418,8 @@ fun VideoPlayerScreen(
                                 val startPos = videoPlayerHolder.currentPlaybackPositionMs()
                                 dragSession.startSeekPosMs = startPos
                                 dragSession.lastScrubTargetMs = startPos
+                                dragSession.lastDispatchedSeekUptimeMs = 0L
+                                dragSession.lastDispatchedSeekTargetMs = startPos
                                 activePlayer?.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                             }
                         }
@@ -1473,10 +1477,18 @@ fun VideoPlayerScreen(
                                 )
                                 dragSession.lastScrubTargetMs = target
                                 viewModel.chapterSkipTracker.onManualSeek(target, videoChapters)
-                                if (engine == VideoEngine.VLC) {
-                                    videoPlayerHolder.vlcController?.seekTo(target)
-                                } else {
-                                    activePlayer?.seekTo(target)
+                                val nowUptimeMs = SystemClock.uptimeMillis()
+                                val minIntervalMs = if (engine == VideoEngine.VLC) 150L else 100L
+                                val timeElapsedOk = nowUptimeMs - dragSession.lastDispatchedSeekUptimeMs >= minIntervalMs
+                                val targetDeltaOk = kotlin.math.abs(target - dragSession.lastDispatchedSeekTargetMs) >= 250L
+                                if (target != dragSession.lastDispatchedSeekTargetMs && timeElapsedOk && targetDeltaOk) {
+                                    dragSession.lastDispatchedSeekUptimeMs = nowUptimeMs
+                                    dragSession.lastDispatchedSeekTargetMs = target
+                                    if (engine == VideoEngine.VLC) {
+                                        videoPlayerHolder.vlcController?.seekTo(target)
+                                    } else {
+                                        activePlayer?.seekTo(target)
+                                    }
                                 }
                                 seekSignal++
                                 gestureHudText = formatScrubPreviewLabel(target, videoChapters)
