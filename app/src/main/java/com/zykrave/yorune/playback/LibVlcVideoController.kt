@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.view.View
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import java.io.FileOutputStream
 import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
 
 data class VlcTrack(
     val id: Int,
@@ -58,6 +60,12 @@ class LibVlcVideoController(
 
     @Volatile
     private var currentScaleType: MediaPlayer.ScaleType = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+
+    @Volatile
+    private var lastSeekTargetMs: Long = -1L
+
+    @Volatile
+    private var lastSeekUptimeMs: Long = 0L
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -126,6 +134,18 @@ class LibVlcVideoController(
             MediaPlayer.Event.TimeChanged -> {
                 val time = event.timeChanged
                 if (time >= 0L) {
+                    val seekTarget = lastSeekTargetMs
+                    if (seekTarget >= 0L) {
+                        val elapsed = SystemClock.uptimeMillis() - lastSeekUptimeMs
+                        if (elapsed < SEEK_GUARD_WINDOW_MS) {
+                            if (abs(time - seekTarget) > SEEK_GUARD_TOLERANCE_MS) {
+                                return@EventListener
+                            }
+                            lastSeekTargetMs = -1L
+                        } else {
+                            lastSeekTargetMs = -1L
+                        }
+                    }
                     _positionMs.value = time
                 }
             }
@@ -277,7 +297,9 @@ class LibVlcVideoController(
         worker.execute {
             val player = mediaPlayer ?: return@execute
             if (!player.isReleased && player.hasMedia()) {
-                player.time = targetMs
+                lastSeekTargetMs = targetMs
+                lastSeekUptimeMs = SystemClock.uptimeMillis()
+                player.setTime(targetMs, true)
                 _positionMs.value = targetMs
             }
         }
@@ -527,5 +549,10 @@ class LibVlcVideoController(
         } else {
             mainHandler.post(block)
         }
+    }
+
+    companion object {
+        private const val SEEK_GUARD_WINDOW_MS = 400L
+        private const val SEEK_GUARD_TOLERANCE_MS = 1_500L
     }
 }
