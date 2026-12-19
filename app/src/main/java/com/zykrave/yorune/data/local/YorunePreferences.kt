@@ -159,6 +159,9 @@ data class YoruneSettings(
     val hideShortSongsSeconds: Int = 0,
     val hideCallRecordingsEnabled: Boolean = true,
     val showOpenFileLocation: Boolean = true,
+    val hideShortVideosEnabled: Boolean = false,
+    val hideShortVideosMinutes: Int = 1,
+    val hideShortVideosSeconds: Int = 0,
 
     // Music Playback & Now Playing
     val zeroVolumeAutoPause: Boolean = true,
@@ -291,6 +294,9 @@ class YorunePreferencesRepository(private val context: Context) {
         val HIDE_SHORT_SONGS_SECONDS = intPreferencesKey("hide_short_songs_seconds")
         val HIDE_CALL_RECORDINGS_ENABLED = booleanPreferencesKey("hide_call_recordings_enabled")
         val SHOW_OPEN_FILE_LOCATION = booleanPreferencesKey("show_open_file_location")
+        val HIDE_SHORT_VIDEOS_ENABLED = booleanPreferencesKey("hide_short_videos_enabled")
+        val HIDE_SHORT_VIDEOS_MINUTES = intPreferencesKey("hide_short_videos_minutes")
+        val HIDE_SHORT_VIDEOS_SECONDS = intPreferencesKey("hide_short_videos_seconds")
 
         val ZERO_VOLUME = booleanPreferencesKey("zero_volume")
         val HEADPHONE_PAUSE = booleanPreferencesKey("headphone_pause")
@@ -388,6 +394,9 @@ class YorunePreferencesRepository(private val context: Context) {
             hideShortSongsSeconds = (p[Keys.HIDE_SHORT_SONGS_SECONDS] ?: 0).coerceIn(0, 59),
             hideCallRecordingsEnabled = p[Keys.HIDE_CALL_RECORDINGS_ENABLED] ?: true,
             showOpenFileLocation = p[Keys.SHOW_OPEN_FILE_LOCATION] ?: true,
+            hideShortVideosEnabled = p[Keys.HIDE_SHORT_VIDEOS_ENABLED] ?: false,
+            hideShortVideosMinutes = (p[Keys.HIDE_SHORT_VIDEOS_MINUTES] ?: 1).coerceIn(0, 999),
+            hideShortVideosSeconds = (p[Keys.HIDE_SHORT_VIDEOS_SECONDS] ?: 0).coerceIn(0, 59),
             zeroVolumeAutoPause = p[Keys.ZERO_VOLUME] ?: true,
             pauseOnHeadphoneDisconnect = p[Keys.HEADPHONE_PAUSE] ?: true,
             autoResumeOnBluetoothReconnect = p[Keys.BT_AUTO_RESUME] ?: false,
@@ -490,6 +499,9 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.HIDE_SHORT_SONGS_SECONDS] = s.hideShortSongsSeconds.coerceIn(0, 59)
             p[Keys.HIDE_CALL_RECORDINGS_ENABLED] = s.hideCallRecordingsEnabled
             p[Keys.SHOW_OPEN_FILE_LOCATION] = s.showOpenFileLocation
+            p[Keys.HIDE_SHORT_VIDEOS_ENABLED] = s.hideShortVideosEnabled
+            p[Keys.HIDE_SHORT_VIDEOS_MINUTES] = s.hideShortVideosMinutes.coerceIn(0, 999)
+            p[Keys.HIDE_SHORT_VIDEOS_SECONDS] = s.hideShortVideosSeconds.coerceIn(0, 59)
             p[Keys.ZERO_VOLUME] = s.zeroVolumeAutoPause
             p[Keys.HEADPHONE_PAUSE] = s.pauseOnHeadphoneDisconnect
             p[Keys.BT_AUTO_RESUME] = s.autoResumeOnBluetoothReconnect

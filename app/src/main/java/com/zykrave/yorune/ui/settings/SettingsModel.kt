@@ -528,6 +528,14 @@ val ALL_SETTINGS_SEARCH_ENTRIES: List<SettingsSearchEntry> = listOf(
         keywords = listOf("hide", "short", "songs", "duration", "minutes", "filter", "library")
     ),
     SettingsSearchEntry(
+        id = "hide_short_videos",
+        title = "Hide short videos",
+        subtitle = "Videos shorter than the set duration will not show in the app",
+        section = SettingsSection.LIBRARY_SCANNING,
+        anchorId = "hide_short_songs",
+        keywords = listOf("hide", "short", "videos", "duration", "minutes", "seconds", "filter", "library")
+    ),
+    SettingsSearchEntry(
         id = "hide_call_recordings",
         title = "Hide call recordings",
         subtitle = "Phone call recordings will not show in the app",

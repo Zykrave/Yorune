@@ -365,16 +365,61 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
 
+    private data class ShortVideoFilter(
+        val enabled: Boolean,
+        val minutes: Int,
+        val seconds: Int
+    )
+
+    private val shortVideoFilterFlow = settings
+        .map {
+            ShortVideoFilter(
+                enabled = it.hideShortVideosEnabled,
+                minutes = it.hideShortVideosMinutes.coerceIn(0, 999),
+                seconds = it.hideShortVideosSeconds.coerceIn(0, 59)
+            )
+        }
+        .distinctUntilChanged()
+
+    private fun List<VideoItemEntity>.filterShortVideos(enabled: Boolean, minutes: Int, seconds: Int): List<VideoItemEntity> {
+        if (!enabled) return this
+        val thresholdMs = minutes.coerceIn(0, 999) * 60_000L + seconds.coerceIn(0, 59) * 1_000L
+        if (thresholdMs <= 0L) return this
+        return filter { it.durationMs <= 0L || it.durationMs >= thresholdMs }
+    }
+
     // Video Library Flows
-    val allVideos: StateFlow<List<VideoItemEntity>> = db.videoItemDao().observeAllVideos()
+    val allVideos: StateFlow<List<VideoItemEntity>> = combine(
+        db.videoItemDao().observeAllVideos(),
+        shortVideoFilterFlow
+    ) { videos, filter ->
+        videos.filterShortVideos(filter.enabled, filter.minutes, filter.seconds)
+    }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val continueWatchingVideos: StateFlow<List<VideoItemEntity>> = db.videoItemDao().observeContinueWatching()
+    val continueWatchingVideos: StateFlow<List<VideoItemEntity>> = allVideos
+        .map { videos ->
+            videos.filter { it.lastPositionMs > 2_000L && (it.durationMs == 0L || it.lastPositionMs < it.durationMs - 3_000L) }
+                .sortedByDescending { it.lastWatchedAt }
+                .take(20)
+        }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val recentlyWatchedVideos: StateFlow<List<VideoItemEntity>> = db.videoItemDao().observeRecentlyWatched()
+    val recentlyWatchedVideos: StateFlow<List<VideoItemEntity>> = allVideos
+        .map { videos ->
+            videos.filter { it.lastWatchedAt > 0L }
+                .sortedByDescending { it.lastWatchedAt }
+                .take(20)
+        }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val recentAddedVideos: StateFlow<List<VideoItemEntity>> = db.videoItemDao().observeRecentlyAdded()
+    val recentAddedVideos: StateFlow<List<VideoItemEntity>> = allVideos
+        .map { videos -> videos.sortedByDescending { it.dateAddedSec }.take(25) }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
-    val favoriteVideos: StateFlow<List<VideoItemEntity>> = db.videoItemDao().observeFavorites()
+    val favoriteVideos: StateFlow<List<VideoItemEntity>> = allVideos
+        .map { videos -> videos.filter { it.isFavorite } }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
     val allBookmarks: StateFlow<List<VideoBookmarkEntity>> = db.bookmarkDao().observeAllBookmarks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), emptyList())
@@ -587,14 +632,16 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), VideoFolderTree.EMPTY)
 
     // Most recent existing watched video for the Videos tab floating Continue button
-    val continuePlayingCandidate: StateFlow<VideoItemEntity?> = db.videoItemDao().observeAllWatchedVideos()
-        .debounce(120L)
-        .map { watchedList ->
-            VideoFolderTree.resolveContinueVideo(
-                watchedVideosDesc = watchedList,
-                fileExists = { uri -> WidgetArtworkLoader.isMediaReadable(app, uri) }
-            )?.first
-        }
+    val continuePlayingCandidate: StateFlow<VideoItemEntity?> = combine(
+        db.videoItemDao().observeAllWatchedVideos().debounce(120L),
+        shortVideoFilterFlow
+    ) { watchedList, filter ->
+        val filtered = watchedList.filterShortVideos(filter.enabled, filter.minutes, filter.seconds)
+        VideoFolderTree.resolveContinueVideo(
+            watchedVideosDesc = filtered,
+            fileExists = { uri -> WidgetArtworkLoader.isMediaReadable(app, uri) }
+        )?.first
+    }
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(30_000), null)
 

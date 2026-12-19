@@ -82,6 +82,7 @@ fun LibraryScanningSubScreen(
     val colors = LocalYoruneColors.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     var showShortSongsDurationPicker by remember { mutableStateOf(false) }
+    var showShortVideosDurationPicker by remember { mutableStateOf(false) }
     val anchors = remember { listOf("library_scan_actions", "hide_short_songs", "folder_exclusions", "reset_library") }
 
     SettingsSubScreenScaffold(
@@ -199,6 +200,60 @@ fun LibraryScanningSubScreen(
                 )
                 SettingsDivider()
                 SettingsSwitchRow(
+                    title = "Hide short videos",
+                    subtitle = "Videos shorter than the set duration will not show in the app",
+                    checked = settings.hideShortVideosEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.updateSettings { it.copy(hideShortVideosEnabled = enabled) }
+                    },
+                    switchTestTag = "settings_hide_short_videos_switch"
+                )
+                if (settings.hideShortVideosEnabled) {
+                    SettingsDivider()
+                    val videoRowInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .yorunePressScale(videoRowInteraction, pressedScale = 0.98f)
+                            .clickable(
+                                interactionSource = videoRowInteraction,
+                                indication = LocalIndication.current,
+                                role = Role.Button,
+                                onClick = { showShortVideosDurationPicker = true }
+                            )
+                            .padding(vertical = 4.dp)
+                            .testTag("settings_hide_short_videos_duration_row"),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Minimum video duration",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp)
+                        )
+                        val vMin = settings.hideShortVideosMinutes.coerceIn(0, 999)
+                        val vSec = settings.hideShortVideosSeconds.coerceIn(0, 59)
+                        val videoDurationLabel = when {
+                            vMin == 0 && vSec == 0 -> "Off (0)"
+                            vMin > 0 && vSec > 0 -> "$vMin min $vSec sec"
+                            vMin > 0 -> "$vMin min"
+                            else -> "$vSec sec"
+                        }
+                        Text(
+                            text = videoDurationLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+                SettingsDivider()
+                SettingsSwitchRow(
                     title = "Show Open file location",
                     subtitle = "Adds an option to the song menu that opens the folder in your file manager",
                     checked = settings.showOpenFileLocation,
@@ -286,6 +341,24 @@ fun LibraryScanningSubScreen(
                 showShortSongsDurationPicker = false
             },
             onDismiss = { showShortSongsDurationPicker = false }
+        )
+    }
+
+    if (showShortVideosDurationPicker) {
+        DurationWheelPickerDialog(
+            title = "Minimum video duration",
+            currentMinutes = settings.hideShortVideosMinutes,
+            currentSeconds = settings.hideShortVideosSeconds,
+            onConfirm = { minutes, seconds ->
+                viewModel.updateSettings {
+                    it.copy(
+                        hideShortVideosMinutes = minutes,
+                        hideShortVideosSeconds = seconds
+                    )
+                }
+                showShortVideosDurationPicker = false
+            },
+            onDismiss = { showShortVideosDurationPicker = false }
         )
     }
 }
