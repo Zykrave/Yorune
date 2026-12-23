@@ -180,7 +180,7 @@ Still stuck? [Open an issue](https://github.com/Zykrave/Yorune/issues).
 | Area | Built with |
 | --- | --- |
 | Language & UI | Kotlin, Jetpack Compose, Material 3 |
-| Playback | AndroidX Media3 (ExoPlayer, MediaSessionService) |
+| Playback | AndroidX Media3 (ExoPlayer, MediaSessionService), libVLC |
 | Data | Room, DataStore, MediaStore, Storage Access Framework |
 | Images | Coil |
 | Networking (updates only) | Retrofit, OkHttp, Moshi |
