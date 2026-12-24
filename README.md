@@ -241,3 +241,5 @@ Made with care by **[Zykrave](https://github.com/Zykrave)**
 If you like Yorune, consider giving it a ⭐
 
 </div>
+
+<div align="center"> This project supports palestine 🇵🇸 
