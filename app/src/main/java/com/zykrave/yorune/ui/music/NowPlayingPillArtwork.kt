@@ -146,6 +146,9 @@ fun NowPlayingPillArtwork(
                     contentDescription = track?.title ?: "No Track Selected",
                     decodeSizePx = decodePx,
                     cornerRadius = 0.dp,
+                    audioTrackUri = track?.uri,
+                    audioSizeBytes = track?.sizeBytes ?: 0L,
+                    audioDefaultCoverKey = track?.let { com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(it) },
                     modifier = Modifier.fillMaxSize()
                 )
             }

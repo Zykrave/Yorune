@@ -10,6 +10,8 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.zykrave.yorune.data.local.YoruneDatabase
 import com.zykrave.yorune.data.local.YorunePreferencesRepository
+import com.zykrave.yorune.data.media.AudioArtworkFetcher
+import com.zykrave.yorune.data.media.AudioArtworkKeyer
 import com.zykrave.yorune.data.media.BackupRestoreManager
 import com.zykrave.yorune.data.media.ChapterRepository
 import com.zykrave.yorune.data.media.CustomCoverStore
@@ -75,6 +77,8 @@ class YoruneApplication : Application(), ImageLoaderFactory {
         val lowRam = am?.isLowRamDevice == true
         return ImageLoader.Builder(this)
             .components {
+                add(AudioArtworkKeyer())
+                add(AudioArtworkFetcher.Factory(lowRam = lowRam))
                 add(VideoThumbnailKeyer())
                 add(SmartVideoThumbnailFetcher.Factory(lowRam = lowRam))
                 add(VideoFrameDecoder.Factory())

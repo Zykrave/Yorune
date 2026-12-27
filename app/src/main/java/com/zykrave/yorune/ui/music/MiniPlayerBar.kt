@@ -205,6 +205,9 @@ fun MiniPlayerBar(
                         contentDescription = track.title,
                         cornerRadius = extras.smallRadius,
                         decodeSizePx = 128,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier.size(44.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))

@@ -525,6 +525,9 @@ fun NowPlayingArtworkPager(
                                 contentDescription = entry.track?.title ?: "Album Artwork",
                                 maxArtworkPx = maxArtworkPx,
                                 rotationProvider = { vinylSpinAngle },
+                                audioTrackUri = entry.track?.uri,
+                                audioSizeBytes = entry.track?.sizeBytes ?: 0L,
+                                audioDefaultCoverKey = entry.track?.let { com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(it) },
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
@@ -547,7 +550,7 @@ fun NowPlayingArtworkPager(
                                 },
                                 label = "now_playing_artwork_transition",
                                 modifier = Modifier.fillMaxSize()
-                            ) { (_, artworkUri) ->
+                            ) { (trackUri, artworkUri) ->
                                 MediaArtworkBox(
                                     artworkUri = artworkUri,
                                     contentDescription = entry.track?.title ?: "Album Artwork",
@@ -555,6 +558,9 @@ fun NowPlayingArtworkPager(
                                     decodeSizePx = maxArtworkPx,
                                     crossfade = false,
                                     placeholderIconSize = 58.dp,
+                                    audioTrackUri = trackUri,
+                                    audioSizeBytes = entry.track?.sizeBytes ?: 0L,
+                                    audioDefaultCoverKey = entry.track?.let { com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(it) },
                                     modifier = artworkModifier
                                 )
                             }
@@ -568,6 +574,9 @@ fun NowPlayingArtworkPager(
                             decodeSizePx = if (useEdgeToEdgeHero) maxArtworkPx else NEIGHBOR_ARTWORK_DECODE_PX,
                             crossfade = false,
                             placeholderIconSize = 48.dp,
+                            audioTrackUri = entry.track?.uri,
+                            audioSizeBytes = entry.track?.sizeBytes ?: 0L,
+                            audioDefaultCoverKey = entry.track?.let { com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(it) },
                             modifier = artworkModifier
                         )
                         val blurredNeighbor = rememberLowResBlurredArtwork(

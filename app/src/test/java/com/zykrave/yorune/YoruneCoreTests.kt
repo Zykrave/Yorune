@@ -1195,4 +1195,61 @@ class YoruneCoreTests {
         assertEquals("1m", com.zykrave.yorune.ui.common.formatMinutesReadable(60_000L))
         assertEquals("1h 5m", com.zykrave.yorune.ui.common.formatMinutesReadable(65 * 60_000L))
     }
+
+    @Test
+    fun defaultCoverGenerator_resolvesSeedDesignAndColorIncludingNegativeHashes() {
+        val gen = com.zykrave.yorune.ui.common.DefaultCoverGenerator
+
+        // Verify palette and count constants
+        assertEquals(10, com.zykrave.yorune.ui.common.DefaultCoverGenerator.Design.entries.size)
+        assertEquals(5, gen.BACKGROUND_COLORS.size)
+
+        // Determinism and exact formula across positive and negative hash codes
+        val samples = listOf(
+            "Music/Track A.flac",
+            "Music/Night Drive.mp3",
+            "音/test-negative-hash-1",
+            "Albums/Lo-Fi/Rain.ogg",
+            "a",
+            ""
+        )
+        for (key in samples) {
+            val expectedSeed = Math.floorMod(key.hashCode(), 50)
+            val spec = gen.resolveSpec(key)
+            assertEquals(expectedSeed, spec.seed)
+            assertEquals(expectedSeed % 10, spec.designIndex)
+            assertEquals(expectedSeed / 10, spec.colorIndex)
+            assertEquals(gen.BACKGROUND_COLORS[expectedSeed / 10], spec.backgroundColor)
+            assertTrue(spec.seed in 0..49)
+            assertTrue(spec.designIndex in 0..9)
+            assertTrue(spec.colorIndex in 0..4)
+            // Repeated calls always return identical spec
+            assertEquals(spec, gen.resolveSpec(key))
+        }
+
+        // Explicitly find keys with negative hashCode() and verify floorMod keeps seed in 0..49
+        val negativeKeys = generateSequence(0) { it + 1 }
+            .map { "neg_key_$it" }
+            .filter { it.hashCode() < 0 }
+            .take(50)
+            .toList()
+        assertEquals(50, negativeKeys.size)
+        for (key in negativeKeys) {
+            assertTrue(key.hashCode() < 0)
+            val spec = gen.resolveSpec(key)
+            val expectedSeed = Math.floorMod(key.hashCode(), 50)
+            assertEquals(expectedSeed, spec.seed)
+            assertEquals(expectedSeed % 10, spec.designIndex)
+            assertEquals(expectedSeed / 10, spec.colorIndex)
+            assertTrue(spec.seed in 0..49)
+        }
+
+        // Verify all 50 combinations are reachable
+        val seenSeeds = mutableSetOf<Int>()
+        for (i in 0 until 10_000) {
+            seenSeeds.add(gen.resolveSpec("combo_$i").seed)
+            if (seenSeeds.size == 50) break
+        }
+        assertEquals(50, seenSeeds.size)
+    }
 }

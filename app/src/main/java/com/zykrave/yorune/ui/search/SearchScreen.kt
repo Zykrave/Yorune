@@ -254,6 +254,9 @@ fun SearchScreen(
                                 contentDescription = track.title,
                                 decodeSizePx = 128,
                                 cornerRadius = extras.smallRadius,
+                                audioTrackUri = track.uri,
+                                audioSizeBytes = track.sizeBytes,
+                                audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                                 modifier = Modifier.size(48.dp)
                             )
                         },

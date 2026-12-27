@@ -322,6 +322,9 @@ fun NowPlayingStackedArtwork(
                             contentDescription = track.title,
                             decodeSizePx = slotDecodePx,
                             cornerRadius = cornerRadius,
+                            audioTrackUri = track.uri,
+                            audioSizeBytes = track.sizeBytes,
+                            audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                             modifier = Modifier.fillMaxSize()
                         )
                     }

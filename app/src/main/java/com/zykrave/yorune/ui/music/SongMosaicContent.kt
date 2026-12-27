@@ -374,6 +374,9 @@ private fun MosaicTile(
             decodeSizePx = decodePx,
             cornerRadius = extras.cardRadius,
             placeholderIconSize = if (isBig) 36.dp else 22.dp,
+            audioTrackUri = track.uri,
+            audioSizeBytes = track.sizeBytes,
+            audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
             modifier = Modifier.fillMaxSize()
         )
 

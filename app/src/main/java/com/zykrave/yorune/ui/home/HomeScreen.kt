@@ -865,6 +865,9 @@ private fun TrackCarouselSection(
                         contentDescription = track.title,
                         decodeSizePx = 280,
                         cornerRadius = extras.cardRadius,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier.size(136.dp)
                     )
                     Spacer(modifier = Modifier.height(8.dp))

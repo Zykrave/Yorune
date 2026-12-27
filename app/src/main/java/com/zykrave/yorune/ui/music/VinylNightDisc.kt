@@ -34,7 +34,10 @@ fun VinylNightDisc(
     contentDescription: String?,
     maxArtworkPx: Int,
     rotationProvider: () -> Float,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    audioTrackUri: String? = null,
+    audioSizeBytes: Long = 0L,
+    audioDefaultCoverKey: String? = null
 ) {
     val colors = LocalYoruneColors.current
 
@@ -105,6 +108,9 @@ fun VinylNightDisc(
             decodeSizePx = maxArtworkPx,
             crossfade = false,
             placeholderIconSize = 40.dp,
+            audioTrackUri = audioTrackUri,
+            audioSizeBytes = audioSizeBytes,
+            audioDefaultCoverKey = audioDefaultCoverKey,
             modifier = Modifier
                 .fillMaxSize(0.55f)
                 .clip(CircleShape)

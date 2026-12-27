@@ -49,6 +49,7 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.zykrave.yorune.R
+import com.zykrave.yorune.data.media.AudioArtworkRequest
 import com.zykrave.yorune.data.media.VideoThumbnailRequest
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
@@ -273,7 +274,10 @@ fun MediaArtworkBox(
     decodeWidthPx: Int? = null,
     decodeHeightPx: Int? = null,
     crossfade: Boolean = true,
-    placeholderIconSize: Dp = 24.dp
+    placeholderIconSize: Dp = 24.dp,
+    audioTrackUri: String? = null,
+    audioSizeBytes: Long = 0L,
+    audioDefaultCoverKey: String? = null
 ) {
     val context = LocalContext.current
     val extras = LocalYoruneExtras.current
@@ -314,9 +318,16 @@ fun MediaArtworkBox(
         // Lightweight fallback glyph sits behind AsyncImage (zero SubcomposeAsyncImage subcomposition overhead)
         FallbackArtworkGlyph(isVideo = isVideo, iconSize = placeholderIconSize)
 
-        if (!artworkUri.isNullOrBlank()) {
+        val isCustomCover = !artworkUri.isNullOrBlank() && artworkUri.startsWith("file://")
+        val useAudioFetcher = !isVideo && !audioTrackUri.isNullOrBlank() && !isCustomCover
+
+        if (useAudioFetcher || !artworkUri.isNullOrBlank()) {
             val request = remember(
                 artworkUri,
+                audioTrackUri,
+                audioSizeBytes,
+                audioDefaultCoverKey,
+                useAudioFetcher,
                 isVideo,
                 videoId,
                 videoDateModifiedSec,
@@ -325,20 +336,25 @@ fun MediaArtworkBox(
                 targetH,
                 effectiveCrossfadeMs
             ) {
-                val model: Any = if (isVideo) {
-                    VideoThumbnailRequest(
-                        uri = artworkUri,
+                val model: Any = when {
+                    isVideo -> VideoThumbnailRequest(
+                        uri = artworkUri.orEmpty(),
                         videoId = videoId,
                         dateModifiedSec = videoDateModifiedSec,
                         durationMs = videoDurationMs
                     )
-                } else {
-                    artworkUri
+                    useAudioFetcher -> AudioArtworkRequest(
+                        trackUri = audioTrackUri,
+                        artworkUri = artworkUri,
+                        sizeBytes = audioSizeBytes,
+                        defaultCoverKey = audioDefaultCoverKey
+                    )
+                    else -> artworkUri.orEmpty()
                 }
                 ImageRequest.Builder(context)
                     .data(model)
                     .apply {
-                        if (!isVideo) {
+                        if (!isVideo && !useAudioFetcher && !artworkUri.isNullOrBlank()) {
                             memoryCacheKey(artworkUri)
                             diskCacheKey(artworkUri)
                         }

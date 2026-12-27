@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Size
+import com.zykrave.yorune.ui.common.DefaultCoverGenerator
 import kotlin.math.max
 import kotlin.math.min
 
@@ -38,10 +39,26 @@ object WidgetArtworkLoader {
         trackUri: String?,
         targetWidthPx: Int,
         targetHeightPx: Int,
-        cornerRadiusPx: Float
+        cornerRadiusPx: Float,
+        defaultCoverKey: String? = null
     ): Bitmap? {
-        val raw = decodeDownscaledUri(context, artworkUri, targetWidthPx, targetHeightPx)
+        if (trackUri.isNullOrBlank()) return null
+
+        val isCustomCover = !artworkUri.isNullOrBlank() && artworkUri.startsWith("file://")
+        val raw = (if (isCustomCover) decodeDownscaledUri(context, artworkUri, targetWidthPx, targetHeightPx) else null)
             ?: decodeEmbeddedAudioArt(context, trackUri, targetWidthPx, targetHeightPx)
+            ?: (if (!artworkUri.isNullOrBlank()) decodeDownscaledUri(context, artworkUri, targetWidthPx, targetHeightPx) else null)
+            ?: (if (!defaultCoverKey.isNullOrBlank()) {
+                runCatching {
+                    DefaultCoverGenerator.generate(
+                        key = defaultCoverKey,
+                        sizePx = max(targetWidthPx, targetHeightPx).coerceAtLeast(1),
+                        context = context
+                    )
+                }.getOrNull()
+            } else {
+                null
+            })
             ?: return null
 
         return try {

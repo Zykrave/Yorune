@@ -50,7 +50,8 @@ data class WidgetMusicState(
     val artworkUri: String? = null,
     val isPlaying: Boolean = false,
     val positionMs: Long = 0L,
-    val durationMs: Long = 0L
+    val durationMs: Long = 0L,
+    val defaultCoverKey: String? = null
 ) {
     val hasActiveTrack: Boolean
         get() = !trackUri.isNullOrBlank() && !title.isNullOrBlank()
@@ -121,6 +122,7 @@ object WidgetStateStore {
     private const val KEY_MUSIC_TITLE = "music_title"
     private const val KEY_MUSIC_ARTIST = "music_artist"
     private const val KEY_MUSIC_ART_URI = "music_art_uri"
+    private const val KEY_MUSIC_DEFAULT_COVER_KEY = "music_default_cover_key"
     private const val KEY_MUSIC_PLAYING = "music_playing"
     private const val KEY_MUSIC_POS_MS = "music_pos_ms"
     private const val KEY_MUSIC_DUR_MS = "music_dur_ms"
@@ -221,6 +223,7 @@ object WidgetStateStore {
             .putBoolean(KEY_MUSIC_PLAYING, state.isPlaying)
             .putLong(KEY_MUSIC_POS_MS, state.positionMs.coerceAtLeast(0L))
             .putLong(KEY_MUSIC_DUR_MS, state.durationMs.coerceAtLeast(0L))
+            .putString(KEY_MUSIC_DEFAULT_COVER_KEY, state.defaultCoverKey)
             .apply()
     }
 
@@ -233,7 +236,8 @@ object WidgetStateStore {
             artworkUri = p.getString(KEY_MUSIC_ART_URI, null),
             isPlaying = p.getBoolean(KEY_MUSIC_PLAYING, false),
             positionMs = p.getLong(KEY_MUSIC_POS_MS, 0L),
-            durationMs = p.getLong(KEY_MUSIC_DUR_MS, 0L)
+            durationMs = p.getLong(KEY_MUSIC_DUR_MS, 0L),
+            defaultCoverKey = p.getString(KEY_MUSIC_DEFAULT_COVER_KEY, null)
         )
     }
 

@@ -1099,7 +1099,7 @@ fun MusicLibraryScreen(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MediaArtworkBox(track.artworkUri, track.title, decodeSizePx = 128, cornerRadius = sheetExtras.smallRadius, modifier = Modifier.size(48.dp))
+                    MediaArtworkBox(track.artworkUri, track.title, decodeSizePx = 128, cornerRadius = sheetExtras.smallRadius, audioTrackUri = track.uri, audioSizeBytes = track.sizeBytes, audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track), modifier = Modifier.size(48.dp))
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(track.title, style = MaterialTheme.typography.titleMedium, color = sheetColors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1424,6 +1424,9 @@ private fun SongGridContent(
                         contentDescription = track.title,
                         decodeSizePx = 320,
                         cornerRadius = extras.cardRadius,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)
@@ -1548,6 +1551,9 @@ private fun TrackListContent(
                         contentDescription = track.title,
                         decodeSizePx = 128,
                         cornerRadius = extras.smallRadius,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier.size(48.dp)
                     )
                     if (isSelected) {
@@ -2060,6 +2066,9 @@ private fun ArtistDetailView(
                         contentDescription = track.title,
                         decodeSizePx = 128,
                         cornerRadius = extras.smallRadius,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier.size(48.dp)
                     )
                 },

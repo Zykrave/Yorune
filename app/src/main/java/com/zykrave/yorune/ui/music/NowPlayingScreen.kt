@@ -1481,7 +1481,7 @@ fun NowPlayingScreen(
                                 .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            MediaArtworkBox(track.artworkUri, track.title, cornerRadius = extras.smallRadius, decodeSizePx = 128, modifier = Modifier.size(44.dp))
+                            MediaArtworkBox(track.artworkUri, track.title, cornerRadius = extras.smallRadius, decodeSizePx = 128, audioTrackUri = track.uri, audioSizeBytes = track.sizeBytes, audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track), modifier = Modifier.size(44.dp))
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(

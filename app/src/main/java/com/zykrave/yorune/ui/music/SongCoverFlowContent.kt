@@ -250,6 +250,9 @@ fun SongCoverFlowContent(
                         decodeSizePx = decodePx,
                         cornerRadius = extras.cardRadius,
                         placeholderIconSize = 48.dp,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier.fillMaxSize()
                     )
                 }

@@ -1191,7 +1191,8 @@ class AudioPlaybackManager(
             artworkUri = track?.artworkUri,
             isPlaying = s.isPlaying && track != null,
             positionMs = _positionMs.value,
-            durationMs = s.durationMs.takeIf { it > 0L } ?: track?.durationMs ?: 0L
+            durationMs = s.durationMs.takeIf { it > 0L } ?: track?.durationMs ?: 0L,
+            defaultCoverKey = track?.let { com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(it) }
         )
     }
 

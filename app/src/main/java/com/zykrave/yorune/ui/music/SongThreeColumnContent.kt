@@ -188,6 +188,9 @@ fun SongThreeColumnContent(
                         contentDescription = track.title,
                         decodeSizePx = decodePx,
                         cornerRadius = extras.smallRadius,
+                        audioTrackUri = track.uri,
+                        audioSizeBytes = track.sizeBytes,
+                        audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(1f)

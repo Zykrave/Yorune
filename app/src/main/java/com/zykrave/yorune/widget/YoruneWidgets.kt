@@ -55,7 +55,8 @@ object YoruneWidgetUpdater {
         artworkUri: String?,
         isPlaying: Boolean,
         positionMs: Long,
-        durationMs: Long
+        durationMs: Long,
+        defaultCoverKey: String? = null
     ) {
         val appContext = context.applicationContext
         val state = WidgetMusicState(
@@ -65,7 +66,8 @@ object YoruneWidgetUpdater {
             artworkUri = artworkUri,
             isPlaying = isPlaying,
             positionMs = positionMs,
-            durationMs = durationMs
+            durationMs = durationMs,
+            defaultCoverKey = defaultCoverKey
         )
         WidgetStateStore.saveMusicState(appContext, state)
         widgetScope.launch {
@@ -156,7 +158,8 @@ object YoruneWidgetUpdater {
                 artworkUri = liveState.currentTrack.artworkUri,
                 isPlaying = liveState.isPlaying,
                 positionMs = app.audioPlaybackManager.positionMs.value,
-                durationMs = liveState.durationMs.takeIf { it > 0L } ?: liveState.currentTrack.durationMs
+                durationMs = liveState.durationMs.takeIf { it > 0L } ?: liveState.currentTrack.durationMs,
+                defaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(liveState.currentTrack)
             ).also { WidgetStateStore.saveMusicState(context, it) }
         } else {
             val stored = WidgetStateStore.readMusicState(context)
@@ -194,7 +197,8 @@ object YoruneWidgetUpdater {
                 artworkUri = track.artworkUri,
                 isPlaying = false,
                 positionMs = settings.lastTrackPositionMs,
-                durationMs = track.durationMs
+                durationMs = track.durationMs,
+                defaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track)
             )
         }.getOrDefault(WidgetMusicState())
     }
@@ -252,7 +256,8 @@ object YoruneWidgetUpdater {
                     trackUri = state.trackUri,
                     targetWidthPx = 180,
                     targetHeightPx = 180,
-                    cornerRadiusPx = 20f
+                    cornerRadiusPx = 20f,
+                    defaultCoverKey = state.defaultCoverKey
                 )?.also { bitmapsToRecycle += it }
             } else {
                 null
@@ -265,7 +270,8 @@ object YoruneWidgetUpdater {
                     trackUri = state.trackUri,
                     targetWidthPx = 120,
                     targetHeightPx = 120,
-                    cornerRadiusPx = 18f
+                    cornerRadiusPx = 18f,
+                    defaultCoverKey = state.defaultCoverKey
                 )?.also { bitmapsToRecycle += it }
             } else {
                 null
