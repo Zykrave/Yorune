@@ -1,4 +1,17 @@
+import com.android.build.api.artifact.ArtifactTransformationRequest
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.variant.FilterConfiguration
+import com.android.build.api.variant.VariantOutputConfiguration
+import java.io.File
 import java.util.Properties
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 
 plugins {
   alias(libs.plugins.android.application)
@@ -21,9 +34,14 @@ android {
     buildConfigField("String", "GITHUB_REPO", "\"Yorune\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
 
-    ndk {
-      abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a")
+      isUniversalApk = true
     }
   }
 
@@ -82,6 +100,9 @@ android {
     dex {
       useLegacyPackaging = true
     }
+    jniLibs {
+      excludes += listOf("lib/x86/**", "lib/x86_64/**")
+    }
   }
 }
 
@@ -134,6 +155,63 @@ dependencies {
   "ksp"(libs.moshi.kotlin.codegen)
 }
 
-base {
-    archivesName.set("Yorune-v${android.defaultConfig.versionName}")
+abstract class RenameApkFilesTask : DefaultTask() {
+  @get:InputFiles abstract val apkFolder: DirectoryProperty
+
+  @get:OutputDirectory abstract val outFolder: DirectoryProperty
+
+  @get:Input abstract val versionName: Property<String>
+
+  @get:Input abstract val buildTypeSuffix: Property<String>
+
+  @get:Internal
+  abstract val transformationRequest: Property<ArtifactTransformationRequest<RenameApkFilesTask>>
+
+  @TaskAction
+  fun taskAction() {
+    transformationRequest.get().submit(this) { builtArtifact ->
+      val abi =
+        builtArtifact.filters
+          .firstOrNull { it.filterType == FilterConfiguration.FilterType.ABI }
+          ?.identifier
+      val qualifier =
+        abi
+          ?: if (builtArtifact.outputType == VariantOutputConfiguration.OutputType.UNIVERSAL) {
+            "universal"
+          } else {
+            null
+          }
+      val parts = buildList {
+        add("Yorune-v${versionName.get()}")
+        if (qualifier != null) add(qualifier)
+        val suffix = buildTypeSuffix.get()
+        if (suffix.isNotEmpty()) add(suffix)
+      }
+      val outputFile = outFolder.get().file("${parts.joinToString("-")}.apk").asFile
+      outputFile.parentFile?.mkdirs()
+      File(builtArtifact.outputFile).copyTo(outputFile, overwrite = true)
+      outputFile
+    }
+  }
+}
+
+androidComponents {
+  val appVersionName = android.defaultConfig.versionName ?: "0.0.0"
+  onVariants { variant ->
+    val suffix = if (variant.buildType == "release") "" else variant.buildType.orEmpty()
+    val renameTask =
+      tasks.register(
+        "rename${variant.name.replaceFirstChar { it.uppercaseChar() }}Apks",
+        RenameApkFilesTask::class.java
+      ) {
+        versionName.set(appVersionName)
+        buildTypeSuffix.set(suffix)
+      }
+    val transformationRequest =
+      variant.artifacts
+        .use(renameTask)
+        .wiredWithDirectories(RenameApkFilesTask::apkFolder, RenameApkFilesTask::outFolder)
+        .toTransformMany(SingleArtifact.APK)
+    renameTask.configure { this.transformationRequest.set(transformationRequest) }
+  }
 }

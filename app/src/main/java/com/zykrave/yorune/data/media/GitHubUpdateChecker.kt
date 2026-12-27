@@ -1,5 +1,6 @@
 package com.zykrave.yorune.data.media
 
+import android.os.Build
 import com.zykrave.yorune.BuildConfig
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
@@ -132,10 +133,45 @@ class GitHubUpdateChecker(
                 url.startsWith("https://objects.githubusercontent.com/") ||
                 url.startsWith("https://release-assets.githubusercontent.com/")
         }
+
+        private val KNOWN_ABIS = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+
+        fun selectApkAsset(
+            assets: List<GitHubAssetDto>,
+            supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+        ): GitHubAssetDto? {
+            val trustedApks = assets.filter {
+                it.name.endsWith(".apk", ignoreCase = true) && isTrustedGitHubUrl(it.downloadUrl)
+            }
+            if (trustedApks.isEmpty()) return null
+
+            for (abi in supportedAbis) {
+                if (abi.isBlank()) continue
+                val match = trustedApks.firstOrNull {
+                    it.name.endsWith("-$abi.apk", ignoreCase = true)
+                }
+                if (match != null) return match
+            }
+
+            trustedApks.firstOrNull {
+                it.name.endsWith("-universal.apk", ignoreCase = true)
+            }?.let { return it }
+
+            if (trustedApks.size == 1) {
+                val single = trustedApks.single()
+                val hasKnownAbi = KNOWN_ABIS.any { abi ->
+                    single.name.contains(abi, ignoreCase = true)
+                }
+                if (!hasKnownAbi) return single
+            }
+
+            return null
+        }
     }
 
     suspend fun checkLatestRelease(
-        currentVersion: String = BuildConfig.VERSION_NAME
+        currentVersion: String = BuildConfig.VERSION_NAME,
+        supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
             val response = api.getLatestRelease(LATEST_RELEASE_API_URL)
@@ -150,9 +186,7 @@ class GitHubUpdateChecker(
                 return@withContext UpdateCheckResult.UpToDate(currentVersion)
             }
             if (compareVersions(dto.tagName, currentVersion) > 0) {
-                val apkAsset = dto.assets.firstOrNull {
-                    it.name.endsWith(".apk", ignoreCase = true) && isTrustedGitHubUrl(it.downloadUrl)
-                }
+                val apkAsset = selectApkAsset(dto.assets, supportedAbis)
                 UpdateCheckResult.UpdateAvailable(
                     AvailableRelease(
                         versionTag = dto.tagName,

@@ -341,53 +341,116 @@ class YoruneCoreTests {
     }
 
     @Test
-    fun githubUpdateChecker_picksFirstApkFallsBackToReleasesPageAndFailsQuietly() = runTest {
-        val apkUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/Yorune-1.10.0.apk"
-        var requestedUrl = ""
-        val withApkChecker = GitHubUpdateChecker {
-            object : GitHubReleasesApi {
-                override suspend fun getLatestRelease(url: String): Response<GitHubReleaseDto> {
-                    requestedUrl = url
-                    return Response.success(
-                        GitHubReleaseDto(
-                            tagName = "v1.10.0",
-                            name = "Yorune 1.10.0",
-                            body = "Bug fixes",
-                            assets = listOf(
-                                GitHubAssetDto(name = "checksums.txt", size = 128L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/checksums.txt"),
-                                GitHubAssetDto(name = "Yorune-1.10.0.apk", size = 14_000_000L, downloadUrl = apkUrl),
-                                GitHubAssetDto(name = "Yorune-universal.apk", size = 16_000_000L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/Yorune-universal.apk")
+    fun githubUpdateChecker_selectsAbiMatchingApkOrderIndependentlyAndFailsQuietly() = runTest {
+        fun <T> permutations(items: List<T>): List<List<T>> {
+            if (items.size <= 1) return listOf(items)
+            return items.indices.flatMap { i ->
+                val head = items[i]
+                val rest = items.toMutableList().apply { removeAt(i) }
+                permutations(rest).map { listOf(head) + it }
+            }
+        }
+
+        fun checkerReturning(assets: List<GitHubAssetDto>, onRequest: (String) -> Unit = {}): GitHubUpdateChecker =
+            GitHubUpdateChecker {
+                object : GitHubReleasesApi {
+                    override suspend fun getLatestRelease(url: String): Response<GitHubReleaseDto> {
+                        onRequest(url)
+                        return Response.success(
+                            GitHubReleaseDto(
+                                tagName = "v1.10.0",
+                                name = "Yorune 1.10.0",
+                                body = "Bug fixes",
+                                assets = assets
                             )
                         )
-                    )
+                    }
                 }
             }
-        }
-        val available = withApkChecker.checkLatestRelease(currentVersion = "1.9.0")
-        assertEquals(GitHubUpdateChecker.LATEST_RELEASE_API_URL, requestedUrl)
-        assertTrue(available is UpdateCheckResult.UpdateAvailable)
-        val release = (available as UpdateCheckResult.UpdateAvailable).release
-        assertEquals(apkUrl, release.apkDownloadUrl)
-        assertEquals(apkUrl, release.downloadTargetUrl)
-        assertEquals(GitHubUpdateChecker.RELEASES_PAGE_URL, release.releasePageUrl)
 
-        val sameVersion = withApkChecker.checkLatestRelease(currentVersion = "1.10.0")
+        val arm64Url = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/Yorune-v1.10.0-arm64-v8a.apk"
+        val v7aUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/Yorune-v1.10.0-armeabi-v7a.apk"
+        val universalUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/Yorune-v1.10.0-universal.apk"
+        val splitAssets = listOf(
+            GitHubAssetDto(name = "checksums.txt", size = 128L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/checksums.txt"),
+            GitHubAssetDto(name = "Yorune-v1.10.0-arm64-v8a.apk", size = 55_000_000L, downloadUrl = arm64Url),
+            GitHubAssetDto(name = "Yorune-v1.10.0-armeabi-v7a.apk", size = 40_000_000L, downloadUrl = v7aUrl),
+            GitHubAssetDto(name = "Yorune-v1.10.0-universal.apk", size = 90_000_000L, downloadUrl = universalUrl)
+        )
+
+        var requestedUrl = ""
+        val firstRes = checkerReturning(splitAssets) { requestedUrl = it }
+            .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("arm64-v8a", "armeabi-v7a"))
+        assertEquals(GitHubUpdateChecker.LATEST_RELEASE_API_URL, requestedUrl)
+        assertTrue(firstRes is UpdateCheckResult.UpdateAvailable)
+        assertEquals(GitHubUpdateChecker.RELEASES_PAGE_URL, (firstRes as UpdateCheckResult.UpdateAvailable).release.releasePageUrl)
+
+        val sameVersion = checkerReturning(splitAssets)
+            .checkLatestRelease(currentVersion = "1.10.0", supportedAbis = listOf("arm64-v8a"))
         assertTrue(sameVersion is UpdateCheckResult.UpToDate)
 
-        val noApkChecker = GitHubUpdateChecker {
-            object : GitHubReleasesApi {
-                override suspend fun getLatestRelease(url: String): Response<GitHubReleaseDto> =
-                    Response.success(
-                        GitHubReleaseDto(
-                            tagName = "v2.0.0",
-                            assets = listOf(
-                                GitHubAssetDto(name = "notes.txt", size = 64L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v2.0.0/notes.txt")
-                            )
-                        )
-                    )
-            }
+        for (ordered in permutations(splitAssets)) {
+            // arm64 device (even if v7a is also supported)
+            val arm64 = checkerReturning(ordered)
+                .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("arm64-v8a", "armeabi-v7a")) as UpdateCheckResult.UpdateAvailable
+            assertEquals(arm64Url, arm64.release.apkDownloadUrl)
+            assertEquals(arm64Url, arm64.release.downloadTargetUrl)
+
+            // v7a-only device
+            val v7a = checkerReturning(ordered)
+                .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("armeabi-v7a")) as UpdateCheckResult.UpdateAvailable
+            assertEquals(v7aUrl, v7a.release.apkDownloadUrl)
+            assertEquals(v7aUrl, v7a.release.downloadTargetUrl)
+
+            // unsupported ABI falls back to universal
+            val x86 = checkerReturning(ordered)
+                .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("x86_64", "x86")) as UpdateCheckResult.UpdateAvailable
+            assertEquals(universalUrl, x86.release.apkDownloadUrl)
+            assertEquals(universalUrl, x86.release.downloadTargetUrl)
         }
-        val noApkResult = noApkChecker.checkLatestRelease(currentVersion = "1.0.0") as UpdateCheckResult.UpdateAvailable
+
+        // Old single APK with no ABI in its name
+        val legacyUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/Yorune-v1.10.0.apk"
+        val legacyAssets = listOf(
+            GitHubAssetDto(name = "notes.txt", size = 64L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/notes.txt"),
+            GitHubAssetDto(name = "Yorune-v1.10.0.apk", size = 114_000_000L, downloadUrl = legacyUrl)
+        )
+        for (ordered in permutations(legacyAssets)) {
+            val legacy = checkerReturning(ordered)
+                .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("arm64-v8a")) as UpdateCheckResult.UpdateAvailable
+            assertEquals(legacyUrl, legacy.release.apkDownloadUrl)
+            assertEquals(legacyUrl, legacy.release.downloadTargetUrl)
+        }
+
+        // Only a wrong-ABI APK -> falls back to releases page
+        val wrongAbiAssets = listOf(
+            GitHubAssetDto(name = "notes.txt", size = 64L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/notes.txt"),
+            GitHubAssetDto(name = "Yorune-v1.10.0-armeabi-v7a.apk", size = 40_000_000L, downloadUrl = v7aUrl)
+        )
+        for (ordered in permutations(wrongAbiAssets)) {
+            val wrongAbi = checkerReturning(ordered)
+                .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("arm64-v8a")) as UpdateCheckResult.UpdateAvailable
+            assertNull(wrongAbi.release.apkDownloadUrl)
+            assertEquals(GitHubUpdateChecker.RELEASES_PAGE_URL, wrongAbi.release.downloadTargetUrl)
+        }
+
+        // Untrusted URL is ignored (falls back to releases page when no other APK matches)
+        val untrustedAssets = listOf(
+            GitHubAssetDto(name = "Yorune-v1.10.0-arm64-v8a.apk", size = 55_000_000L, downloadUrl = "http://malicious.example.com/Yorune-v1.10.0-arm64-v8a.apk"),
+            GitHubAssetDto(name = "Yorune-v1.10.0-universal.apk", size = 90_000_000L, downloadUrl = "https://evil.example.com/Yorune-v1.10.0-universal.apk")
+        )
+        for (ordered in permutations(untrustedAssets)) {
+            val untrusted = checkerReturning(ordered)
+                .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("arm64-v8a")) as UpdateCheckResult.UpdateAvailable
+            assertNull(untrusted.release.apkDownloadUrl)
+            assertEquals(GitHubUpdateChecker.RELEASES_PAGE_URL, untrusted.release.downloadTargetUrl)
+        }
+
+        // No APK asset at all -> falls back to releases page
+        val noApkChecker = checkerReturning(
+            listOf(GitHubAssetDto(name = "notes.txt", size = 64L, downloadUrl = "https://github.com/Zykrave/Yorune/releases/download/v1.10.0/notes.txt"))
+        )
+        val noApkResult = noApkChecker.checkLatestRelease(currentVersion = "1.0.0", supportedAbis = listOf("arm64-v8a")) as UpdateCheckResult.UpdateAvailable
         assertNull(noApkResult.release.apkDownloadUrl)
         assertEquals(GitHubUpdateChecker.RELEASES_PAGE_URL, noApkResult.release.downloadTargetUrl)
 
@@ -397,7 +460,7 @@ class YoruneCoreTests {
                     Response.error(404, "{}".toResponseBody("application/json".toMediaType()))
             }
         }
-        assertTrue(notFoundChecker.checkLatestRelease("1.0.0") is UpdateCheckResult.UpToDate)
+        assertTrue(notFoundChecker.checkLatestRelease("1.0.0", listOf("arm64-v8a")) is UpdateCheckResult.UpToDate)
 
         val rateLimitChecker = GitHubUpdateChecker {
             object : GitHubReleasesApi {
@@ -405,7 +468,7 @@ class YoruneCoreTests {
                     Response.error(403, "{}".toResponseBody("application/json".toMediaType()))
             }
         }
-        val rateLimited = rateLimitChecker.checkLatestRelease("1.0.0")
+        val rateLimited = rateLimitChecker.checkLatestRelease("1.0.0", listOf("arm64-v8a"))
         assertTrue(rateLimited is UpdateCheckResult.Error)
         assertEquals(GitHubUpdateChecker.MSG_CHECK_FAILED, (rateLimited as UpdateCheckResult.Error).message)
 
@@ -416,7 +479,7 @@ class YoruneCoreTests {
                 }
             }
         }
-        val offline = offlineChecker.checkLatestRelease("1.0.0")
+        val offline = offlineChecker.checkLatestRelease("1.0.0", listOf("arm64-v8a"))
         assertTrue(offline is UpdateCheckResult.Error)
         assertEquals(GitHubUpdateChecker.MSG_CHECK_FAILED, (offline as UpdateCheckResult.Error).message)
     }
