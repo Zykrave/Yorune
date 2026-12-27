@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1077,6 +1080,32 @@ fun AboutSubScreen(
                     },
                     modifier = Modifier.testTag("settings_about_patreon_row")
                 )
+                SettingsNavigationRow(
+                    title = "Discord Community",
+                    subtitle = "discord.gg/nRMsPqwfES",
+                    icon = Icons.Outlined.Forum,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://discord.gg/nRMsPqwfES"))
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_about_discord_community_row")
+                )
+                SettingsNavigationRow(
+                    title = "Telegram Community",
+                    subtitle = "t.me/Zykrave_omniverse",
+                    icon = YoruneIcons.Telegram,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/Zykrave_omniverse"))
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_about_telegram_community_row")
+                )
             }
         }
 
@@ -1113,6 +1142,18 @@ fun AboutSubScreen(
                     CreamInkButtonLabel("Exit Yorune")
                 }
             }
+        }
+
+        item(key = "about_footer") {
+            Text(
+                text = "This project supports Palestine 🇵🇸",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.mutedText,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 8.dp)
+            )
         }
     }
 }

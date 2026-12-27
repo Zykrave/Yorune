@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -116,6 +117,7 @@ fun SettingsScreen(
     var activeSectionName by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingTargetAnchor by remember { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val hubListState = rememberLazyListState()
 
     val activeSection = remember(activeSectionName) {
         activeSectionName?.let { name -> SettingsSection.entries.firstOrNull { it.name == name } }
@@ -242,6 +244,7 @@ fun SettingsScreen(
         ) { section ->
             if (section == null) {
                 SettingsHubContent(
+                    listState = hubListState,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     hubContext = hubContext,
@@ -793,6 +796,7 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsHubContent(
+    listState: LazyListState,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     hubContext: SettingsHubContext,
@@ -809,7 +813,6 @@ private fun SettingsHubContent(
         }
     }
 
-    val listState = rememberLazyListState()
     val showTopDivider by remember(listState) {
         derivedStateOf { listState.canScrollBackward }
     }
