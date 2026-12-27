@@ -1198,11 +1198,21 @@ class AudioPlaybackManager(
 
     private fun AudioTrackEntity.toMediaItem(): MediaItem {
         val resolvedArtwork = customCoverStore.resolveArtworkUri(this)
+        val extras = android.os.Bundle().apply {
+            putString(YoruneMediaBitmapLoader.EXTRA_TRACK_URI, uri)
+            putString(YoruneMediaBitmapLoader.EXTRA_ARTWORK_URI, resolvedArtwork)
+            putLong(YoruneMediaBitmapLoader.EXTRA_SIZE_BYTES, sizeBytes)
+            putString(
+                YoruneMediaBitmapLoader.EXTRA_DEFAULT_COVER_KEY,
+                com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(this@toMediaItem)
+            )
+        }
         val meta = MediaMetadata.Builder()
             .setTitle(title)
             .setArtist(artist)
             .setAlbumTitle(album)
             .setArtworkUri(resolvedArtwork?.let { Uri.parse(it) })
+            .setExtras(extras)
             .build()
         return MediaItem.Builder()
             .setMediaId(uri)

@@ -35,6 +35,7 @@ class YoruneMediaSessionService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
     private var exoPlayer: ExoPlayer? = null
+    private var bitmapLoader: YoruneMediaBitmapLoader? = null
     private val spectrumProcessor = SpectrumAudioProcessor()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -96,8 +97,11 @@ class YoruneMediaSessionService : MediaSessionService() {
             }
         setMediaNotificationProvider(notificationProvider)
 
+        val artLoader = YoruneMediaBitmapLoader(this)
+        bitmapLoader = artLoader
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(openAppIntent)
+            .setBitmapLoader(artLoader)
             .build()
 
         // Bind equalizer to the live audio session
@@ -146,6 +150,8 @@ class YoruneMediaSessionService : MediaSessionService() {
         }
         mediaSession = null
         exoPlayer = null
+        bitmapLoader?.shutdown()
+        bitmapLoader = null
         serviceScope.cancel()
         super.onDestroy()
     }

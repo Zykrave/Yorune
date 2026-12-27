@@ -33,19 +33,27 @@ object WidgetArtworkLoader {
         }.getOrDefault(false)
     }
 
-    fun loadMusicArtwork(
+    /**
+     * Shared music cover resolver used by both home-screen widgets and the MediaSession BitmapLoader.
+     *
+     * Priority:
+     * 1. Custom cover (`file://` URI, including `?v=<lastModified>` query suffix)
+     * 2. Embedded picture inside the audio file ([MediaMetadataRetriever.getEmbeddedPicture])
+     * 3. Existing MediaStore album art URI
+     * 4. [DefaultCoverGenerator] keyed by [defaultCoverKey]
+     */
+    fun resolveMusicArtworkBitmap(
         context: Context,
         artworkUri: String?,
         trackUri: String?,
         targetWidthPx: Int,
         targetHeightPx: Int,
-        cornerRadiusPx: Float,
         defaultCoverKey: String? = null
     ): Bitmap? {
         if (trackUri.isNullOrBlank()) return null
 
         val isCustomCover = !artworkUri.isNullOrBlank() && artworkUri.startsWith("file://")
-        val raw = (if (isCustomCover) decodeDownscaledUri(context, artworkUri, targetWidthPx, targetHeightPx) else null)
+        return (if (isCustomCover) decodeDownscaledUri(context, artworkUri, targetWidthPx, targetHeightPx) else null)
             ?: decodeEmbeddedAudioArt(context, trackUri, targetWidthPx, targetHeightPx)
             ?: (if (!artworkUri.isNullOrBlank()) decodeDownscaledUri(context, artworkUri, targetWidthPx, targetHeightPx) else null)
             ?: (if (!defaultCoverKey.isNullOrBlank()) {
@@ -59,7 +67,25 @@ object WidgetArtworkLoader {
             } else {
                 null
             })
-            ?: return null
+    }
+
+    fun loadMusicArtwork(
+        context: Context,
+        artworkUri: String?,
+        trackUri: String?,
+        targetWidthPx: Int,
+        targetHeightPx: Int,
+        cornerRadiusPx: Float,
+        defaultCoverKey: String? = null
+    ): Bitmap? {
+        val raw = resolveMusicArtworkBitmap(
+            context = context,
+            artworkUri = artworkUri,
+            trackUri = trackUri,
+            targetWidthPx = targetWidthPx,
+            targetHeightPx = targetHeightPx,
+            defaultCoverKey = defaultCoverKey
+        ) ?: return null
 
         return try {
             centerCropRounded(raw, targetWidthPx, targetHeightPx, cornerRadiusPx)
@@ -121,7 +147,7 @@ object WidgetArtworkLoader {
         return bmp
     }
 
-    private fun decodeDownscaledUri(
+    internal fun decodeDownscaledUri(
         context: Context,
         uriString: String?,
         reqW: Int,
@@ -130,8 +156,16 @@ object WidgetArtworkLoader {
         if (uriString.isNullOrBlank()) return null
         return runCatching {
             val uri = Uri.parse(uriString)
+            fun openStream(): java.io.InputStream? =
+                if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                    val file = java.io.File(uri.path!!)
+                    if (file.exists()) java.io.FileInputStream(file) else null
+                } else {
+                    context.contentResolver.openInputStream(uri)
+                }
+
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use { stream ->
+            openStream()?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, bounds)
             } ?: return null
 
@@ -141,7 +175,7 @@ object WidgetArtworkLoader {
                 inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, reqW, reqH)
                 inPreferredConfig = Bitmap.Config.ARGB_8888
             }
-            context.contentResolver.openInputStream(uri)?.use { stream ->
+            openStream()?.use { stream ->
                 BitmapFactory.decodeStream(stream, null, decodeOpts)
             }
         }.getOrNull()
