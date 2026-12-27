@@ -18,16 +18,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.zykrave.yorune.data.local.OnboardingStore
 import com.zykrave.yorune.data.local.PerformanceMode
+import com.zykrave.yorune.data.local.SetupState
 import com.zykrave.yorune.ui.navigation.YoruneShell
+import com.zykrave.yorune.ui.onboarding.OnboardingFlow
 import com.zykrave.yorune.ui.theme.ThemeMode
 import com.zykrave.yorune.ui.theme.YoruneTheme
 import com.zykrave.yorune.ui.theme.resolveCreamInkTheme
@@ -62,6 +70,8 @@ class MainActivity : ComponentActivity() {
     private val pendingOpenNowPlaying = mutableStateOf(false)
     private val pendingOpenTab = mutableStateOf<String?>(null)
     private val isInPipModeState = mutableStateOf(false)
+    private val setupState = mutableStateOf(SetupState.LOADING)
+    private val onboardingStore by lazy { OnboardingStore(applicationContext) }
 
     @Volatile
     private var isInitialDataReady: Boolean = false
@@ -142,6 +152,9 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(transparentArgb, transparentArgb)
         )
         consumeIntent(intent)
+        lifecycleScope.launch {
+            setupState.value = onboardingStore.loadAndPersistInitialState()
+        }
         // Defer non-essential startup services (playback controller, stats, widget sync, update checks)
         // until after the first UI frame is scheduled on the compositor.
         window.decorView.post {
@@ -200,26 +213,49 @@ class MainActivity : ComponentActivity() {
                 dynamicArtworkAccent = dynamicArtworkColor,
                 customAccentColor = settings.activeCustomAccentFor(isDark)?.let { Color(it) }
             ) {
-                YoruneShell(
-                    viewModel = viewModel,
-                    pendingResumeVideoUri = pendingResumeVideoUri.value,
-                    pendingResumeVideoPositionMs = pendingResumeVideoPositionMs.value,
-                    onConsumePendingVideoUri = {
-                        pendingResumeVideoUri.value = null
-                        pendingResumeVideoPositionMs.value = null
-                    },
-                    pendingOpenNowPlaying = pendingOpenNowPlaying.value,
-                    onConsumeOpenNowPlaying = { pendingOpenNowPlaying.value = false },
-                    pendingOpenTab = pendingOpenTab.value,
-                    onConsumeOpenTab = { pendingOpenTab.value = null },
-                    isInPipMode = isInPipModeState.value,
-                    onExitApp = {
-                        if (settings.stopPlaybackOnAppClose) {
-                            viewModel.playback.stopAndRelease()
-                        }
-                        finishAffinity()
+                when (setupState.value) {
+                    SetupState.LOADING -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
+                        )
                     }
-                )
+                    SetupState.SHOW_WELCOME -> {
+                        val finishSetup: () -> Unit = {
+                            setupState.value = SetupState.COMPLETED
+                            lifecycleScope.launch {
+                                onboardingStore.markSetupCompleted()
+                            }
+                        }
+                        OnboardingFlow(
+                            viewModel = viewModel,
+                            onFinish = finishSetup
+                        )
+                    }
+                    SetupState.COMPLETED -> {
+                        YoruneShell(
+                            viewModel = viewModel,
+                            pendingResumeVideoUri = pendingResumeVideoUri.value,
+                            pendingResumeVideoPositionMs = pendingResumeVideoPositionMs.value,
+                            onConsumePendingVideoUri = {
+                                pendingResumeVideoUri.value = null
+                                pendingResumeVideoPositionMs.value = null
+                            },
+                            pendingOpenNowPlaying = pendingOpenNowPlaying.value,
+                            onConsumeOpenNowPlaying = { pendingOpenNowPlaying.value = false },
+                            pendingOpenTab = pendingOpenTab.value,
+                            onConsumeOpenTab = { pendingOpenTab.value = null },
+                            isInPipMode = isInPipModeState.value,
+                            onExitApp = {
+                                if (settings.stopPlaybackOnAppClose) {
+                                    viewModel.playback.stopAndRelease()
+                                }
+                                finishAffinity()
+                            }
+                        )
+                    }
+                }
             }
         }
     }

@@ -1252,4 +1252,53 @@ class YoruneCoreTests {
         }
         assertEquals(50, seenSeeds.size)
     }
+
+    @Test
+    fun onboardingDecision_handlesFreshInstallUpdateAndStoredStates() {
+        // Stored state always wins regardless of install/update timestamps
+        assertEquals(
+            com.zykrave.yorune.data.local.SetupState.COMPLETED,
+            com.zykrave.yorune.data.local.resolveInitialSetupState(
+                storedCompleted = true,
+                firstInstallTime = 1_000L,
+                lastUpdateTime = 1_000L
+            )
+        )
+        assertEquals(
+            com.zykrave.yorune.data.local.SetupState.SHOW_WELCOME,
+            com.zykrave.yorune.data.local.resolveInitialSetupState(
+                storedCompleted = false,
+                firstInstallTime = 1_000L,
+                lastUpdateTime = 5_000L
+            )
+        )
+
+        // No stored state: equal timestamps -> fresh install -> show welcome
+        assertEquals(
+            com.zykrave.yorune.data.local.SetupState.SHOW_WELCOME,
+            com.zykrave.yorune.data.local.resolveInitialSetupState(
+                storedCompleted = null,
+                firstInstallTime = 1_700_000_000_000L,
+                lastUpdateTime = 1_700_000_000_000L
+            )
+        )
+
+        // No stored state: different timestamps -> update -> skip welcome
+        assertEquals(
+            com.zykrave.yorune.data.local.SetupState.COMPLETED,
+            com.zykrave.yorune.data.local.resolveInitialSetupState(
+                storedCompleted = null,
+                firstInstallTime = 1_700_000_000_000L,
+                lastUpdateTime = 1_700_000_001_000L
+            )
+        )
+        assertEquals(
+            com.zykrave.yorune.data.local.SetupState.COMPLETED,
+            com.zykrave.yorune.data.local.resolveInitialSetupState(
+                storedCompleted = null,
+                firstInstallTime = 0L,
+                lastUpdateTime = 1L
+            )
+        )
+    }
 }
