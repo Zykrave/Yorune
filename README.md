@@ -46,6 +46,10 @@ Check out Yorune on [Orion Store](https://rookieenough.github.io/Orion-Data/app/
 ### 📲 How to Install
 
 1. **Download** the `.apk` file from the [latest release](https://github.com/Zykrave/Yorune/releases/latest) (under **Assets**).
+   - For releases that include several APKs, pick the one for your device:
+     - **`arm64-v8a`** — most phones from recent years
+     - **`armeabi-v7a`** — older or 32-bit phones
+     - **`universal`** — works on both, larger file (recommended if you're unsure)
 2. **Open** the downloaded file from your notifications or your Downloads folder.
 3. **Allow installs** if Android asks:
    - Tap **Settings** → turn on **Allow from this source** → go back.
