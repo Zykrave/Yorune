@@ -251,11 +251,7 @@ class AudioPlaybackManager(
         }
 
         override fun onRepeatModeChanged(repeatMode: Int) {
-            val mapped = when (repeatMode) {
-                Player.REPEAT_MODE_ONE -> RepeatMode.ONE
-                Player.REPEAT_MODE_ALL -> RepeatMode.ALL
-                else -> RepeatMode.OFF
-            }
+            val mapped = repeatModeFromPlayer(repeatMode)
             val s = _state.value
             val (prev, next) = resolveNeighborTracks(mediaController, s.queue, s.currentIndex, mapped)
             _state.value = s.copy(
@@ -263,11 +259,19 @@ class AudioPlaybackManager(
                 previousTrack = prev,
                 nextTrack = next
             )
+            if (repeatModeRestored) {
+                val safeMode = repeatModeToPlayer(mapped)
+                scope.launch(Dispatchers.IO) {
+                    prefs.update { it.copy(repeatMode = safeMode) }
+                }
+            }
         }
     }
 
     @Volatile
     private var initialized = false
+    @Volatile
+    private var repeatModeRestored = false
     @Volatile
     private var cachedCrossfadeEnabled: Boolean = true
     @Volatile
@@ -310,14 +314,10 @@ class AudioPlaybackManager(
                 runCatching {
                     val ctrl = future.get()
                     mediaController = ctrl
-                    ctrl.addListener(playerListener)
                     val s = _state.value
                     ctrl.shuffleModeEnabled = s.shuffleEnabled
-                    ctrl.repeatMode = when (s.repeatMode) {
-                        RepeatMode.OFF -> Player.REPEAT_MODE_OFF
-                        RepeatMode.ALL -> Player.REPEAT_MODE_ALL
-                        RepeatMode.ONE -> Player.REPEAT_MODE_ONE
-                    }
+                    ctrl.repeatMode = repeatModeToPlayer(s.repeatMode)
+                    ctrl.addListener(playerListener)
                     val action = pendingControllerAction
                     pendingControllerAction = null
                     action?.invoke(ctrl)
@@ -875,11 +875,7 @@ class AudioPlaybackManager(
             RepeatMode.ALL -> RepeatMode.ONE
             RepeatMode.ONE -> RepeatMode.OFF
         }
-        val m3Mode = when (next) {
-            RepeatMode.OFF -> Player.REPEAT_MODE_OFF
-            RepeatMode.ALL -> Player.REPEAT_MODE_ALL
-            RepeatMode.ONE -> Player.REPEAT_MODE_ONE
-        }
+        val m3Mode = repeatModeToPlayer(next)
         mediaController?.repeatMode = m3Mode
         val s = _state.value
         val (prev, nextTrack) = resolveNeighborTracks(mediaController, s.queue, s.currentIndex, next)
@@ -888,6 +884,21 @@ class AudioPlaybackManager(
             previousTrack = prev,
             nextTrack = nextTrack
         )
+        scope.launch(Dispatchers.IO) {
+            prefs.update { it.copy(repeatMode = m3Mode) }
+        }
+    }
+
+    private fun repeatModeFromPlayer(playerMode: Int): RepeatMode = when (playerMode) {
+        Player.REPEAT_MODE_ONE -> RepeatMode.ONE
+        Player.REPEAT_MODE_ALL -> RepeatMode.ALL
+        else -> RepeatMode.OFF
+    }
+
+    private fun repeatModeToPlayer(mode: RepeatMode): Int = when (mode) {
+        RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+        RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+        RepeatMode.ONE -> Player.REPEAT_MODE_ONE
     }
 
     fun setPlaybackSpeed(speed: Float) {
@@ -1120,22 +1131,40 @@ class AudioPlaybackManager(
     }
 
     private suspend fun restorePersistedQueueSuspend() {
-        kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val restoredRepeatMode = kotlinx.coroutines.withContext(Dispatchers.IO) {
             val settings = prefs.snapshot()
-            if (!settings.persistentQueue) return@withContext
+            val savedRepeat = repeatModeFromPlayer(settings.repeatMode)
+            repeatModeRestored = true
+
+            if (!settings.persistentQueue) {
+                val s = _state.value
+                val (prev, next) = resolveNeighborTracks(null, s.queue, s.currentIndex, savedRepeat)
+                _state.value = s.copy(repeatMode = savedRepeat, previousTrack = prev, nextTrack = next)
+                return@withContext savedRepeat
+            }
             val savedQueue = db.queueDao().getQueueSnapshot()
-            if (savedQueue.isEmpty()) return@withContext
+            if (savedQueue.isEmpty()) {
+                val s = _state.value
+                val (prev, next) = resolveNeighborTracks(null, s.queue, s.currentIndex, savedRepeat)
+                _state.value = s.copy(repeatMode = savedRepeat, previousTrack = prev, nextTrack = next)
+                return@withContext savedRepeat
+            }
             val allByUri = db.audioTrackDao().getAllSnapshot().associateBy { it.uri }
             val resolved = savedQueue.mapNotNull { allByUri[it.trackUri] }
                 .map { customCoverStore.applyToTrack(it) }
-            if (resolved.isEmpty()) return@withContext
+            if (resolved.isEmpty()) {
+                val s = _state.value
+                val (prev, next) = resolveNeighborTracks(null, s.queue, s.currentIndex, savedRepeat)
+                _state.value = s.copy(repeatMode = savedRepeat, previousTrack = prev, nextTrack = next)
+                return@withContext savedRepeat
+            }
             val lastIdx = resolved.indexOfFirst { it.uri == settings.lastTrackUri }.coerceAtLeast(0)
             val track = resolved[lastIdx]
             val dismissed = settings.miniPlayerDismissed
             val (prev, next) = if (dismissed) {
                 null to null
             } else {
-                resolveNeighborTracks(null, resolved, lastIdx, _state.value.repeatMode)
+                resolveNeighborTracks(null, resolved, lastIdx, savedRepeat)
             }
             _positionMs.value = settings.lastTrackPositionMs
             _state.value = _state.value.copy(
@@ -1145,9 +1174,15 @@ class AudioPlaybackManager(
                 previousTrack = prev,
                 nextTrack = next,
                 positionMs = settings.lastTrackPositionMs,
-                durationMs = if (dismissed) 0L else track.durationMs
+                durationMs = if (dismissed) 0L else track.durationMs,
+                repeatMode = savedRepeat
             )
             pushWidgetUpdate()
+            savedRepeat
+        }
+        val playerMode = repeatModeToPlayer(restoredRepeatMode)
+        ContextCompat.getMainExecutor(context).execute {
+            mediaController?.repeatMode = playerMode
         }
     }
 

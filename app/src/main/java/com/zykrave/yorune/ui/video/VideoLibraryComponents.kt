@@ -55,8 +55,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zykrave.yorune.R
 import com.zykrave.yorune.data.local.VideoItemEntity
 import com.zykrave.yorune.data.local.VideoSortOption
@@ -109,7 +111,6 @@ fun VideoFolderGridTile(
         modifier = modifier
             .fillMaxWidth()
             .yorunePressScale(tileInteraction, pressedScale = 0.96f, enabled = !longPressTriggered)
-            .clip(tileShape)
             .combinedClickable(
                 interactionSource = tileInteraction,
                 indication = LocalIndication.current,
@@ -165,20 +166,26 @@ fun VideoFolderGridTile(
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = folder.name,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(
+                lineHeight = 24.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = true)
+            ),
             color = colors.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = folder.formatCountLabel(),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(
+                lineHeight = 18.sp,
+                platformStyle = PlatformTextStyle(includeFontPadding = true)
+            ),
             color = colors.mutedText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 4.dp)
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
         )
     }
 }
@@ -244,15 +251,21 @@ fun VideoFolderListRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = folder.name,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    lineHeight = 24.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true)
+                ),
                 color = colors.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = folder.formatCountLabel(),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    lineHeight = 18.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = true)
+                ),
                 color = colors.mutedText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

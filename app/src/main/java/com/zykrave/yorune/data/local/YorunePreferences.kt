@@ -195,6 +195,7 @@ data class YoruneSettings(
     val activeProfileId: Long = 0L,
     val playerLayout: PlayerLayoutStyle = PlayerLayoutStyle.CREAM_BALANCED,
     val progressBarStyle: ProgressBarStyle = ProgressBarStyle.WAVY,
+    val repeatMode: Int = 0, // Matches Player.REPEAT_MODE_OFF (0), ONE (1), ALL (2)
     val artworkRotation: Boolean = false,
     val artworkParallax: Boolean = true,
     val ambientGlow: Boolean = false,
@@ -332,6 +333,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         val PLAYER_LAYOUT = stringPreferencesKey("player_layout")
         val PROGRESS_BAR_STYLE = stringPreferencesKey("progress_bar_style")
+        val REPEAT_MODE = intPreferencesKey("repeat_mode")
         val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
         val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
         val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
@@ -434,6 +436,7 @@ class YorunePreferencesRepository(private val context: Context) {
             activeProfileId = p[Keys.ACTIVE_PROFILE_ID] ?: 0L,
             playerLayout = parseEnum(p[Keys.PLAYER_LAYOUT], PlayerLayoutStyle.CREAM_BALANCED),
             progressBarStyle = parseEnum(p[Keys.PROGRESS_BAR_STYLE], ProgressBarStyle.WAVY),
+            repeatMode = (p[Keys.REPEAT_MODE] ?: 0).let { if (it in 0..2) it else 0 },
             artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
             artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
             ambientGlow = p[Keys.AMBIENT_GLOW] ?: false,
@@ -542,6 +545,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.ACTIVE_PROFILE_ID] = s.activeProfileId
             p[Keys.PLAYER_LAYOUT] = s.playerLayout.name
             p[Keys.PROGRESS_BAR_STYLE] = s.progressBarStyle.name
+            p[Keys.REPEAT_MODE] = s.repeatMode.let { if (it in 0..2) it else 0 }
             p[Keys.ARTWORK_ROTATION] = s.artworkRotation
             p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
             p[Keys.AMBIENT_GLOW] = s.ambientGlow
