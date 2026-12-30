@@ -58,6 +58,7 @@ import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -1260,62 +1261,72 @@ private fun GitHubUpdateDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .heightIn(max = 260.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = release.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = release.changelog,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                if (release.apkDownloadUrl != null) {
-                    Button(
-                        onClick = { onDownloadApk(release.apkDownloadUrl) },
-                        colors = yoruneButtonColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_update_download_apk")
-                    ) {
-                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        CreamInkButtonLabel(text = "Download APK")
-                    }
-                    OutlinedButton(
-                        onClick = { onOpenReleasePage(release.releasePageUrl) },
-                        colors = yoruneOutlinedButtonColors(),
-                        border = yoruneOutlinedButtonBorder(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_update_open_release")
-                    ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        CreamInkButtonLabel(text = "Open Releases Page")
-                    }
-                } else {
-                    Button(
-                        onClick = { onOpenReleasePage(release.releasePageUrl) },
-                        colors = yoruneButtonColors(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_update_open_release")
-                    ) {
-                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        CreamInkButtonLabel(text = "Open Releases Page")
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 260.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = release.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = release.changelog,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                HorizontalDivider(thickness = 1.dp, color = colors.outlineSubtle)
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (release.apkDownloadUrl != null) {
+                        Button(
+                            onClick = { onDownloadApk(release.apkDownloadUrl) },
+                            colors = yoruneButtonColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_update_download_apk")
+                        ) {
+                            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CreamInkButtonLabel(text = "Download APK")
+                        }
+                        OutlinedButton(
+                            onClick = { onOpenReleasePage(release.releasePageUrl) },
+                            colors = yoruneOutlinedButtonColors(),
+                            border = yoruneOutlinedButtonBorder(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_update_open_release")
+                        ) {
+                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CreamInkButtonLabel(text = "Open Releases Page")
+                        }
+                    } else {
+                        Button(
+                            onClick = { onOpenReleasePage(release.releasePageUrl) },
+                            colors = yoruneButtonColors(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_update_open_release")
+                        ) {
+                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            CreamInkButtonLabel(text = "Open Releases Page")
+                        }
                     }
                 }
             }
