@@ -1138,7 +1138,9 @@ fun MusicLibraryScreen(
                             viewModel.showToast("Ringtone updated")
                         }.onFailure { viewModel.showToast("Android restricted ringtone change for this URI") }
                     } else {
-                        context.startActivity(viewModel.fileManager.buildWriteSettingsIntent())
+                        runCatching {
+                            context.startActivity(viewModel.fileManager.buildWriteSettingsIntent())
+                        }
                         viewModel.showToast("Allow Modify System Settings to set ringtones")
                     }
                     contextTrack = null

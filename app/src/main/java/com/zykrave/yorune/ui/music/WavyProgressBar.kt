@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -112,12 +113,24 @@ fun WavyProgressSection(
     onSeekCommit: (Long) -> Unit,
     modifier: Modifier = Modifier,
     trackColorOverride: Color? = null,
-    labelColorOverride: Color? = null
+    labelColorOverride: Color? = null,
+    progressBarStyle: com.zykrave.yorune.data.local.ProgressBarStyle = com.zykrave.yorune.data.local.ProgressBarStyle.WAVY,
+    trackSeedKey: String = ""
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
     val triggerHaptic = rememberCreamInkHaptic()
     val accent = MaterialTheme.colorScheme.primary
+    val isDarkTheme = extras.isDark
+    val secondaryWaveColor = remember(accent, isDarkTheme) {
+        val hsl = FloatArray(3)
+        androidx.core.graphics.ColorUtils.colorToHSL(accent.toArgb(), hsl)
+        // Rotate hue for a crisp complementary secondary wave that stays legible across Light/Dark/AMOLED
+        hsl[0] = (hsl[0] + 150f) % 360f
+        hsl[1] = hsl[1].coerceIn(0.42f, 0.78f)
+        hsl[2] = if (isDarkTheme) hsl[2].coerceIn(0.62f, 0.76f) else hsl[2].coerceIn(0.38f, 0.52f)
+        Color(androidx.core.graphics.ColorUtils.HSLToColor(hsl))
+    }
     val trackColor = trackColorOverride ?: colors.hairline
     val effectiveLowPerf = isLowPerformance || !extras.enableWaveEffects
 
@@ -332,11 +345,15 @@ fun WavyProgressSection(
                 smoothCurves = allowEnhancedWave,
                 waveStepDp = if (allowEnhancedWave) 2.dp else if (extras.maxArtworkPx >= 1024) 2.dp else 3.5.dp,
                 accentColor = accent,
+                secondaryWaveColor = secondaryWaveColor,
+                thumbCoreColor = if (trackColorOverride != null) Color(0xFF0E0C0A) else colors.background,
                 trackColor = trackColor,
                 positionMsState = positionMsState,
                 durationMs = safeDurationMs,
                 isDraggingState = isDraggingState,
                 dragFractionState = dragFractionState,
+                progressBarStyle = progressBarStyle,
+                trackSeedKey = trackSeedKey,
                 onBarWidthChanged = { barWidthPx = it },
                 onSeekCommit = { targetMs ->
                     triggerHaptic()
@@ -377,11 +394,15 @@ private fun WavyProgressCanvas(
     smoothCurves: Boolean,
     waveStepDp: androidx.compose.ui.unit.Dp,
     accentColor: Color,
+    secondaryWaveColor: Color,
+    thumbCoreColor: Color,
     trackColor: Color,
     positionMsState: State<Long>,
     durationMs: Long,
     isDraggingState: androidx.compose.runtime.MutableState<Boolean>,
     dragFractionState: androidx.compose.runtime.MutableFloatState,
+    progressBarStyle: com.zykrave.yorune.data.local.ProgressBarStyle,
+    trackSeedKey: String,
     onBarWidthChanged: (Int) -> Unit,
     onSeekCommit: (Long) -> Unit
 ) {
@@ -535,7 +556,35 @@ private fun WavyProgressCanvas(
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round
                 )
+                val glowStrokeOuter = Stroke(
+                    width = 11.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+                val glowStrokeInner = Stroke(
+                    width = 6.5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+                val glowColorOuter = accentColor.copy(alpha = 0.14f)
+                val glowColorInner = accentColor.copy(alpha = 0.28f)
+                val ringStroke = Stroke(width = 2.6.dp.toPx())
                 val stepPx = waveStepDp.toPx().coerceAtLeast(2f)
+                val barW = 3.dp.toPx()
+                val barGap = 3.dp.toPx()
+                val barPitch = barW + barGap
+                val minBarH = 4.dp.toPx()
+                val maxBarH = 18.dp.toPx()
+                val barCorner = CornerRadius(barW / 2f, barW / 2f)
+                val cachedSeedHash = trackSeedKey.hashCode()
+                val cachedSpan = (size.width - horizontalInsetPx * 2f).coerceAtLeast(1f)
+                val cachedBarCount = (cachedSpan / barPitch).toInt().coerceAtLeast(8)
+                val cachedBarHeights = FloatArray(cachedBarCount) { i ->
+                    kotlin.math.abs(
+                        sin((i + 1) * 1.37f + (cachedSeedHash % 97) * 0.41f) * 0.65f +
+                            sin((i + 3) * 0.53f + (cachedSeedHash % 53) * 0.73f) * 0.35f
+                    ).coerceIn(0.15f, 1f)
+                }
 
                 onDrawBehind {
                     val width = size.width
@@ -572,6 +621,29 @@ private fun WavyProgressCanvas(
                         }
                     } else {
                         // Remaining unplayed track: crisp flat line
+                    if (progressBarStyle == com.zykrave.yorune.data.local.ProgressBarStyle.WAVEFORM_BARS) {
+                        val phase = phaseProvider()
+                        val ampFactor = amplitudeProvider().coerceIn(0f, 1f)
+                        val count = minOf(cachedBarCount, (trackSpan / barPitch).toInt().coerceAtLeast(8))
+
+                        for (i in 0 until count) {
+                            val x = startX + i * barPitch
+                            val hVal = cachedBarHeights[i]
+                            val breathe = if (ampFactor > 0.05f) {
+                                1f + 0.14f * ampFactor * sin(phase + i * 0.45f)
+                            } else {
+                                1f
+                            }
+                            val barH = (minBarH + (maxBarH - minBarH) * hVal * breathe).coerceIn(minBarH, maxBarH * 1.15f)
+                            val barColor = if (x + barW * 0.5f <= thumbX) accentColor else trackColor
+                            drawRoundRect(
+                                color = barColor,
+                                topLeft = Offset(x, centerY - barH / 2f),
+                                size = Size(barW, barH),
+                                cornerRadius = barCorner
+                            )
+                        }
+                    } else {
                         val remainingStart = (thumbX + thumbGapPx).coerceAtMost(endX)
                         if (endX - remainingStart > 1f) {
                             drawLine(
@@ -601,6 +673,36 @@ private fun WavyProgressCanvas(
                                 val phase = phaseProvider()
                                 val angularFreq = TWO_PI / wavelengthPx
                                 val taperPx = if (smoothCurves) 12.dp.toPx() else 10.dp.toPx()
+
+                                // Counter-phased complementary secondary wave (integer -1f phase multiplier avoids 2π wrap jump)
+                                if (progressBarStyle == com.zykrave.yorune.data.local.ProgressBarStyle.DOUBLE_WAVE) {
+                                    wavePath.rewind()
+                                    val phase2 = -phase + 1.8f
+                                    val amp2 = ampPx * 0.85f
+                                    wavePath.moveTo(startX, centerY)
+                                    var prevX2 = startX
+                                    var prevY2 = centerY
+                                    var x2 = startX + stepPx
+                                    while (x2 < playedEnd) {
+                                        val distStart = x2 - startX
+                                        val distEnd = playedEnd - x2
+                                        val u = (minOf(distStart, distEnd) / taperPx).coerceIn(0f, 1f)
+                                        val edgeTaper = u * u * (3f - 2f * u)
+                                        val y2 = centerY + sin((x2 - startX) * angularFreq * 1.15f - phase2) * amp2 * edgeTaper
+                                        val midX2 = (prevX2 + x2) * 0.5f
+                                        val midY2 = (prevY2 + y2) * 0.5f
+                                        wavePath.quadraticTo(prevX2, prevY2, midX2, midY2)
+                                        prevX2 = x2
+                                        prevY2 = y2
+                                        x2 += stepPx
+                                    }
+                                    wavePath.quadraticTo(prevX2, prevY2, playedEnd, centerY)
+                                    drawPath(
+                                        path = wavePath,
+                                        color = secondaryWaveColor.copy(alpha = 0.72f),
+                                        style = waveStroke
+                                    )
+                                }
 
                                 wavePath.rewind()
                                 if (smoothCurves) {
@@ -641,6 +743,11 @@ private fun WavyProgressCanvas(
                                     // Ensure exact clean join at playedEnd
                                     wavePath.lineTo(playedEnd, centerY)
                                 }
+                                if (progressBarStyle == com.zykrave.yorune.data.local.ProgressBarStyle.GLOWING_WAVE) {
+                                    // Subtle layered glow halo behind the wave (zero blur filters)
+                                    drawPath(path = wavePath, color = glowColorOuter, style = glowStrokeOuter)
+                                    drawPath(path = wavePath, color = glowColorInner, style = glowStrokeInner)
+                                }
                                 drawPath(
                                     path = wavePath,
                                     color = accentColor,
@@ -649,14 +756,23 @@ private fun WavyProgressCanvas(
                             }
                         }
                     }
+                    }
 
-                    // Rounded vertical handle thumb at current position
-                    drawRoundRect(
-                        color = accentColor,
-                        topLeft = Offset(thumbX - thumbWidth / 2f, centerY - thumbHeight / 2f),
-                        size = Size(thumbWidth, thumbHeight),
-                        cornerRadius = CornerRadius(thumbWidth / 2f, thumbWidth / 2f)
-                    )
+                    // Thumb: hollow circular ring for GLOWING_WAVE, vertical capsule for all other styles
+                    if (progressBarStyle == com.zykrave.yorune.data.local.ProgressBarStyle.GLOWING_WAVE) {
+                        val ringRadius = (if (dragging) 8.5.dp else 6.8.dp).toPx()
+                        val center = Offset(thumbX, centerY)
+                        drawCircle(color = glowColorInner, radius = ringRadius + 3.dp.toPx(), center = center)
+                        drawCircle(color = thumbCoreColor, radius = ringRadius, center = center)
+                        drawCircle(color = accentColor, radius = ringRadius, center = center, style = ringStroke)
+                    } else {
+                        drawRoundRect(
+                            color = accentColor,
+                            topLeft = Offset(thumbX - thumbWidth / 2f, centerY - thumbHeight / 2f),
+                            size = Size(thumbWidth, thumbHeight),
+                            cornerRadius = CornerRadius(thumbWidth / 2f, thumbWidth / 2f)
+                        )
+                    }
                 }
             }
     )

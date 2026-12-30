@@ -200,12 +200,7 @@ fun VideoLibraryScreen(
     }
 
     fun navigateUpFolder() {
-        val current = currentFolder
-        openedFolderPath = when {
-            current != null -> current.parentPath
-            openedFolderPath?.contains('/') == true -> openedFolderPath?.substringBeforeLast('/')
-            else -> null
-        }
+        openedFolderPath = currentFolder?.parentPath
     }
 
     BackHandler(enabled = openedFolderPath != null || selectedUris.isNotEmpty()) {

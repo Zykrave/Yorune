@@ -44,6 +44,20 @@ enum class PlayerLayoutStyle(val label: String) {
     CURVED_PILL("Curved Pill")
 }
 
+enum class MiniPlayerFlowStyle(val label: String) {
+    LIQUID_WAVE("Liquid Wave"),
+    DUAL_LAYER_TIDE("Dual-Layer Tide"),
+    BOTTOM_RHYTHM_BARS("Rhythm Bars"),
+    GLOWING_EDGE("Glowing Edge")
+}
+
+enum class ProgressBarStyle(val label: String) {
+    WAVY("Wavy"),
+    DOUBLE_WAVE("Double Wave"),
+    WAVEFORM_BARS("Waveform Bars"),
+    GLOWING_WAVE("Glowing Wave")
+}
+
 enum class SongViewStyle(val label: String, val isAvailable: Boolean) {
     LIST("List", isAvailable = true),
     GRID("Grid", isAvailable = true),
@@ -154,6 +168,8 @@ data class YoruneSettings(
     val homeCompactGrid: Boolean = false,
     val miniPlayerMusicOnly: Boolean = true,
     val miniPlayerLiquidFill: Boolean = true,
+    val miniPlayerFlowStyle: MiniPlayerFlowStyle = MiniPlayerFlowStyle.LIQUID_WAVE,
+    val miniPlayerDismissed: Boolean = false,
     val hideNavBarOnScroll: Boolean = true,
     val songViewStyle: SongViewStyle = SongViewStyle.LIST,
     val followPlayingSong: Boolean = true,
@@ -178,6 +194,7 @@ data class YoruneSettings(
     val defaultPlaybackSpeed: Float = 1.0f,
     val activeProfileId: Long = 0L,
     val playerLayout: PlayerLayoutStyle = PlayerLayoutStyle.CREAM_BALANCED,
+    val progressBarStyle: ProgressBarStyle = ProgressBarStyle.WAVY,
     val artworkRotation: Boolean = false,
     val artworkParallax: Boolean = true,
     val ambientGlow: Boolean = false,
@@ -289,6 +306,8 @@ class YorunePreferencesRepository(private val context: Context) {
         val HOME_COMPACT = booleanPreferencesKey("home_compact")
         val MINI_MUSIC_ONLY = booleanPreferencesKey("mini_music_only")
         val MINI_LIQUID = booleanPreferencesKey("mini_liquid")
+        val MINI_FLOW_STYLE = stringPreferencesKey("mini_flow_style")
+        val MINI_PLAYER_DISMISSED = booleanPreferencesKey("mini_player_dismissed")
         val HIDE_NAV_ON_SCROLL = booleanPreferencesKey("hide_nav_on_scroll")
         val SONG_VIEW_STYLE = stringPreferencesKey("song_view_style")
         val FOLLOW_PLAYING_SONG = booleanPreferencesKey("follow_playing_song")
@@ -312,6 +331,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val DEFAULT_SPEED = floatPreferencesKey("default_speed")
         val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
         val PLAYER_LAYOUT = stringPreferencesKey("player_layout")
+        val PROGRESS_BAR_STYLE = stringPreferencesKey("progress_bar_style")
         val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
         val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
         val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
@@ -389,6 +409,8 @@ class YorunePreferencesRepository(private val context: Context) {
             homeCompactGrid = p[Keys.HOME_COMPACT] ?: false,
             miniPlayerMusicOnly = p[Keys.MINI_MUSIC_ONLY] ?: true,
             miniPlayerLiquidFill = p[Keys.MINI_LIQUID] ?: true,
+            miniPlayerFlowStyle = parseEnum(p[Keys.MINI_FLOW_STYLE], MiniPlayerFlowStyle.LIQUID_WAVE),
+            miniPlayerDismissed = p[Keys.MINI_PLAYER_DISMISSED] ?: false,
             hideNavBarOnScroll = p[Keys.HIDE_NAV_ON_SCROLL] ?: true,
             songViewStyle = SongViewStyle.fromStored(p[Keys.SONG_VIEW_STYLE]),
             followPlayingSong = p[Keys.FOLLOW_PLAYING_SONG] ?: true,
@@ -411,6 +433,7 @@ class YorunePreferencesRepository(private val context: Context) {
             defaultPlaybackSpeed = p[Keys.DEFAULT_SPEED] ?: 1.0f,
             activeProfileId = p[Keys.ACTIVE_PROFILE_ID] ?: 0L,
             playerLayout = parseEnum(p[Keys.PLAYER_LAYOUT], PlayerLayoutStyle.CREAM_BALANCED),
+            progressBarStyle = parseEnum(p[Keys.PROGRESS_BAR_STYLE], ProgressBarStyle.WAVY),
             artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
             artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
             ambientGlow = p[Keys.AMBIENT_GLOW] ?: false,
@@ -494,6 +517,8 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.HOME_COMPACT] = s.homeCompactGrid
             p[Keys.MINI_MUSIC_ONLY] = s.miniPlayerMusicOnly
             p[Keys.MINI_LIQUID] = s.miniPlayerLiquidFill
+            p[Keys.MINI_FLOW_STYLE] = s.miniPlayerFlowStyle.name
+            p[Keys.MINI_PLAYER_DISMISSED] = s.miniPlayerDismissed
             p[Keys.HIDE_NAV_ON_SCROLL] = s.hideNavBarOnScroll
             p[Keys.SONG_VIEW_STYLE] = (if (s.songViewStyle.isAvailable) s.songViewStyle else SongViewStyle.LIST).name
             p[Keys.FOLLOW_PLAYING_SONG] = s.followPlayingSong
@@ -516,6 +541,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.DEFAULT_SPEED] = s.defaultPlaybackSpeed
             p[Keys.ACTIVE_PROFILE_ID] = s.activeProfileId
             p[Keys.PLAYER_LAYOUT] = s.playerLayout.name
+            p[Keys.PROGRESS_BAR_STYLE] = s.progressBarStyle.name
             p[Keys.ARTWORK_ROTATION] = s.artworkRotation
             p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
             p[Keys.AMBIENT_GLOW] = s.ambientGlow

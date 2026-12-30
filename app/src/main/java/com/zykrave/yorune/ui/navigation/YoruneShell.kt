@@ -688,6 +688,7 @@ fun YoruneShell(
                     viewModel = viewModel,
                     playbackState = playbackState,
                     liquidFillEnabled = settings.miniPlayerLiquidFill && !perfTier.isLowRamDevice,
+                    flowStyle = settings.miniPlayerFlowStyle,
                     reducedMotion = reducedMotion,
                     animationSpeed = settings.animationSpeed,
                     containerWidth = containerWidth,
@@ -961,8 +962,9 @@ private fun CreamInkBottomNavBar(
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
+    val barInnerPadding = 6.dp
     val barShape = MaterialTheme.shapes.extraLarge
-    val pillShape = MaterialTheme.shapes.large
+    val pillShape = RoundedCornerShape((extras.modalRadius - barInnerPadding).coerceAtLeast(0.dp))
     val primaryContainer = MaterialTheme.colorScheme.primaryContainer
     val primaryColor = MaterialTheme.colorScheme.primary
     val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -991,7 +993,7 @@ private fun CreamInkBottomNavBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                    .padding(horizontal = barInnerPadding, vertical = barInnerPadding),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

@@ -373,7 +373,6 @@ fun CreamInkCollapsingTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.background)
     ) {
         // Status bar + compact header backdrop that cross-fades cleanly as content scrolls underneath
         Box(
@@ -388,21 +387,10 @@ fun CreamInkCollapsingTopBar(
                 .then(if (pinnedSubContent == null) collapsedShadowLiftModifier else Modifier)
                 .fillMaxWidth()
                 .graphicsLayer { alpha = collapseFraction().coerceIn(0f, 1f) }
-                .background(colors.surface)
+                .background(colors.background)
                 .statusBarsPadding()
                 .height(CreamInkCollapsingTopBarDefaults.CompactBarHeight)
         ) {
-            if (topBarMotionOn) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .graphicsLayer {
-                            val f = collapseFraction().coerceIn(0f, 1f)
-                            alpha = (if (shadowsEnabled) 0.16f else 0.42f) * f
-                        }
-                        .background(colors.cardSurface)
-                )
-            }
             if (pinnedSubContent == null) {
                 HorizontalDivider(
                     modifier = Modifier.align(Alignment.BottomCenter),
@@ -525,15 +513,6 @@ fun CreamInkCollapsingTopBar(
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
                         if (topBarMotionOn) {
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .graphicsLayer {
-                                        val f = collapseFraction().coerceIn(0f, 1f)
-                                        alpha = (if (shadowsEnabled) 0.14f else 0.36f) * f
-                                    }
-                                    .background(colors.cardSurface)
-                            )
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()

@@ -84,14 +84,28 @@ Still stuck? [Open an issue](https://github.com/Zykrave/Yorune/issues).
 
 ---
 
+### 🆕 What's New (v1.3.5)
+
+- **Mini Player flow styles:** pick from *Liquid Wave*, *Dual-Layer Tide*, *Bottom Rhythm Bars*, or *Glowing Edge*
+- **Now Playing progress bar styles:** switch between *Wavy*, *Double Wave* (dual-color ribbon), *Waveform Bars*, and *Glowing Wave* (One UI–inspired tapered wave with hollow ring thumb) from Settings or **Now Playing → `⋮` → Progress & Flow Styles**
+- **Balanced Now Playing layouts:** even vertical spacing across all 10 layouts on tall 19.5:9 displays
+- **Consistent Previous control:** tapping Previous always jumps straight to the previous track from the app, mini-player, widget, lock screen, and notification
+- **Redesigned 10-band equalizer & smoother animations:** live frequency response curve with vertical faders, smoother phase-synced wave rendering, and R8-shrunk release APKs for a smaller download
+- **Cleaner video folders:** flat direct-video folder browsing for faster, simpler navigation
+- **Send Feedback link:** quick Google Form link added right inside **Settings → About**
+
+---
+
 ## ✨ Features
 
 ### 🎵 Music
 
 - **Full library:** browse songs, albums, artists, folders and playlists
-- **Now Playing:** animated wave progress bar, tap the artwork to play or pause, double-tap the sides to skip 10 seconds
-- **Gesture mini-player:** swipe to change tracks, swipe up to expand, swipe down to close
-- **Sound control:** 10-band equalizer (5-band fallback on some devices), bass boost and loudness normalization
+- **10 Now Playing layouts:** balanced vertical spacing across tall displays, tap the artwork to play or pause, double-tap the sides to skip 10 seconds
+- **4 Progress bar styles:** *Wavy*, *Double Wave* (dual-color ribbon), *Waveform Bars*, and *Glowing Wave* (One UI–inspired tapered wave with hollow ring thumb) — switchable from Settings and **Now Playing → `⋮` → Progress & Flow Styles**
+- **Gesture mini-player:** swipe to change tracks, swipe up to expand, swipe down to close, with **4 selectable flow styles** (*Liquid Wave*, *Dual-Layer Tide*, *Bottom Rhythm Bars*, *Glowing Edge*)
+- **Redesigned 10-band equalizer:** live frequency response curve and vertical faders (5-band fallback on some devices), bass/treble boost, and loudness normalization
+- **Always-skip-previous:** tapping Previous jumps straight to the previous track in-app and from lock-screen / notification controls (wraps under Repeat All)
 - **Smooth playback:** gapless playback, crossfade, sleep timer and playback profiles
 - **Lyrics editor:** synced `.lrc` lyrics
 - **Music chapters:** jump between chapters inside long tracks
@@ -101,7 +115,7 @@ Still stuck? [Open an issue](https://github.com/Zykrave/Yorune/issues).
 ### 🎬 Video
 
 - **Wide format support:** MP4, MKV, WEBM, 3GP, MOV and TS
-- **Folder browsing:** browse videos like a file manager, with one tap to resume your last video
+- **Flat folder browsing:** lists only folders that directly contain videos for faster, cleaner navigation, with one tap to resume your last video
 - **Chapters:** chapter marks on the progress bar, plus a chapter list you can tap to jump
 - **Skip Opening / Ending:** skip anime intros, outros and previews automatically
 - **Subtitles and tracks:** embedded audio and subtitle tracks, plus external `.srt`, `.ass` and `.vtt` files
@@ -232,7 +246,10 @@ The [LICENSE](LICENSE) and [NOTICE](NOTICE) files set the full terms.
 
 ## 🐞 Feedback
 
-Found a bug or have an idea? [Open an issue](https://github.com/Zykrave/Yorune/issues). Include your device model, Android version and steps to reproduce.
+Found a bug or have an idea?
+
+- **Send Feedback form:** [Report a bug or suggest a feature](https://forms.gle/Cb4SpjUZ7oD1K1Xg7) (also available directly inside **Settings → About**).
+- **GitHub Issues:** [Open an issue](https://github.com/Zykrave/Yorune/issues) — include your device model, Android version, and steps to reproduce.
 
 ---
 
@@ -246,4 +263,4 @@ If you like Yorune, consider giving it a ⭐
 
 </div>
 
-<div align="center"> This project supports palestine 🇵🇸 
+<div align="center"> This project supports palestine 🇵🇸 </div>

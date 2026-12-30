@@ -733,26 +733,29 @@ class YoruneCoreTests {
             sortOption = VideoSortOption.NAME_ASC
         )
 
-        assertEquals(listOf("DCIM", "Movies"), tree.rootFolders.map { it.name })
+        assertEquals(
+            listOf("Anime", "Camera", "Season 1", "Season 2"),
+            tree.rootFolders.map { it.name }
+        )
+        assertNull(tree.findFolder("Movies"))
         assertNull(tree.findFolder("WhatsApp"))
         assertNull(tree.findFolder("WhatsApp/Media/WhatsApp Video"))
 
-        val movies = tree.findFolder("Movies")!!
-        assertEquals(null, movies.parentPath)
-        assertEquals("4 videos · 1 folder", movies.formatCountLabel())
-
-        val anime = tree.findFolder("Movies/Anime")!!
-        assertEquals("Movies", anime.parentPath)
+        val anime = tree.findFolder("Anime") ?: tree.findFolder("Movies/Anime")!!
+        assertNull(anime.parentPath)
         assertEquals(1, anime.directVideos.size)
-        assertEquals(2, anime.subfolders.size)
-        assertEquals(4, anime.totalVideoCount)
-        assertEquals("4 videos · 2 folders", anime.formatCountLabel())
+        assertEquals(0, anime.subfolders.size)
+        assertEquals(1, anime.totalVideoCount)
+        assertEquals("1 video", anime.formatCountLabel())
 
         val season1 = tree.findFolder("Movies/Anime/Season 1")!!
-        assertEquals("Movies/Anime", season1.parentPath)
+        assertNull(season1.parentPath)
+        assertEquals(0, season1.subfolders.size)
+        assertEquals(2, season1.totalVideoCount)
         assertEquals("2 videos", season1.formatCountLabel())
 
         val camera = tree.findFolder("DCIM/Camera")!!
+        assertNull(camera.parentPath)
         assertEquals("1 video", camera.formatCountLabel())
         assertEquals("Movies / Anime / Season 1", VideoFolderTree.formatDisplayPath(season1.path))
     }

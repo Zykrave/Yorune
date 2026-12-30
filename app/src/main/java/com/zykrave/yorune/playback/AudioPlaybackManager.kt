@@ -384,7 +384,13 @@ class AudioPlaybackManager(
             if (prefs.snapshot().persistentQueue) {
                 db.queueDao().replaceQueue(tracks.map { it.uri })
             }
-            prefs.update { it.copy(lastTrackUri = selected.uri, lastTrackPositionMs = startPositionMs) }
+            prefs.update {
+                it.copy(
+                    lastTrackUri = selected.uri,
+                    lastTrackPositionMs = startPositionMs,
+                    miniPlayerDismissed = false
+                )
+            }
         }
         pushWidgetUpdate()
     }
@@ -441,6 +447,9 @@ class AudioPlaybackManager(
             durationMs = s.queue[index].durationMs,
             pausedByZeroVolume = false
         )
+        scope.launch(Dispatchers.IO) {
+            prefs.update { it.copy(miniPlayerDismissed = false) }
+        }
         pushWidgetUpdate()
     }
 
@@ -539,7 +548,13 @@ class AudioPlaybackManager(
             if (prefs.snapshot().persistentQueue) {
                 db.queueDao().replaceQueue(safeQueue.map { it.uri })
             }
-            prefs.update { it.copy(lastTrackUri = track.uri, lastTrackPositionMs = livePos) }
+            prefs.update {
+                it.copy(
+                    lastTrackUri = track.uri,
+                    lastTrackPositionMs = livePos,
+                    miniPlayerDismissed = true
+                )
+            }
         }
         pushWidgetUpdate()
         return snapshot
@@ -601,7 +616,13 @@ class AudioPlaybackManager(
             if (prefs.snapshot().persistentQueue) {
                 db.queueDao().replaceQueue(snapshot.queue.map { it.uri })
             }
-            prefs.update { it.copy(lastTrackUri = selected.uri, lastTrackPositionMs = snapshot.positionMs) }
+            prefs.update {
+                it.copy(
+                    lastTrackUri = selected.uri,
+                    lastTrackPositionMs = snapshot.positionMs,
+                    miniPlayerDismissed = false
+                )
+            }
         }
         pushWidgetUpdate()
     }
@@ -710,12 +731,7 @@ class AudioPlaybackManager(
         val ctrl = mediaController
         val s = _state.value
         if (ctrl != null && ctrl.mediaItemCount > 0) {
-            if (ctrl.currentPosition > 3_000L) {
-                ctrl.seekTo(0L)
-                _positionMs.value = 0L
-                _state.value = _state.value.copy(positionMs = 0L)
-                pushWidgetUpdate()
-            } else if (ctrl.hasPreviousMediaItem()) {
+            if (ctrl.hasPreviousMediaItem()) {
                 ctrl.seekToPreviousMediaItem()
                 ctrl.play()
             } else {
@@ -725,18 +741,12 @@ class AudioPlaybackManager(
                 pushWidgetUpdate()
             }
         } else if (s.queue.isNotEmpty()) {
-            if (_positionMs.value > 3_000L) {
-                _positionMs.value = 0L
-                _state.value = s.copy(positionMs = 0L)
-                pushWidgetUpdate()
-            } else {
-                val prevIdx = when {
-                    s.currentIndex > 0 -> s.currentIndex - 1
-                    s.repeatMode == RepeatMode.ALL -> s.queue.lastIndex
-                    else -> 0
-                }
-                playTrackList(s.queue, prevIdx, 0L)
+            val prevIdx = when {
+                s.currentIndex > 0 -> s.currentIndex - 1
+                s.repeatMode == RepeatMode.ALL -> s.queue.lastIndex
+                else -> 0
             }
+            playTrackList(s.queue, prevIdx, 0L)
         }
     }
 
@@ -1121,16 +1131,21 @@ class AudioPlaybackManager(
             if (resolved.isEmpty()) return@withContext
             val lastIdx = resolved.indexOfFirst { it.uri == settings.lastTrackUri }.coerceAtLeast(0)
             val track = resolved[lastIdx]
-            val (prev, next) = resolveNeighborTracks(null, resolved, lastIdx, _state.value.repeatMode)
+            val dismissed = settings.miniPlayerDismissed
+            val (prev, next) = if (dismissed) {
+                null to null
+            } else {
+                resolveNeighborTracks(null, resolved, lastIdx, _state.value.repeatMode)
+            }
             _positionMs.value = settings.lastTrackPositionMs
             _state.value = _state.value.copy(
                 queue = resolved,
                 currentIndex = lastIdx,
-                currentTrack = track,
+                currentTrack = if (dismissed) null else track,
                 previousTrack = prev,
                 nextTrack = next,
                 positionMs = settings.lastTrackPositionMs,
-                durationMs = track.durationMs
+                durationMs = if (dismissed) 0L else track.durationMs
             )
             pushWidgetUpdate()
         }

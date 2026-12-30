@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -179,8 +180,8 @@ private val DefaultYoruneColors = YoruneColors(
     shadowTint = CreamLightShadow
 )
 
-val LocalYoruneColors = staticCompositionLocalOf { DefaultYoruneColors }
-val LocalYoruneExtras = staticCompositionLocalOf { YoruneThemeExtras() }
+val LocalYoruneColors = compositionLocalOf { DefaultYoruneColors }
+val LocalYoruneExtras = compositionLocalOf { YoruneThemeExtras() }
 
 /**
  * Adjusts an arbitrary dynamic artwork color so it always meets WCAG AA contrast
@@ -665,9 +666,10 @@ fun yoruneSliderColors(): SliderColors {
 fun yoruneFilterChipColors(): SelectableChipColors {
     val cs = MaterialTheme.colorScheme
     val yc = LocalYoruneColors.current
+    val isDark = LocalYoruneExtras.current.isDark || cs.background.luminance() < 0.5f
     return FilterChipDefaults.filterChipColors(
-        containerColor = yc.cardSurface,
-        labelColor = cs.onSurface,
+        containerColor = if (isDark) yc.surface else yc.cardSurface,
+        labelColor = if (isDark) cs.onSurfaceVariant else cs.onSurface,
         iconColor = cs.onSurfaceVariant,
         disabledContainerColor = cs.surface.copy(alpha = 0.5f),
         disabledLabelColor = cs.onSurfaceVariant.copy(alpha = 0.5f),

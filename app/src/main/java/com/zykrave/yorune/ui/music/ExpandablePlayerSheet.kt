@@ -365,7 +365,8 @@ fun ExpandablePlayerSheet(
     collapsedBottomOffset: Dp,
     onDismissMiniPlayer: () -> Unit,
     modifier: Modifier = Modifier,
-    collapsedNavBarShiftPxProvider: () -> Float = { 0f }
+    collapsedNavBarShiftPxProvider: () -> Float = { 0f },
+    flowStyle: com.zykrave.yorune.data.local.MiniPlayerFlowStyle = com.zykrave.yorune.data.local.MiniPlayerFlowStyle.LIQUID_WAVE
 ) {
     val track = playbackState.currentTrack ?: return
     val colors = LocalYoruneColors.current
@@ -1033,7 +1034,8 @@ fun ExpandablePlayerSheet(
                     contentAlphaProvider = { horizontalContentAlpha.value },
                     clickableEnabled = isMiniClickable,
                     drawCardChrome = true,
-                    isVisible = isMiniVisible
+                    isVisible = isMiniVisible,
+                    flowStyle = flowStyle
                 )
             }
         }

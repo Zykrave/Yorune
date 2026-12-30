@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Feedback
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -957,6 +958,8 @@ fun LanguageSubScreen(
     }
 }
 
+private const val FEEDBACK_FORM_URL = "https://forms.gle/Cb4SpjUZ7oD1K1Xg7"
+
 @Composable
 fun AboutSubScreen(
     targetAnchor: String?,
@@ -1015,6 +1018,19 @@ fun AboutSubScreen(
                 SettingsInfoRow(title = "Design System", value = "Cream Ink")
                 SettingsInfoRow(title = "Language", value = "English (Default)")
                 SettingsDivider()
+                SettingsNavigationRow(
+                    title = "Send Feedback",
+                    subtitle = "Report bugs or share ideas for Yorune",
+                    icon = Icons.Outlined.Feedback,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(FEEDBACK_FORM_URL))
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("settings_about_feedback_row")
+                )
                 SettingsNavigationRow(
                     title = "Telegram",
                     subtitle = "t.me/Pixel_Purity",

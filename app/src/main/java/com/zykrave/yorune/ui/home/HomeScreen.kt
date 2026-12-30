@@ -43,12 +43,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -56,6 +59,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zykrave.yorune.R
 import com.zykrave.yorune.data.local.AudioTrackEntity
@@ -120,13 +124,15 @@ fun HomeScreen(
     val isLibraryEmpty = homeState.totalTracksCount == 0 && homeState.totalVideosCount == 0
 
     val extras = LocalYoruneExtras.current
-    val colors = LocalYoruneColors.current
     val triggerHaptic = rememberCreamInkHaptic()
     val navBarVisibility = LocalNavBarVisibility.current
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val fallbackTopBarHeight = statusBarTop + CreamInkCollapsingTopBarDefaults.ExpandedTotalHeight
+    var measuredTopBarHeight by remember { mutableStateOf(fallbackTopBarHeight) }
+    val effectiveTopPadding = maxOf(fallbackTopBarHeight, measuredTopBarHeight) + 12.dp
     val collapseRangePx = with(density) { CreamInkCollapsingTopBarDefaults.CollapseRange.toPx() }
     BindNavBarToLazyList(state = listState, navBarVisibility = navBarVisibility)
 
@@ -143,7 +149,7 @@ fun HomeScreen(
                 .nestedScroll(navBarVisibility.nestedScrollConnection),
             contentPadding = PaddingValues(
                 start = bottomContentPadding.calculateStartPadding(layoutDirection),
-                top = statusBarTop + CreamInkCollapsingTopBarDefaults.ExpandedTotalHeight + 8.dp,
+                top = effectiveTopPadding,
                 end = bottomContentPadding.calculateEndPadding(layoutDirection),
                 bottom = bottomContentPadding.calculateBottomPadding()
             ),
@@ -452,9 +458,8 @@ fun HomeScreen(
                                         val plInteraction = remember(pl.id) { MutableInteractionSource() }
                                         Column(
                                             modifier = Modifier
-                                                .width(136.dp)
+                                                .width(120.dp)
                                                 .yorunePressScale(plInteraction, pressedScale = 0.96f)
-                                                .clip(RoundedCornerShape(extras.cardRadius))
                                                 .clickable(
                                                     interactionSource = plInteraction,
                                                     indication = LocalIndication.current,
@@ -468,9 +473,9 @@ fun HomeScreen(
                                                 cornerRadius = extras.cardRadius,
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(112.dp)
+                                                    .height(98.dp)
                                             )
-                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Spacer(modifier = Modifier.height(6.dp))
                                             Text(
                                                 text = pl.name,
                                                 style = MaterialTheme.typography.titleMedium,
@@ -603,7 +608,14 @@ fun HomeScreen(
                     settingsTestTag = "home_settings_button"
                 )
             },
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { size ->
+                    val measured = with(density) { size.height.toDp() }
+                    if (measured > 0.dp && measured != measuredTopBarHeight) {
+                        measuredTopBarHeight = measured
+                    }
+                }
         )
     }
 }
@@ -761,7 +773,7 @@ private fun DailySummaryCard(
                 indication = LocalIndication.current,
                 onClick = onOpenStats
             )
-            .padding(24.dp)
+            .padding(16.dp)
     ) {
         Column {
             Row(
@@ -777,11 +789,15 @@ private fun DailySummaryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.Bottom) {
                         CreamInkLargeNumeral(
                             text = formattedAudioTime,
                             color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontSize = 32.sp,
+                                lineHeight = 36.sp
+                            ),
                             modifier = Modifier.alignByBaseline()
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -794,7 +810,7 @@ private fun DailySummaryCard(
                             modifier = Modifier.alignByBaseline()
                         )
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "$formattedVideoTime video watched · $unlockedCount/$totalAchievements badges",
                         style = MaterialTheme.typography.bodyMedium,
@@ -814,7 +830,7 @@ private fun DailySummaryCard(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             LinearProgressIndicator(
                 progress = { (unlockedCount.toFloat() / totalAchievements.coerceAtLeast(1)).coerceIn(0f, 1f) },
                 modifier = Modifier
@@ -851,9 +867,8 @@ private fun TrackCarouselSection(
                 val trackInteraction = remember(track.uri) { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
-                        .width(136.dp)
+                        .width(120.dp)
                         .yorunePressScale(trackInteraction, pressedScale = 0.96f)
-                        .clip(RoundedCornerShape(extras.cardRadius))
                         .clickable(
                             interactionSource = trackInteraction,
                             indication = LocalIndication.current,
@@ -868,9 +883,9 @@ private fun TrackCarouselSection(
                         audioTrackUri = track.uri,
                         audioSizeBytes = track.sizeBytes,
                         audioDefaultCoverKey = com.zykrave.yorune.ui.common.DefaultCoverGenerator.coverKey(track),
-                        modifier = Modifier.size(136.dp)
+                        modifier = Modifier.size(120.dp)
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.titleMedium,
@@ -912,9 +927,8 @@ private fun VideoCarouselSection(
                 val videoInteraction = remember(video.uri) { MutableInteractionSource() }
                 Column(
                     modifier = Modifier
-                        .width(196.dp)
+                        .width(176.dp)
                         .yorunePressScale(videoInteraction, pressedScale = 0.96f)
-                        .clip(RoundedCornerShape(extras.cardRadius))
                         .clickable(
                             interactionSource = videoInteraction,
                             indication = LocalIndication.current,
@@ -924,7 +938,7 @@ private fun VideoCarouselSection(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(112.dp)
+                            .height(100.dp)
                     ) {
                         MediaArtworkBox(
                             artworkUri = video.uri,
@@ -964,7 +978,7 @@ private fun VideoCarouselSection(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = video.title,
                         style = MaterialTheme.typography.titleMedium,

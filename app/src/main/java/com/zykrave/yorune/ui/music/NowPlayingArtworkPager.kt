@@ -767,16 +767,6 @@ fun NowPlayingArtworkPager(
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val currentSeekAlpha = seekOverlayAlpha.value
                                     if (currentSeekAlpha <= 0.01f) return@Canvas
-                                    val halfW = size.width * 0.52f
-                                    val circleCenter = Offset(
-                                        x = if (isRight) size.width * 0.92f else size.width * 0.08f,
-                                        y = size.height / 2f
-                                    )
-                                    drawCircle(
-                                        color = colors.overlay.copy(alpha = 0.36f * currentSeekAlpha),
-                                        radius = halfW * 0.95f,
-                                        center = circleCenter
-                                    )
                                     val rippleRadius = (size.minDimension * 0.14f) +
                                         (size.minDimension * 0.36f * seekRippleProgress.value)
                                     drawCircle(

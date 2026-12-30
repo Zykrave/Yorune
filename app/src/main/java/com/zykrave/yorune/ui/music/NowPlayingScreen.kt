@@ -19,11 +19,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -99,6 +102,8 @@ import com.zykrave.yorune.data.media.SuggestedLyricsFolder
 import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.RepeatMode
 import com.zykrave.yorune.ui.common.CreamInkEmptyState
+import com.zykrave.yorune.ui.common.EqualizerResponseCurveAndFaders
+import com.zykrave.yorune.ui.common.EqualizerToneCards
 import com.zykrave.yorune.ui.common.MediaArtworkBox
 import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
@@ -187,6 +192,7 @@ fun NowPlayingScreen(
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var showLayoutSheet by remember { mutableStateOf(false) }
+    var showAnimationStylesSheet by remember { mutableStateOf(false) }
     var showAudioOutputDialog by remember { mutableStateOf(false) }
     var fallbackLocationPath by remember { mutableStateOf<String?>(null) }
     var pendingCoverTrack by remember { mutableStateOf<AudioTrackEntity?>(null) }
@@ -268,12 +274,12 @@ fun NowPlayingScreen(
                 PlayerLayoutStyle.COMPACT_STUDIO -> if (isCompactHeight) 0.36f else 0.40f
                 PlayerLayoutStyle.SIDE_PEEK -> if (isCompactHeight) 0.36f else 0.43f
                 PlayerLayoutStyle.VINYL_NIGHT -> if (isCompactHeight) 0.36f else 0.44f
-                PlayerLayoutStyle.JAPANESE_POSTER -> if (isCompactHeight) 0.34f else 0.40f
+                PlayerLayoutStyle.JAPANESE_POSTER -> if (isCompactHeight) 0.36f else 0.44f
                 PlayerLayoutStyle.CURVED_PILL -> if (isCompactHeight) 0.48f else 0.54f
                 else -> if (isCompactHeight) 0.43f else 0.47f
             }
             val heroArtHeight = when {
-                isJapanesePosterMode -> (maxHeight * artHeightRatio).coerceIn(190.dp, 320.dp)
+                isJapanesePosterMode -> (maxHeight * artHeightRatio).coerceIn(200.dp, 360.dp)
                 isSidePeekMode || isVinylNightMode -> (maxHeight * artHeightRatio).coerceIn(210.dp, 360.dp)
                 isCurvedPillMode -> (maxHeight * artHeightRatio).coerceIn(280.dp, 470.dp)
                 else -> (maxHeight * artHeightRatio).coerceIn(250.dp, 430.dp)
@@ -286,7 +292,7 @@ fun NowPlayingScreen(
 
             val scrollState = rememberScrollState()
             val anySubSheetOpen = showQueueSheet || showEqSheet || showLyricsSheet ||
-                showSpeedSheet || showSleepSheet || showLayoutSheet || showAudioOutputDialog || showMoreMenu
+                showSpeedSheet || showSleepSheet || showLayoutSheet || showAnimationStylesSheet || showAudioOutputDialog || showMoreMenu
             val canStartCollapse = { scrollState.value == 0 && !anySubSheetOpen }
             val headerDragModifier = headerDragModifierProvider(canStartCollapse)
             val artworkDragModifier = artworkDragModifierProvider(canStartCollapse)
@@ -367,6 +373,13 @@ fun NowPlayingScreen(
                 }
             }
 
+            val navBarBottomPadding = if (isFullBleedMode) {
+                WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            } else {
+                0.dp
+            }
+            val scrollContentMinHeight = (containerMaxHeight - navBarBottomPadding).coerceAtLeast(0.dp)
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -378,10 +391,22 @@ fun NowPlayingScreen(
                             Modifier
                         }
                     )
-                    .verticalScroll(scrollState)
-                    .padding(bottom = if (isCompactHeight) 8.dp else 16.dp),
+                    .verticalScroll(scrollState),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = scrollContentMinHeight)
+                        .padding(bottom = if (isCompactHeight) 8.dp else 16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Group 1: Header + Artwork + optional LyricsBelowArtworkStrip
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                 if (isFullBleedMode) {
                     Column(
                         modifier = topBarRevealModifier
@@ -439,6 +464,7 @@ fun NowPlayingScreen(
                                     hasCustomCover = hasCustomCoverForLiveTrack,
                                     showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
+                                    onOpenAnimationStyles = { showAnimationStylesSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
                                         runCatching {
@@ -527,6 +553,7 @@ fun NowPlayingScreen(
                                     hasCustomCover = hasCustomCoverForLiveTrack,
                                     showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
+                                    onOpenAnimationStyles = { showAnimationStylesSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
                                         runCatching {
@@ -638,6 +665,7 @@ fun NowPlayingScreen(
                                     hasCustomCover = hasCustomCoverForLiveTrack,
                                     showOpenFileLocation = settings.showOpenFileLocation,
                                     onOpenLayoutPicker = { showLayoutSheet = true },
+                                    onOpenAnimationStyles = { showAnimationStylesSheet = true },
                                     onOpenAudioOutput = { showAudioOutputDialog = true },
                                     onShareTrack = { track ->
                                         runCatching {
@@ -1038,6 +1066,7 @@ fun NowPlayingScreen(
                                         hasCustomCover = hasCustomCoverForLiveTrack,
                                         showOpenFileLocation = settings.showOpenFileLocation,
                                         onOpenLayoutPicker = { showLayoutSheet = true },
+                                    onOpenAnimationStyles = { showAnimationStylesSheet = true },
                                         onOpenAudioOutput = { showAudioOutputDialog = true },
                                         onShareTrack = { track ->
                                             runCatching {
@@ -1111,7 +1140,13 @@ fun NowPlayingScreen(
                         modifier = contentWidthModifier
                     )
                 }
+                }
 
+                // Group 2: Title/Artist/Favorite + Scrubber + Transport + Shuffle/Repeat
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 if (!isJapanesePosterMode && !isCurvedPillMode) {
                     Spacer(modifier = Modifier.height(sectionGap))
 
@@ -1179,7 +1214,9 @@ fun NowPlayingScreen(
                             onSeekCommit = { targetMs -> viewModel.playback.seekTo(targetMs) },
                             modifier = contentWidthModifier,
                             trackColorOverride = bodyTrackColorOverride,
-                            labelColorOverride = bodyLabelColorOverride
+                            labelColorOverride = bodyLabelColorOverride,
+                            progressBarStyle = settings.progressBarStyle,
+                            trackSeedKey = liveTrack?.uri ?: liveTrack?.title.orEmpty()
                         )
                     }
                 }
@@ -1286,7 +1323,13 @@ fun NowPlayingScreen(
                         )
                     }
                 }
+                }
 
+                // Group 3: Bottom rounded pill Action Dock
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
 
                 val actionBarShape = RoundedCornerShape(extras.cardRadius)
@@ -1418,6 +1461,8 @@ fun NowPlayingScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
+                }
+                }
             }
         }
     }
@@ -1659,51 +1704,19 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                eqState.bandFrequenciesHz.forEachIndexed { idx, freq ->
-                    val level = eqState.bandLevelsDb.getOrElse(idx) { 0f }
-                    val label = if (freq >= 1000) "${freq / 1000}kHz" else "${freq}Hz"
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurface, modifier = Modifier.width(50.dp), maxLines = 1)
-                        Slider(
-                            value = level,
-                            enabled = eqState.isSupported && eqState.enabled,
-                            onValueChange = { viewModel.equalizer.setBandLevel(idx, it) },
-                            valueRange = eqState.minDb..eqState.maxDb,
-                            colors = yoruneSliderColors(),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Text("%+.1f".format(level), style = MaterialTheme.typography.labelSmall, color = colors.mutedText, modifier = Modifier.width(42.dp), textAlign = TextAlign.End, maxLines = 1)
-                    }
-                }
+                Spacer(modifier = Modifier.height(14.dp))
+                EqualizerResponseCurveAndFaders(
+                    eqState = eqState,
+                    onBandLevelChange = { idx, level -> viewModel.equalizer.setBandLevel(idx, level) }
+                )
 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 1.dp, color = colors.outlineSubtle)
-                if (eqState.bassSupported) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Bass", style = MaterialTheme.typography.labelLarge, color = colors.onSurface, modifier = Modifier.width(68.dp), maxLines = 1)
-                        Slider(
-                            value = eqState.bassBoostStrength.toFloat(),
-                            enabled = eqState.enabled,
-                            onValueChange = { viewModel.equalizer.setBassBoost(it.toInt()) },
-                            valueRange = 0f..1000f,
-                            colors = yoruneSliderColors(),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                if (eqState.trebleSupported) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Treble", style = MaterialTheme.typography.labelLarge, color = colors.onSurface, modifier = Modifier.width(68.dp), maxLines = 1)
-                        Slider(
-                            value = eqState.trebleBoostDb,
-                            enabled = eqState.enabled,
-                            onValueChange = { viewModel.equalizer.setTrebleBoost(it) },
-                            valueRange = -6f..6f,
-                            colors = yoruneSliderColors(),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(14.dp))
+                EqualizerToneCards(
+                    eqState = eqState,
+                    onBassBoostChange = { viewModel.equalizer.setBassBoost(it) },
+                    onTrebleBoostChange = { viewModel.equalizer.setTrebleBoost(it) }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1839,12 +1852,26 @@ fun NowPlayingScreen(
     if (showLayoutSheet) {
         LayoutPickerSheet(
             selectedLayout = settings.playerLayout,
-            accent = accent,
             onSelectLayout = { style ->
                 viewModel.updateSettings { it.copy(playerLayout = style) }
                 showLayoutSheet = false
             },
+            accent = accent,
             onDismiss = { showLayoutSheet = false }
+        )
+    }
+
+    if (showAnimationStylesSheet) {
+        AnimationStylesSheet(
+            selectedFlowStyle = settings.miniPlayerFlowStyle,
+            selectedProgressStyle = settings.progressBarStyle,
+            onSelectFlowStyle = { style ->
+                viewModel.updateSettings { it.copy(miniPlayerFlowStyle = style) }
+            },
+            onSelectProgressStyle = { style ->
+                viewModel.updateSettings { it.copy(progressBarStyle = style) }
+            },
+            onDismiss = { showAnimationStylesSheet = false }
         )
     }
 
@@ -2613,6 +2640,109 @@ private fun LayoutPickerSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AnimationStylesSheet(
+    selectedFlowStyle: com.zykrave.yorune.data.local.MiniPlayerFlowStyle,
+    selectedProgressStyle: com.zykrave.yorune.data.local.ProgressBarStyle,
+    onSelectFlowStyle: (com.zykrave.yorune.data.local.MiniPlayerFlowStyle) -> Unit,
+    onSelectProgressStyle: (com.zykrave.yorune.data.local.ProgressBarStyle) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = sheetShape,
+        containerColor = colors.cardSurface,
+        contentColor = colors.onSurface,
+        scrimColor = colors.scrim,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outlineSubtle) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "Progress & Flow Styles",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Progress Bar Style",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = "Choose how the Now Playing scrubber animates during playback.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mutedText
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(
+                        items = com.zykrave.yorune.data.local.ProgressBarStyle.entries,
+                        key = { it.name },
+                        contentType = { "progress_style_chip" }
+                    ) { style ->
+                        val isSelected = style == selectedProgressStyle
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSelectProgressStyle(style) },
+                            label = { Text(style.label, maxLines = 1, softWrap = false) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = yoruneFilterChipColors(),
+                            border = yoruneFilterChipBorder(selected = isSelected),
+                            modifier = Modifier.heightIn(min = CreamInkChipMinHeight)
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = colors.outlineSubtle)
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Mini Player Flow Style",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface
+                )
+                Text(
+                    text = "Pick the animated backdrop style drawn behind the mini player.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mutedText
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(
+                        items = com.zykrave.yorune.data.local.MiniPlayerFlowStyle.entries,
+                        key = { it.name },
+                        contentType = { "flow_style_chip" }
+                    ) { style ->
+                        val isSelected = style == selectedFlowStyle
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { onSelectFlowStyle(style) },
+                            label = { Text(style.label, maxLines = 1, softWrap = false) },
+                            shape = RoundedCornerShape(999.dp),
+                            colors = yoruneFilterChipColors(),
+                            border = yoruneFilterChipBorder(selected = isSelected),
+                            modifier = Modifier.heightIn(min = CreamInkChipMinHeight)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun LayoutSchematicPreview(
     style: PlayerLayoutStyle,
@@ -2942,6 +3072,7 @@ private fun NowPlayingOverflowMenu(
     hasCustomCover: Boolean,
     showOpenFileLocation: Boolean,
     onOpenLayoutPicker: () -> Unit,
+    onOpenAnimationStyles: () -> Unit,
     onOpenAudioOutput: () -> Unit,
     onShareTrack: (AudioTrackEntity) -> Unit,
     onChangeCover: (AudioTrackEntity) -> Unit,
@@ -2963,6 +3094,15 @@ private fun NowPlayingOverflowMenu(
             onClick = {
                 onDismiss()
                 onOpenLayoutPicker()
+            }
+        )
+        DropdownMenuItem(
+            text = { Text("Progress & Flow Styles") },
+            leadingIcon = { Icon(YoruneIcons.Equalizer, contentDescription = null) },
+            colors = yoruneMenuItemColors(),
+            onClick = {
+                onDismiss()
+                onOpenAnimationStyles()
             }
         )
         DropdownMenuItem(

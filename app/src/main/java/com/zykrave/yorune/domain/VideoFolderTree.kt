@@ -172,7 +172,6 @@ class VideoFolderTree(
             }
 
             val directVideosByPath = LinkedHashMap<String, MutableList<VideoItemEntity>>()
-            val childrenByParent = LinkedHashMap<String?, LinkedHashSet<String>>()
 
             for (video in videos) {
                 val normalized = normalizeFolderPath(video.folderPath)
@@ -182,60 +181,53 @@ class VideoFolderTree(
                     continue
                 }
                 directVideosByPath.getOrPut(normalized) { ArrayList() }.add(video)
-
-                val segments = normalized.split('/')
-                var currentPath = ""
-                var parentPath: String? = null
-                for (segment in segments) {
-                    currentPath = if (currentPath.isEmpty()) segment else "$currentPath/$segment"
-                    childrenByParent.getOrPut(parentPath) { LinkedHashSet() }.add(currentPath)
-                    parentPath = currentPath
-                }
             }
 
             if (directVideosByPath.isEmpty()) {
                 return VideoFolderTree(emptyList(), emptyMap(), sortOption)
             }
 
-            val nodesByPath = HashMap<String, VideoFolderNode>(directVideosByPath.size * 2)
-
-            fun buildNode(path: String, parentPath: String?): VideoFolderNode? {
-                val childPaths = childrenByParent[path].orEmpty()
-                val childNodes = childPaths.mapNotNull { childPath ->
-                    buildNode(childPath, path)
-                }
-                val direct = sortVideos(directVideosByPath[path].orEmpty(), sortOption)
-
-                val totalVideos = direct.size + childNodes.sumOf { it.totalVideoCount }
-                if (totalVideos <= 0) return null
-
-                val totalSize = direct.sumOf { it.sizeBytes } + childNodes.sumOf { it.totalSizeBytes }
-                val totalDuration = direct.sumOf { it.durationMs } + childNodes.sumOf { it.totalDurationMs }
-                val latestDate = maxOf(
-                    direct.maxOfOrNull { it.dateAddedSec } ?: 0L,
-                    childNodes.maxOfOrNull { it.latestDateAddedSec } ?: 0L
-                )
-                val sortedChildren = sortFolderNodes(childNodes, sortOption)
-                val node = VideoFolderNode(
-                    path = path,
-                    parentPath = parentPath,
-                    name = path.substringAfterLast('/').ifBlank { ROOT_FALLBACK_NAME },
-                    subfolders = sortedChildren,
-                    directVideos = direct,
-                    totalVideoCount = totalVideos,
-                    totalSizeBytes = totalSize,
-                    totalDurationMs = totalDuration,
-                    latestDateAddedSec = latestDate
-                )
-                nodesByPath[path] = node
-                return node
+            // Detect duplicate leaf folder names so two different folders with the same name
+            // (e.g. Movies/Season 1 and Shows/Season 1) can be disambiguated cleanly.
+            val leafNameCounts = HashMap<String, Int>(directVideosByPath.size)
+            for (path in directVideosByPath.keys) {
+                val leaf = path.substringAfterLast('/').ifBlank { ROOT_FALLBACK_NAME }
+                val key = leaf.lowercase()
+                leafNameCounts[key] = (leafNameCounts[key] ?: 0) + 1
             }
 
-            val topLevelPaths = childrenByParent[null].orEmpty()
-            val roots = sortFolderNodes(
-                topLevelPaths.mapNotNull { rootPath -> buildNode(rootPath, null) },
-                sortOption
-            )
+            val nodesByPath = HashMap<String, VideoFolderNode>(directVideosByPath.size)
+            val flatFolders = ArrayList<VideoFolderNode>(directVideosByPath.size)
+
+            for ((path, rawVideos) in directVideosByPath) {
+                val direct = sortVideos(rawVideos, sortOption)
+                if (direct.isEmpty()) continue
+
+                val leafName = path.substringAfterLast('/').ifBlank { ROOT_FALLBACK_NAME }
+                val parentPathSegment = path.substringBeforeLast('/', "")
+                val displayName = if ((leafNameCounts[leafName.lowercase()] ?: 0) > 1 && parentPathSegment.isNotBlank()) {
+                    val parentName = parentPathSegment.substringAfterLast('/')
+                    if (parentName.isNotBlank()) "$parentName / $leafName" else leafName
+                } else {
+                    leafName
+                }
+
+                val node = VideoFolderNode(
+                    path = path,
+                    parentPath = null,
+                    name = displayName,
+                    subfolders = emptyList(),
+                    directVideos = direct,
+                    totalVideoCount = direct.size,
+                    totalSizeBytes = direct.sumOf { it.sizeBytes },
+                    totalDurationMs = direct.sumOf { it.durationMs },
+                    latestDateAddedSec = direct.maxOfOrNull { it.dateAddedSec } ?: 0L
+                )
+                nodesByPath[path] = node
+                flatFolders.add(node)
+            }
+
+            val roots = sortFolderNodes(flatFolders, sortOption)
 
             return VideoFolderTree(
                 rootFolders = roots,

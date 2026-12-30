@@ -36,8 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zykrave.yorune.R
+import com.zykrave.yorune.data.local.MiniPlayerFlowStyle
 import com.zykrave.yorune.playback.PlaybackUiState
 import com.zykrave.yorune.ui.common.MediaArtworkBox
 import com.zykrave.yorune.ui.theme.CreamInkMotion
@@ -94,7 +97,8 @@ fun MiniPlayerBar(
     contentAlphaProvider: () -> Float = { contentAlpha },
     clickableEnabled: Boolean = true,
     drawCardChrome: Boolean = true,
-    isVisible: Boolean = true
+    isVisible: Boolean = true,
+    flowStyle: MiniPlayerFlowStyle = MiniPlayerFlowStyle.LIQUID_WAVE
 ) {
     val track = playbackState.currentTrack ?: return
     val extras = LocalYoruneExtras.current
@@ -173,6 +177,7 @@ fun MiniPlayerBar(
             isPlaying = playbackState.isPlaying,
             isVisible = isVisible,
             liquidFillEnabled = liquidFillEnabled,
+            flowStyle = flowStyle,
             reducedMotion = reducedMotion,
             accent = accent,
             liquidAlpha = liquidAlpha
@@ -333,6 +338,7 @@ private fun MiniPlayerLiquidBackdrop(
     isPlaying: Boolean,
     isVisible: Boolean,
     liquidFillEnabled: Boolean,
+    flowStyle: MiniPlayerFlowStyle,
     reducedMotion: Boolean,
     accent: Color,
     liquidAlpha: Float
@@ -365,11 +371,25 @@ private fun MiniPlayerLiquidBackdrop(
             .fillMaxSize()
             .drawWithCache {
                 val wavePath = Path()
+                val wavePath2 = Path()
                 val ampPx = 4.dp.toPx()
                 val strokePx = 3.dp.toPx()
                 val lineOffsetPx = 2.dp.toPx()
                 val liquidColor = accent.copy(alpha = liquidAlpha)
+                val secondaryLiquidColor = accent.copy(alpha = liquidAlpha * 0.58f)
+                val barColor = accent.copy(alpha = liquidAlpha * 1.9f)
+                val glowStartColor = accent.copy(alpha = liquidAlpha * 0.35f)
+                val glowEndColor = accent.copy(alpha = liquidAlpha * 1.15f)
+                val glowPeakColor = accent.copy(alpha = (liquidAlpha * 2.4f).coerceAtMost(0.40f))
+                val baseGlowColors = listOf(glowStartColor, glowEndColor)
+                val edgeGlowColors = listOf(Color.Transparent, glowPeakColor, Color.Transparent)
                 val steps = 16
+                val tideSteps = 28
+                val barWidthPx = 3.dp.toPx()
+                val barGapPx = 4.dp.toPx()
+                val barCorner = CornerRadius(barWidthPx / 2f, barWidthPx / 2f)
+                val edgeGlowW = 14.dp.toPx()
+                val edgeGlowTail = 4.dp.toPx()
 
                 onDrawBehind {
                     val fraction = if (durationMs > 0L) {
@@ -380,20 +400,119 @@ private fun MiniPlayerLiquidBackdrop(
                     val fillWidth = (size.width * fraction).coerceIn(0f, size.width)
                     if (liquidFillEnabled && fillWidth > 2f) {
                         val phase = wavePhaseState?.value
-                        if (phase == null) {
-                            drawRect(color = liquidColor, size = Size(fillWidth, size.height))
-                        } else {
-                            wavePath.rewind()
-                            wavePath.moveTo(0f, 0f)
-                            wavePath.lineTo(fillWidth, 0f)
-                            for (i in 0..steps) {
-                                val y = size.height * (i.toFloat() / steps)
-                                val xOffset = sin(phase + i * 0.65f) * ampPx
-                                wavePath.lineTo((fillWidth + xOffset).coerceIn(0f, size.width), y)
+                        when (flowStyle) {
+                            MiniPlayerFlowStyle.LIQUID_WAVE -> {
+                                if (phase == null) {
+                                    drawRect(color = liquidColor, size = Size(fillWidth, size.height))
+                                } else {
+                                    wavePath.rewind()
+                                    wavePath.moveTo(0f, 0f)
+                                    wavePath.lineTo(fillWidth, 0f)
+                                    for (i in 0..steps) {
+                                        val y = size.height * (i.toFloat() / steps)
+                                        val xOffset = sin(phase + i * 0.65f) * ampPx
+                                        wavePath.lineTo((fillWidth + xOffset).coerceIn(0f, size.width), y)
+                                    }
+                                    wavePath.lineTo(0f, size.height)
+                                    wavePath.close()
+                                    drawPath(path = wavePath, color = liquidColor)
+                                }
                             }
-                            wavePath.lineTo(0f, size.height)
-                            wavePath.close()
-                            drawPath(path = wavePath, color = liquidColor)
+
+                            MiniPlayerFlowStyle.DUAL_LAYER_TIDE -> {
+                                if (phase == null) {
+                                    drawRect(color = liquidColor, size = Size(fillWidth, size.height))
+                                } else {
+                                    val baseH1 = size.height * 0.56f
+                                    val baseH2 = size.height * 0.44f
+                                    val hAmp = 5.dp.toPx()
+
+                                    // Use integer phase multipliers (+1f, -1f) so 2π->0 wrap is completely seamless
+                                    wavePath.rewind()
+                                    wavePath.moveTo(0f, size.height)
+                                    var prevX1 = 0f
+                                    var prevY1 = (baseH1 + sin(phase) * hAmp).coerceIn(0f, size.height)
+                                    wavePath.lineTo(prevX1, prevY1)
+                                    for (i in 1..tideSteps) {
+                                        val x = fillWidth * (i.toFloat() / tideSteps)
+                                        val y = (baseH1 + sin(phase + i * 0.32f) * hAmp).coerceIn(0f, size.height)
+                                        wavePath.quadraticTo(prevX1, prevY1, (prevX1 + x) * 0.5f, (prevY1 + y) * 0.5f)
+                                        prevX1 = x
+                                        prevY1 = y
+                                    }
+                                    wavePath.lineTo(fillWidth, prevY1)
+                                    wavePath.lineTo(fillWidth, size.height)
+                                    wavePath.close()
+                                    drawPath(path = wavePath, color = secondaryLiquidColor)
+
+                                    wavePath2.rewind()
+                                    wavePath2.moveTo(0f, size.height)
+                                    var prevX2 = 0f
+                                    var prevY2 = (baseH2 + sin(-phase + 1.2f) * (hAmp * 0.85f)).coerceIn(0f, size.height)
+                                    wavePath2.lineTo(prevX2, prevY2)
+                                    for (i in 1..tideSteps) {
+                                        val x = fillWidth * (i.toFloat() / tideSteps)
+                                        val y = (baseH2 + sin(-phase + i * 0.42f + 1.2f) * (hAmp * 0.85f)).coerceIn(0f, size.height)
+                                        wavePath2.quadraticTo(prevX2, prevY2, (prevX2 + x) * 0.5f, (prevY2 + y) * 0.5f)
+                                        prevX2 = x
+                                        prevY2 = y
+                                    }
+                                    wavePath2.lineTo(fillWidth, prevY2)
+                                    wavePath2.lineTo(fillWidth, size.height)
+                                    wavePath2.close()
+                                    drawPath(path = wavePath2, color = liquidColor)
+                                }
+                            }
+
+                            MiniPlayerFlowStyle.BOTTOM_RHYTHM_BARS -> {
+                                val pitch = barWidthPx + barGapPx
+                                val barCount = (size.width / pitch).toInt().coerceAtLeast(1)
+                                val maxBarH = size.height * 0.42f
+                                val baseBarH = 4.dp.toPx()
+                                val barBottom = size.height - strokePx
+                                for (i in 0 until barCount) {
+                                    val x = i * pitch + barGapPx * 0.5f
+                                    if (x > fillWidth) break
+                                    val barH = if (phase == null) {
+                                        baseBarH
+                                    } else {
+                                        val pulse = (sin(phase * 2f + i * 0.75f) + 1f) * 0.5f
+                                        val harmonic = (sin(phase + i * 1.3f) + 1f) * 0.5f
+                                        baseBarH + (maxBarH - baseBarH) * (pulse * 0.65f + harmonic * 0.35f)
+                                    }
+                                    drawRoundRect(
+                                        color = barColor,
+                                        topLeft = Offset(x, (barBottom - barH).coerceAtLeast(0f)),
+                                        size = Size(barWidthPx, barH),
+                                        cornerRadius = barCorner
+                                    )
+                                }
+                            }
+
+                            MiniPlayerFlowStyle.GLOWING_EDGE -> {
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = baseGlowColors,
+                                        startX = 0f,
+                                        endX = fillWidth
+                                    ),
+                                    size = Size(fillWidth, size.height)
+                                )
+                                val glowStart = (fillWidth - edgeGlowW).coerceAtLeast(0f)
+                                val glowEnd = (fillWidth + edgeGlowTail).coerceAtMost(size.width)
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = edgeGlowColors,
+                                        startX = glowStart,
+                                        endX = glowEnd
+                                    ),
+                                    topLeft = Offset(glowStart, 0f),
+                                    size = Size(
+                                        width = (glowEnd - glowStart).coerceAtLeast(0f),
+                                        height = size.height
+                                    )
+                                )
+                            }
                         }
                     }
                     drawLine(

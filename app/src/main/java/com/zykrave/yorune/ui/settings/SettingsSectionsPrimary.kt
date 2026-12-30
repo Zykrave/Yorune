@@ -33,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +76,8 @@ import com.zykrave.yorune.data.local.YoruneSettings
 import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.EqualizerState
 import com.zykrave.yorune.playback.PlaybackUiState
+import com.zykrave.yorune.ui.common.EqualizerResponseCurveAndFaders
+import com.zykrave.yorune.ui.common.EqualizerToneCards
 import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.theme.AccentOnLight
 import com.zykrave.yorune.ui.theme.AccentPreset
@@ -838,6 +839,13 @@ fun NavigationSubScreen(
                     checked = settings.miniPlayerLiquidFill,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(miniPlayerLiquidFill = v) } }
                 )
+                SettingsChoiceChipsRow(
+                    title = "Mini-Player Flow Style",
+                    options = com.zykrave.yorune.data.local.MiniPlayerFlowStyle.entries,
+                    selected = settings.miniPlayerFlowStyle,
+                    labelProvider = { it.label },
+                    onSelect = { style -> viewModel.updateSettings { it.copy(miniPlayerFlowStyle = style) } }
+                )
             }
         }
 
@@ -1142,6 +1150,14 @@ fun MusicPlaybackSubScreen(
                     labelProvider = { it.label },
                     onSelect = { lay -> viewModel.updateSettings { it.copy(playerLayout = lay) } }
                 )
+                SettingsDivider()
+                SettingsChoiceChipsRow(
+                    title = "Progress Bar Style",
+                    options = com.zykrave.yorune.data.local.ProgressBarStyle.entries,
+                    selected = settings.progressBarStyle,
+                    labelProvider = { it.label },
+                    onSelect = { style -> viewModel.updateSettings { it.copy(progressBarStyle = style) } }
+                )
             }
         }
 
@@ -1170,7 +1186,6 @@ fun EqualizerAudioSubScreen(
     bottomPadding: PaddingValues
 ) {
     val extras = LocalYoruneExtras.current
-    val colors = LocalYoruneColors.current
     var outputRefreshKey by remember { mutableIntStateOf(0) }
     val audioOutputs = remember(outputRefreshKey, playbackState.activeAudioOutput) {
         viewModel.playback.getAvailableAudioOutputs()
@@ -1214,43 +1229,10 @@ fun EqualizerAudioSubScreen(
                     }
                 )
                 SettingsDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = "Frequency Bands",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.onSurface
-                    )
-                    eqState.bandFrequenciesHz.forEachIndexed { idx, freq ->
-                        val level = eqState.bandLevelsDb.getOrElse(idx) { 0f }
-                        val freqLabel = if (freq >= 1000) "${freq / 1000}kHz" else "${freq}Hz"
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = freqLabel,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurface,
-                                modifier = Modifier.width(52.dp)
-                            )
-                            Slider(
-                                value = level,
-                                enabled = eqState.isSupported && eqState.enabled,
-                                onValueChange = { viewModel.equalizer.setBandLevel(idx, it) },
-                                valueRange = eqState.minDb..eqState.maxDb,
-                                colors = yoruneSliderColors(),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "%+.1f".format(level),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.mutedText,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(44.dp)
-                            )
-                        }
-                    }
-                }
+                EqualizerResponseCurveAndFaders(
+                    eqState = eqState,
+                    onBandLevelChange = { idx, level -> viewModel.equalizer.setBandLevel(idx, level) }
+                )
             }
         }
 
@@ -1259,26 +1241,11 @@ fun EqualizerAudioSubScreen(
                 title = "Tone & Loudness",
                 highlighted = highlighted == "eq_tone"
             ) {
-                if (eqState.bassSupported) {
-                    SettingsSliderRow(
-                        title = "Bass Boost",
-                        valueLabel = "${(eqState.bassBoostStrength / 10)}%",
-                        value = eqState.bassBoostStrength.toFloat(),
-                        valueRange = 0f..1000f,
-                        enabled = eqState.enabled,
-                        onValueChange = { viewModel.equalizer.setBassBoost(it.roundToInt()) }
-                    )
-                }
-                if (eqState.trebleSupported) {
-                    SettingsSliderRow(
-                        title = "Treble Boost",
-                        valueLabel = "%+.1f dB".format(eqState.trebleBoostDb),
-                        value = eqState.trebleBoostDb,
-                        valueRange = -6f..6f,
-                        enabled = eqState.enabled,
-                        onValueChange = { viewModel.equalizer.setTrebleBoost(it) }
-                    )
-                }
+                EqualizerToneCards(
+                    eqState = eqState,
+                    onBassBoostChange = { viewModel.equalizer.setBassBoost(it) },
+                    onTrebleBoostChange = { viewModel.equalizer.setTrebleBoost(it) }
+                )
                 SettingsSwitchRow(
                     title = "Volume Normalization",
                     subtitle = "Balances quieter and louder tracks via LoudnessEnhancer",

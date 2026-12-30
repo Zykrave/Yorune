@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -99,7 +100,17 @@ class YoruneMediaSessionService : MediaSessionService() {
 
         val artLoader = YoruneMediaBitmapLoader(this)
         bitmapLoader = artLoader
-        mediaSession = MediaSession.Builder(this, player)
+        // Always jump straight to previous track (matching in-app skipPrevious), bypassing ExoPlayer's 3s restart rule.
+        val sessionPlayer = object : ForwardingPlayer(player) {
+            override fun seekToPrevious() {
+                if (hasPreviousMediaItem()) {
+                    seekToPreviousMediaItem()
+                } else {
+                    seekTo(0L)
+                }
+            }
+        }
+        mediaSession = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(openAppIntent)
             .setBitmapLoader(artLoader)
             .build()

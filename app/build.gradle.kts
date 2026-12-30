@@ -27,8 +27,8 @@ android {
     applicationId = "com.zykrave.yorune"
     minSdk = 29
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.3.5"
+    versionCode = 6
+    versionName = "1.4.0"
 
     buildConfigField("String", "GITHUB_OWNER", "\"Zykrave\"")
     buildConfigField("String", "GITHUB_REPO", "\"Yorune\"")
@@ -75,8 +75,8 @@ android {
     }
     release {
       isCrunchPngs = true
-      isMinifyEnabled = false
-      isShrinkResources = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       if (hasReleaseSigning) {
         signingConfig = signingConfigs.getByName("release")
@@ -169,6 +169,12 @@ abstract class RenameApkFilesTask : DefaultTask() {
 
   @TaskAction
   fun taskAction() {
+    val targetDir = outFolder.get().asFile
+    if (targetDir.isDirectory) {
+      targetDir.listFiles { file ->
+        file.isFile && file.extension.equals("apk", ignoreCase = true)
+      }?.forEach { it.delete() }
+    }
     transformationRequest.get().submit(this) { builtArtifact ->
       val abi =
         builtArtifact.filters
