@@ -2,6 +2,7 @@ package com.zykrave.yorune.ui.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +32,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -153,8 +155,6 @@ fun SettingsHubRow(
     badgeLabel: String? = null
 ) {
     val colors = LocalYoruneColors.current
-    val extras = LocalYoruneExtras.current
-    val cs = MaterialTheme.colorScheme
     val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
@@ -186,20 +186,7 @@ fun SettingsHubRow(
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (badgeLabel != null) {
-                    Surface(
-                        color = cs.primaryContainer,
-                        contentColor = cs.primary,
-                        shape = RoundedCornerShape(extras.smallRadius)
-                    ) {
-                        Text(
-                            text = badgeLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = cs.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
+                    CreamInkNewBadge(label = badgeLabel)
                 }
             }
             Spacer(modifier = Modifier.height(4.dp))
@@ -381,6 +368,29 @@ fun SettingsDivider(modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun CreamInkNewBadge(
+    modifier: Modifier = Modifier,
+    label: String = "New"
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        shape = CircleShape,
+        color = accent.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.32f)),
+        modifier = modifier
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = accent,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
 fun SettingsSwitchRow(
     title: String,
     subtitle: String,
@@ -388,7 +398,8 @@ fun SettingsSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    switchTestTag: String? = null
+    switchTestTag: String? = null,
+    isNew: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -413,13 +424,22 @@ fun SettingsSwitchRow(
                 .padding(end = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) colors.onSurface else colors.mutedText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (enabled) colors.onSurface else colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isNew) {
+                    CreamInkNewBadge()
+                }
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,

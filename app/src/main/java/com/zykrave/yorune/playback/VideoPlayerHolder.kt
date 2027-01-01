@@ -15,10 +15,19 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import com.zykrave.yorune.YoruneApplication
+import com.zykrave.yorune.data.local.YorunePreferencesRepository
 import com.zykrave.yorune.ui.video.shouldStartWithVlc
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
 enum class VideoEngine {
@@ -33,11 +42,17 @@ enum class VideoEngine {
  */
 @OptIn(UnstableApi::class)
 class VideoPlayerHolder(
-    private val appContext: Context
+    private val appContext: Context,
+    private val preferences: YorunePreferencesRepository? =
+        (appContext.applicationContext as? YoruneApplication)?.preferences
 ) {
     private var _player: ExoPlayer? = null
     private var _vlcController: LibVlcVideoController? = null
     private var boundSurfaceRef: WeakReference<SurfaceView>? = null
+    private val holderScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var noisyPrefJob: Job? = null
+    @Volatile
+    private var pauseOnHeadphoneDisconnect: Boolean = true
 
     private val _engine = MutableStateFlow(VideoEngine.EXO)
     val engine: StateFlow<VideoEngine> = _engine.asStateFlow()
@@ -286,6 +301,8 @@ class VideoPlayerHolder(
      * or when the owning ViewModel is cleared.
      */
     fun releaseSession() {
+        noisyPrefJob?.cancel()
+        noisyPrefJob = null
         releaseExoPlayerOnly()
         releaseVlcControllerOnly()
         _engine.value = VideoEngine.EXO
@@ -366,11 +383,26 @@ class VideoPlayerHolder(
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
 
+        startObservingNoisyPreference()
         return ExoPlayer.Builder(appContext, renderersFactory)
             .setLoadControl(loadControl)
             .setAudioAttributes(audioAttrs, true)
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(pauseOnHeadphoneDisconnect)
             .build()
+    }
+
+    private fun startObservingNoisyPreference() {
+        val prefs = preferences ?: return
+        if (noisyPrefJob?.isActive == true) return
+        noisyPrefJob = holderScope.launch {
+            prefs.settingsFlow
+                .map { it.pauseOnHeadphoneDisconnect }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    pauseOnHeadphoneDisconnect = enabled
+                    _player?.setHandleAudioBecomingNoisy(enabled)
+                }
+        }
     }
 
     companion object {

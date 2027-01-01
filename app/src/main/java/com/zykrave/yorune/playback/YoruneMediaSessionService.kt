@@ -130,6 +130,15 @@ class YoruneMediaSessionService : MediaSessionService() {
                     }
                 }
         }
+
+        serviceScope.launch {
+            app?.preferences?.settingsFlow
+                ?.map { it.pauseOnHeadphoneDisconnect }
+                ?.distinctUntilChanged()
+                ?.collect { enabled ->
+                    exoPlayer?.setHandleAudioBecomingNoisy(enabled)
+                }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession

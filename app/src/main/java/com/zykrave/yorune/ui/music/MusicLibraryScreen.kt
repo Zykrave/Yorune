@@ -14,6 +14,7 @@ import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -60,7 +61,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -87,16 +87,18 @@ import com.zykrave.yorune.data.local.AlbumSummary
 import com.zykrave.yorune.data.local.ArtistSummary
 import com.zykrave.yorune.data.local.AudioTrackEntity
 import com.zykrave.yorune.data.local.SongViewStyle
+import com.zykrave.yorune.ui.common.CreamInkAudioQualityBadge
 import com.zykrave.yorune.ui.common.CreamInkEmptyState
 import com.zykrave.yorune.ui.common.MediaArtworkBox
+import com.zykrave.yorune.ui.common.formatAudioSpecsLabel
 import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.common.formatFileSize
+import com.zykrave.yorune.ui.common.isHdAudioTrack
 import com.zykrave.yorune.ui.navigation.BindNavBarToLazyGrid
 import com.zykrave.yorune.ui.navigation.BindNavBarToLazyList
 import com.zykrave.yorune.ui.navigation.LocalNavBarVisibility
 import com.zykrave.yorune.ui.navigation.ShowNavBarWhenModalCloses
 import com.zykrave.yorune.ui.theme.CreamInkAccentDot
-import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
 import com.zykrave.yorune.ui.theme.CreamInkBackIconPlate
 import com.zykrave.yorune.ui.theme.CreamInkBaselineActionRow
 import com.zykrave.yorune.ui.theme.CreamInkBrushStroke
@@ -112,8 +114,11 @@ import com.zykrave.yorune.ui.theme.CreamInkMotion
 import com.zykrave.yorune.ui.theme.CreamInkPlainIconButton
 import com.zykrave.yorune.ui.theme.CreamInkPlayIconPlate
 import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonItem
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedIconBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedIconItem
 import com.zykrave.yorune.ui.theme.CreamInkTextField
-import com.zykrave.yorune.ui.theme.CreamInkTopBarSearchAndSettingsActions
 import com.zykrave.yorune.ui.theme.CreamInkVerticalEdgeLabel
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
@@ -134,8 +139,6 @@ import com.zykrave.yorune.ui.theme.yoruneErrorButtonColors
 import com.zykrave.yorune.ui.theme.yoruneFilterChipBorder
 import com.zykrave.yorune.ui.theme.yoruneFilterChipColors
 import com.zykrave.yorune.ui.theme.yoruneListItemColors
-import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
-import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.viewmodel.YoruneViewModel
 import kotlinx.coroutines.Dispatchers
@@ -466,6 +469,10 @@ fun MusicLibraryScreen(
                             listState = subListState,
                             entranceListKey = genreName?.let { "music_genre_$it" } ?: "music_folder_${folderPath.orEmpty()}",
                             edgeFade = true,
+                            showAudioSpecs = settings.showAudioSpecs,
+                            showHdAudioBadge = settings.showHdAudioBadge,
+                            showTrackDuration = settings.showTrackDuration,
+                            showPlayCount = settings.showPlayCount,
                             followPlayingSong = settings.followPlayingSong,
                             followListKey = genreName?.let { "follow_genre_$it" } ?: "follow_folder_${folderPath.orEmpty()}",
                             userBusyPaused = selectedUris.isNotEmpty() || contextTrack != null
@@ -671,6 +678,33 @@ fun MusicLibraryScreen(
                                 onPickSafFolder = onPickSafFolder,
                                 openingKey = "wheel_${activeCategory.name}"
                             )
+                            SongViewStyle.ARC_TIMELINE -> SongArcTimelineContent(
+                                tracks = list,
+                                playingUri = playbackState.currentTrack?.uri,
+                                isPlaying = playbackState.isPlaying,
+                                selectedUris = selectedUris,
+                                onTrackClick = { idx ->
+                                    triggerHaptic()
+                                    viewModel.playback.playTrackList(list, idx)
+                                },
+                                onTogglePlayPause = {
+                                    triggerHaptic()
+                                    viewModel.playback.togglePlayPause()
+                                },
+                                onToggleSelect = { uri -> if (uri in selectedUris) selectedUris.remove(uri) else selectedUris.add(uri) },
+                                onMenuClick = { contextTrack = it },
+                                bottomPadding = bottomPadding,
+                                topPadding = expandedContentTopPadding,
+                                listState = songsListState,
+                                onPickSafFolder = onPickSafFolder,
+                                showAudioSpecs = settings.showAudioSpecs,
+                                showHdAudioBadge = settings.showHdAudioBadge,
+                                showTrackDuration = settings.showTrackDuration,
+                                showPlayCount = settings.showPlayCount,
+                                followPlayingSong = settings.followPlayingSong,
+                                followListKey = songFollowKey,
+                                userBusyPaused = isFollowPaused
+                            )
                             SongViewStyle.LIST -> TrackListContent(
                                 tracks = list,
                                 playingUri = playbackState.currentTrack?.uri,
@@ -690,6 +724,10 @@ fun MusicLibraryScreen(
                                 listState = songsListState,
                                 entranceListKey = songEntranceKey,
                                 edgeFade = true,
+                                showAudioSpecs = settings.showAudioSpecs,
+                                showHdAudioBadge = settings.showHdAudioBadge,
+                                showTrackDuration = settings.showTrackDuration,
+                                showPlayCount = settings.showPlayCount,
                                 followPlayingSong = settings.followPlayingSong,
                                 followListKey = songFollowKey,
                                 userBusyPaused = isFollowPaused
@@ -940,46 +978,67 @@ fun MusicLibraryScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = {
-                        val chosen = allTracks.filter { it.uri in selectedUris }
-                        chosen.forEach { viewModel.playback.addToQueue(it) }
-                        viewModel.showToast("Added ${chosen.size} tracks to queue")
-                        selectedUris.clear()
-                    }) {
-                        Icon(YoruneIcons.QueueMusic, contentDescription = "Add to queue", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
-                    IconButton(onClick = {
-                        addToPlaylistTargets = allTracks.filter { it.uri in selectedUris }
-                    }) {
-                        Icon(YoruneIcons.PlaylistAdd, contentDescription = "Add to playlist", tint = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
+                    CreamInkSegmentedIconBar(
+                        items = listOf(
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.QueueMusic,
+                                contentDescription = "Add to queue",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                onClick = {
+                                    val chosen = allTracks.filter { it.uri in selectedUris }
+                                    chosen.forEach { viewModel.playback.addToQueue(it) }
+                                    viewModel.showToast("Added ${chosen.size} tracks to queue")
+                                    selectedUris.clear()
+                                }
+                            ),
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.PlaylistAdd,
+                                contentDescription = "Add to playlist",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                onClick = {
+                                    addToPlaylistTargets = allTracks.filter { it.uri in selectedUris }
+                                }
+                            )
+                        ),
+                        containerColorOverride = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                        borderOverride = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
+                    )
                 }
             } else {
                 CreamInkCollapsingTopBar(
                     title = "Music",
                     collapseFraction = activeCollapseFraction,
                     actions = {
-                        CreamInkPlainIconButton(
-                            icon = YoruneIcons.Refresh,
-                            contentDescription = "Rescan library",
-                            onClick = { viewModel.scanLibrary() },
-                            tint = colors.onBackground,
-                            motion = YoruneIconMotion.SPIN,
-                            continuousSpin = scanStatus.isScanning
-                        )
-                        CreamInkPlainIconButton(
-                            icon = songViewStyleIcon(songViewStyle),
-                            contentDescription = "Song view style",
-                            onClick = { showViewStyleSheet = true },
-                            tint = colors.onBackground,
-                            motion = YoruneIconMotion.FLIP
-                        )
-                        CreamInkTopBarSearchAndSettingsActions(
-                            onOpenSearch = onOpenSearch,
-                            onOpenSettings = onOpenSettings,
-                            searchContentDescription = "Search music",
-                            searchTestTag = "music_search_button",
-                            settingsTestTag = "music_settings_button"
+                        CreamInkSegmentedIconBar(
+                            items = listOf(
+                                CreamInkSegmentedIconItem(
+                                    icon = YoruneIcons.Refresh,
+                                    contentDescription = "Rescan library",
+                                    onClick = { viewModel.scanLibrary() },
+                                    motion = YoruneIconMotion.SPIN,
+                                    continuousSpin = scanStatus.isScanning
+                                ),
+                                CreamInkSegmentedIconItem(
+                                    icon = songViewStyleIcon(songViewStyle),
+                                    contentDescription = "Song view style",
+                                    onClick = { showViewStyleSheet = true },
+                                    motion = YoruneIconMotion.FLIP
+                                ),
+                                CreamInkSegmentedIconItem(
+                                    icon = YoruneIcons.Search,
+                                    contentDescription = "Search music",
+                                    onClick = onOpenSearch,
+                                    motion = YoruneIconMotion.TILT,
+                                    testTag = "music_search_button"
+                                ),
+                                CreamInkSegmentedIconItem(
+                                    icon = YoruneIcons.Settings,
+                                    contentDescription = "Settings",
+                                    onClick = onOpenSettings,
+                                    motion = YoruneIconMotion.GEAR,
+                                    testTag = "music_settings_button"
+                                )
+                            )
                         )
                     },
                     pinnedSubContent = {
@@ -1351,6 +1410,7 @@ private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphic
     SongViewStyle.COVER_FLOW -> YoruneIcons.ViewCarousel
     SongViewStyle.STACKED_DECK -> YoruneIcons.Layers
     SongViewStyle.WHEEL -> YoruneIcons.GraphicEq
+    SongViewStyle.ARC_TIMELINE -> YoruneIcons.History
 }
 
 @Composable
@@ -1465,7 +1525,11 @@ private fun TrackListContent(
     edgeFade: Boolean = false,
     followPlayingSong: Boolean = false,
     followListKey: Any = entranceListKey,
-    userBusyPaused: Boolean = false
+    userBusyPaused: Boolean = false,
+    showAudioSpecs: Boolean = false,
+    showHdAudioBadge: Boolean = false,
+    showTrackDuration: Boolean = true,
+    showPlayCount: Boolean = false
 ) {
     val colors = LocalYoruneColors.current
     val extras = LocalYoruneExtras.current
@@ -1584,13 +1648,48 @@ private fun TrackListContent(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                    val subtitleText = remember(track.artist, track.durationMs, track.playCount, showTrackDuration, showPlayCount) {
+                        buildList {
+                            if (track.artist.isNotBlank()) add(track.artist)
+                            if (showTrackDuration) add(formatDuration(track.durationMs))
+                            if (showPlayCount && track.playCount > 0) {
+                                add(if (track.playCount == 1) "1 play" else "${track.playCount} plays")
+                            }
+                        }.joinToString(" · ")
+                    }
                     Text(
-                        text = "${track.artist} · ${formatDuration(track.durationMs)}",
+                        text = subtitleText,
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.mutedText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val specsLabel = remember(track.mimeType, track.displayName, track.bitrateKbps, showAudioSpecs) {
+                        if (showAudioSpecs) formatAudioSpecsLabel(track) else null
+                    }
+                    val showHdBadge = remember(track.mimeType, track.displayName, track.bitrateKbps, showHdAudioBadge) {
+                        showHdAudioBadge && isHdAudioTrack(track)
+                    }
+                    if (showHdBadge || specsLabel != null) {
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (showHdBadge) {
+                                CreamInkAudioQualityBadge(label = "HQ")
+                            }
+                            if (specsLabel != null) {
+                                Text(
+                                    text = specsLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.mutedText.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
                 }
                 IconButton(onClick = { onFavoriteClick(track) }, modifier = Modifier.size(48.dp)) {
                     YoruneFavoriteIcon(
@@ -1748,33 +1847,22 @@ private fun AlbumDetailView(
         }
 
         item(key = "album_actions", contentType = "detail_actions") {
-            CreamInkAdaptiveButtonRow(
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                primaryButton = {
-                    Button(
-                        onClick = onPlayAll,
-                        shape = RoundedCornerShape(999.dp),
-                        colors = yoruneButtonColors(),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(YoruneIcons.PlaySolid, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        CreamInkButtonLabel("Play All")
-                    }
-                },
-                secondaryButton = {
-                    OutlinedButton(
-                        onClick = onShuffle,
-                        shape = RoundedCornerShape(999.dp),
-                        colors = yoruneOutlinedButtonColors(),
-                        border = yoruneOutlinedButtonBorder(),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(YoruneIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        CreamInkButtonLabel("Shuffle")
-                    }
-                }
+            CreamInkSegmentedButtonBar(
+                items = listOf(
+                    CreamInkSegmentedButtonItem(
+                        label = "Play All",
+                        icon = YoruneIcons.PlaySolid,
+                        isPrimary = true,
+                        onClick = onPlayAll
+                    ),
+                    CreamInkSegmentedButtonItem(
+                        label = "Shuffle",
+                        icon = YoruneIcons.Shuffle,
+                        isPrimary = false,
+                        onClick = onShuffle
+                    )
+                ),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
             )
         }
 
@@ -1979,32 +2067,21 @@ private fun ArtistDetailView(
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
-                CreamInkAdaptiveButtonRow(
-                    primaryButton = {
-                        Button(
-                            onClick = onPlayAll,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneButtonColors(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(YoruneIcons.PlaySolid, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CreamInkButtonLabel("Play All")
-                        }
-                    },
-                    secondaryButton = {
-                        OutlinedButton(
-                            onClick = onShuffle,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneOutlinedButtonColors(),
-                            border = yoruneOutlinedButtonBorder(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(YoruneIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CreamInkButtonLabel("Shuffle")
-                        }
-                    }
+                CreamInkSegmentedButtonBar(
+                    items = listOf(
+                        CreamInkSegmentedButtonItem(
+                            label = "Play All",
+                            icon = YoruneIcons.PlaySolid,
+                            isPrimary = true,
+                            onClick = onPlayAll
+                        ),
+                        CreamInkSegmentedButtonItem(
+                            label = "Shuffle",
+                            icon = YoruneIcons.Shuffle,
+                            isPrimary = false,
+                            onClick = onShuffle
+                        )
+                    )
                 )
             }
         }

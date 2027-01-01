@@ -203,6 +203,7 @@ fun YoruneShell(
 ) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val isSettingsLoaded by viewModel.isSettingsLoaded.collectAsStateWithLifecycle()
     val perfTier by viewModel.performanceTier.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
@@ -211,6 +212,33 @@ fun YoruneShell(
 
     var hasMediaPerm by remember { mutableStateOf(hasGrantedMediaPermission(context)) }
     var selectedTabName by rememberSaveable { mutableStateOf(NavTab.HOME.name) }
+    var hasAppliedStartTab by rememberSaveable { mutableStateOf(false) }
+
+    // Apply saved start tab once after initial preferences load (never on rotation or return).
+    LaunchedEffect(isSettingsLoaded) {
+        if (!hasAppliedStartTab && isSettingsLoaded) {
+            if (pendingOpenTab == null) {
+                val initialVisible = settings.orderedNavTabs
+                val target = if (settings.startTab in initialVisible) {
+                    settings.startTab
+                } else {
+                    initialVisible.firstOrNull() ?: NavTab.HOME
+                }
+                selectedTabName = target.name
+            }
+            hasAppliedStartTab = true
+        }
+    }
+
+    // Hold a plain background frame until startTab has been applied once so Home never flashes.
+    if (!hasAppliedStartTab && pendingOpenTab == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        )
+        return
+    }
 
     // Full-screen overlay destinations
     var showSettings by rememberSaveable { mutableStateOf(false) }

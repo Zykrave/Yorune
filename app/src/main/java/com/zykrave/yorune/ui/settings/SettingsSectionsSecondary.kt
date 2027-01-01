@@ -55,8 +55,9 @@ import com.zykrave.yorune.data.media.ScanStatus
 import com.zykrave.yorune.domain.EffectivePerformanceTier
 import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.common.formatFileSize
-import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonItem
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIcons
@@ -561,32 +562,22 @@ fun BackupRestoreSubScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.mutedText
                 )
-                CreamInkAdaptiveButtonRow(
-                    primaryButton = {
-                        Button(
+                CreamInkSegmentedButtonBar(
+                    items = listOf(
+                        CreamInkSegmentedButtonItem(
+                            label = "Create Backup",
+                            isPrimary = true,
                             onClick = onOpenCreateBackup,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneButtonColors(),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("backup_create_btn")
-                        ) {
-                            CreamInkButtonLabel("Create Backup")
-                        }
-                    },
-                    secondaryButton = {
-                        OutlinedButton(
+                            testTag = "backup_create_btn"
+                        ),
+                        CreamInkSegmentedButtonItem(
+                            label = "Restore Backup",
+                            isPrimary = false,
                             onClick = onOpenRestoreBackup,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneOutlinedButtonColors(),
-                            border = yoruneOutlinedButtonBorder(),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("backup_restore_btn")
-                        ) {
-                            CreamInkButtonLabel("Restore Backup")
-                        }
-                    }
+                            testTag = "backup_restore_btn"
+                        )
+                    ),
+                    onCard = true
                 )
             }
         }

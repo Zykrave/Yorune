@@ -82,6 +82,8 @@ import com.zykrave.yorune.ui.common.formatDuration
 import com.zykrave.yorune.ui.theme.AccentOnLight
 import com.zykrave.yorune.ui.theme.AccentPreset
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonItem
 import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.CreamLightInk
 import com.zykrave.yorune.ui.theme.FontChoice
@@ -120,7 +122,8 @@ fun AppearanceSubScreen(
     onAnchorConsumed: () -> Unit,
     onRequestResetAppearance: () -> Unit,
     onBack: () -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    unseenHighlightIds: Set<String> = emptySet()
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -467,6 +470,35 @@ fun AppearanceSubScreen(
                     checked = settings.followPlayingSong,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(followPlayingSong = v) } }
                 )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Show track duration in lists",
+                    subtitle = "Display song length alongside the artist name",
+                    checked = settings.showTrackDuration,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(showTrackDuration = v) } },
+                    isNew = "show_track_duration" in unseenHighlightIds
+                )
+                SettingsSwitchRow(
+                    title = "Show audio specs in track lists",
+                    subtitle = "Show format and bitrate (e.g., FLAC • 1024 kbps)",
+                    checked = settings.showAudioSpecs,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(showAudioSpecs = v) } },
+                    isNew = "show_audio_specs" in unseenHighlightIds
+                )
+                SettingsSwitchRow(
+                    title = "Show HD audio badge",
+                    subtitle = "Show HQ badge on lossless or 320+ kbps tracks",
+                    checked = settings.showHdAudioBadge,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(showHdAudioBadge = v) } },
+                    isNew = "show_hd_audio_badge" in unseenHighlightIds
+                )
+                SettingsSwitchRow(
+                    title = "Show play count in song items",
+                    subtitle = "Show how many times each played song has been heard",
+                    checked = settings.showPlayCount,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(showPlayCount = v) } },
+                    isNew = "show_play_count" in unseenHighlightIds
+                )
             }
         }
 
@@ -805,7 +837,8 @@ fun NavigationSubScreen(
     onAnchorConsumed: () -> Unit,
     onRequestReset: () -> Unit,
     onBack: () -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    unseenHighlightIds: Set<String> = emptySet()
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -855,6 +888,43 @@ fun NavigationSubScreen(
                 subtitle = "Behavior and order of the four main tabs",
                 highlighted = highlighted == "bottom_bar"
             ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Start tab",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onSurface
+                        )
+                        if ("start_tab" in unseenHighlightIds) {
+                            CreamInkNewBadge()
+                        }
+                    }
+                    Text(
+                        text = "Choose which tab opens when Yorune launches",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mutedText
+                    )
+                    CreamInkSegmentedButtonBar(
+                        items = NavTab.entries.map { tab ->
+                            CreamInkSegmentedButtonItem(
+                                label = tab.label,
+                                isPrimary = settings.startTab == tab,
+                                onClick = { viewModel.updateSettings { it.copy(startTab = tab) } },
+                                testTag = "settings_start_tab_${tab.name.lowercase()}"
+                            )
+                        },
+                        outerRadius = 20.dp,
+                        innerRadius = 6.dp,
+                        horizontalSpacing = 2.dp,
+                        minHeight = 40.dp,
+                        onCard = true,
+                        horizontalPadding = 10.dp
+                    )
+                }
+                SettingsDivider()
                 SettingsSwitchRow(
                     title = stringResource(id = R.string.settings_hide_nav_bar_title),
                     subtitle = stringResource(id = R.string.settings_hide_nav_bar_desc),
@@ -970,7 +1040,8 @@ fun MusicPlaybackSubScreen(
     onAnchorConsumed: () -> Unit,
     onRequestReset: () -> Unit,
     onBack: () -> Unit,
-    bottomPadding: PaddingValues
+    bottomPadding: PaddingValues,
+    unseenHighlightIds: Set<String> = emptySet()
 ) {
     val extras = LocalYoruneExtras.current
     val anchors = remember {
@@ -1135,6 +1206,20 @@ fun MusicPlaybackSubScreen(
                     subtitle = "Subtle depth motion on Now Playing cover art",
                     checked = settings.artworkParallax,
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(artworkParallax = v) } }
+                )
+                SettingsSwitchRow(
+                    title = "Swipe artwork to change song",
+                    subtitle = "Swipe the Now Playing artwork to skip tracks",
+                    checked = settings.swipeArtworkToSkip,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(swipeArtworkToSkip = v) } },
+                    isNew = "swipe_artwork_to_skip" in unseenHighlightIds
+                )
+                SettingsSwitchRow(
+                    title = "Show audio specs pill on Now Playing",
+                    subtitle = "Display format and bitrate above the seekbar",
+                    checked = settings.showNowPlayingAudioSpecs,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(showNowPlayingAudioSpecs = v) } },
+                    isNew = "show_now_playing_audio_specs" in unseenHighlightIds
                 )
                 SettingsSwitchRow(
                     title = "Ambient glow",

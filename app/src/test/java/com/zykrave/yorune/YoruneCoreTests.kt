@@ -365,6 +365,20 @@ class YoruneCoreTests {
                             )
                         )
                     }
+
+                    override suspend fun getReleases(url: String): Response<List<GitHubReleaseDto>> {
+                        onRequest(url)
+                        return Response.success(
+                            listOf(
+                                GitHubReleaseDto(
+                                    tagName = "v1.10.0",
+                                    name = "Yorune 1.10.0",
+                                    body = "Bug fixes",
+                                    assets = assets
+                                )
+                            )
+                        )
+                    }
                 }
             }
 
@@ -381,7 +395,7 @@ class YoruneCoreTests {
         var requestedUrl = ""
         val firstRes = checkerReturning(splitAssets) { requestedUrl = it }
             .checkLatestRelease(currentVersion = "1.9.0", supportedAbis = listOf("arm64-v8a", "armeabi-v7a"))
-        assertEquals(GitHubUpdateChecker.LATEST_RELEASE_API_URL, requestedUrl)
+        assertEquals(GitHubUpdateChecker.RELEASES_API_URL, requestedUrl)
         assertTrue(firstRes is UpdateCheckResult.UpdateAvailable)
         assertEquals(GitHubUpdateChecker.RELEASES_PAGE_URL, (firstRes as UpdateCheckResult.UpdateAvailable).release.releasePageUrl)
 
@@ -458,6 +472,9 @@ class YoruneCoreTests {
             object : GitHubReleasesApi {
                 override suspend fun getLatestRelease(url: String): Response<GitHubReleaseDto> =
                     Response.error(404, "{}".toResponseBody("application/json".toMediaType()))
+
+                override suspend fun getReleases(url: String): Response<List<GitHubReleaseDto>> =
+                    Response.error(404, "{}".toResponseBody("application/json".toMediaType()))
             }
         }
         assertTrue(notFoundChecker.checkLatestRelease("1.0.0", listOf("arm64-v8a")) is UpdateCheckResult.UpToDate)
@@ -465,6 +482,9 @@ class YoruneCoreTests {
         val rateLimitChecker = GitHubUpdateChecker {
             object : GitHubReleasesApi {
                 override suspend fun getLatestRelease(url: String): Response<GitHubReleaseDto> =
+                    Response.error(403, "{}".toResponseBody("application/json".toMediaType()))
+
+                override suspend fun getReleases(url: String): Response<List<GitHubReleaseDto>> =
                     Response.error(403, "{}".toResponseBody("application/json".toMediaType()))
             }
         }
@@ -477,11 +497,50 @@ class YoruneCoreTests {
                 override suspend fun getLatestRelease(url: String): Response<GitHubReleaseDto> {
                     throw IOException("No network")
                 }
+
+                override suspend fun getReleases(url: String): Response<List<GitHubReleaseDto>> {
+                    throw IOException("No network")
+                }
             }
         }
         val offline = offlineChecker.checkLatestRelease("1.0.0", listOf("arm64-v8a"))
         assertTrue(offline is UpdateCheckResult.Error)
         assertEquals(GitHubUpdateChecker.MSG_CHECK_FAILED, (offline as UpdateCheckResult.Error).message)
+    }
+
+    @Test
+    fun githubUpdateChecker_picksHighestSameDayReleaseAndIgnoresEarlierDismissal() = runTest {
+        val sameDay = "2027-01-01T10:00:00Z"
+        val releases = listOf(
+            GitHubReleaseDto(tagName = "v1.4.1", publishedAt = sameDay),
+            GitHubReleaseDto(tagName = "v1.4.2", publishedAt = sameDay),
+            GitHubReleaseDto(tagName = "v1.4.10", publishedAt = sameDay),
+            GitHubReleaseDto(tagName = "v2.0.0-alpha", publishedAt = sameDay, prerelease = true),
+            GitHubReleaseDto(tagName = "v3.0.0", publishedAt = sameDay, draft = true),
+            GitHubReleaseDto(tagName = "v1.5.0", publishedAt = sameDay)
+        )
+
+        val picked = GitHubUpdateChecker.selectHighestNewerRelease(releases, "1.4.1", listOf("arm64-v8a"))
+        assertNotNull(picked)
+        assertEquals("v1.5.0", picked!!.versionTag)
+
+        val pickedFromPatch = GitHubUpdateChecker.selectHighestNewerRelease(
+            listOf(
+                GitHubReleaseDto(tagName = "v1.4.2", publishedAt = sameDay),
+                GitHubReleaseDto(tagName = "v1.4.10", publishedAt = sameDay)
+            ),
+            currentVersion = "1.4.1",
+            supportedAbis = listOf("arm64-v8a")
+        )
+        assertEquals("v1.4.10", pickedFromPatch!!.versionTag)
+
+        val now = 1_700_000_000_000L
+        val oneMinuteAgo = now - 60_000L
+        // Dismissing v1.4.2 suppresses both "v1.4.2" and "1.4.2" within 7 days...
+        assertFalse(GitHubUpdateChecker.shouldShowReminder("1.4.2", "v1.4.2", oneMinuteAgo, now))
+        // ...but NEVER suppresses a newer release published moments later the same day.
+        assertTrue(GitHubUpdateChecker.shouldShowReminder("v1.4.10", "v1.4.2", oneMinuteAgo, now))
+        assertTrue(GitHubUpdateChecker.shouldShowReminder("v1.5.0", "v1.4.2", oneMinuteAgo, now))
     }
 
     @Test

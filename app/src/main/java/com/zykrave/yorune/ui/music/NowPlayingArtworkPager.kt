@@ -178,6 +178,7 @@ fun NowPlayingArtworkPager(
     modifier: Modifier = Modifier,
     immersiveHero: Boolean = true,
     parallaxEnabled: Boolean = true,
+    swipeToSkipEnabled: Boolean = true,
     parallaxOffsetPx: () -> Float = { 0f }
 ) {
     val extras = LocalYoruneExtras.current
@@ -452,6 +453,7 @@ fun NowPlayingArtworkPager(
 
             HorizontalPager(
                 state = pagerState,
+                userScrollEnabled = swipeToSkipEnabled,
                 key = { idx ->
                     renderedWindow.entries.getOrNull(idx)?.let { "${it.slot.name}_${it.track?.uri.orEmpty()}" } ?: idx
                 },

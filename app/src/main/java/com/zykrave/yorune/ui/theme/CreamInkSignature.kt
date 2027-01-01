@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +62,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -270,7 +272,111 @@ fun CreamInkPlainIconButton(
 }
 
 /**
- * Standard top-right action pair for all four main tabs.
+ * Action descriptor for [CreamInkSegmentedIconBar].
+ */
+data class CreamInkSegmentedIconItem(
+    val icon: ImageVector,
+    val contentDescription: String,
+    val onClick: () -> Unit,
+    val enabled: Boolean = true,
+    val tint: Color? = null,
+    val motion: YoruneIconMotion = YoruneIconMotion.NONE,
+    val continuousSpin: Boolean = false,
+    val testTag: String? = null,
+    val overlayContent: (@Composable () -> Unit)? = null
+)
+
+/**
+ * Connected segmented pill bar for top-right header action icons.
+ *
+ * Matches [CreamInkSegmentedButtonBar]'s Cream Ink visual language with compact sizing
+ * so up to 5 icons (e.g., Sort, Refresh, View toggle, Search, Settings) fit comfortably
+ * alongside collapsing page titles on narrow phones.
+ *
+ * - Outer corners are fully rounded ([outerRadius]); inner adjacent corners are tighter ([innerRadius]).
+ * - Single-item groups round all 4 corners to [outerRadius].
+ * - Optional [CreamInkSegmentedIconItem.overlayContent] anchors dropdown menus directly to a segment.
+ */
+@Composable
+fun CreamInkSegmentedIconBar(
+    items: List<CreamInkSegmentedIconItem>,
+    modifier: Modifier = Modifier,
+    outerRadius: Dp = 20.dp,
+    innerRadius: Dp = 7.dp,
+    horizontalSpacing: Dp = 2.dp,
+    segmentSize: Dp = 38.dp,
+    onCard: Boolean = false,
+    containerColorOverride: Color? = null,
+    borderOverride: BorderStroke? = creamInkCardBorder()
+) {
+    if (items.isEmpty()) return
+
+    val cs = MaterialTheme.colorScheme
+    val count = items.size
+    val containerColor = containerColorOverride ?: creamInkTonalPlateColor(onCard = onCard)
+    val border = borderOverride
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        items.forEachIndexed { index, item ->
+            val shape = segmentedButtonShape(
+                index = index,
+                count = count,
+                outerRadius = outerRadius,
+                innerRadius = innerRadius
+            )
+            val iconTint = when {
+                !item.enabled -> cs.onSurfaceVariant.copy(alpha = 0.45f)
+                item.tint != null -> item.tint
+                else -> cs.onSurface
+            }
+            val interactionSource = remember { MutableInteractionSource() }
+
+            Box {
+                Surface(
+                    shape = shape,
+                    color = containerColor,
+                    contentColor = iconTint,
+                    border = border,
+                    modifier = Modifier
+                        .size(segmentSize)
+                        .yorunePressScale(interactionSource, pressedScale = 0.94f)
+                        .clip(shape)
+                        .then(if (item.testTag != null) Modifier.testTag(item.testTag) else Modifier)
+                        .clickable(
+                            enabled = item.enabled,
+                            role = Role.Button,
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = item.onClick
+                        )
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.contentDescription,
+                            tint = iconTint,
+                            modifier = Modifier
+                                .size(20.dp)
+                                .yoruneIconMotion(
+                                    interactionSource = interactionSource,
+                                    motion = item.motion,
+                                    continuousSpin = item.continuousSpin
+                                )
+                        )
+                    }
+                }
+                item.overlayContent?.invoke()
+            }
+        }
+    }
+}
+
+/**
+ * Standard top-right action pair for main tabs using [CreamInkSegmentedIconBar].
  * Right-to-left order: Settings gear on the far right, Search immediately to its left.
  */
 @Composable
@@ -283,25 +389,25 @@ fun CreamInkTopBarSearchAndSettingsActions(
     settingsTestTag: String = "top_bar_settings_button",
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        CreamInkTopBarIconPlate(
-            icon = YoruneIcons.Search,
-            contentDescription = searchContentDescription,
-            onClick = onOpenSearch,
-            motion = YoruneIconMotion.TILT,
-            modifier = Modifier.testTag(searchTestTag)
-        )
-        CreamInkTopBarIconPlate(
-            icon = YoruneIcons.Settings,
-            contentDescription = settingsContentDescription,
-            onClick = onOpenSettings,
-            motion = YoruneIconMotion.GEAR,
-            modifier = Modifier.testTag(settingsTestTag)
-        )
-    }
+    CreamInkSegmentedIconBar(
+        items = listOf(
+            CreamInkSegmentedIconItem(
+                icon = YoruneIcons.Search,
+                contentDescription = searchContentDescription,
+                onClick = onOpenSearch,
+                motion = YoruneIconMotion.TILT,
+                testTag = searchTestTag
+            ),
+            CreamInkSegmentedIconItem(
+                icon = YoruneIcons.Settings,
+                contentDescription = settingsContentDescription,
+                onClick = onOpenSettings,
+                motion = YoruneIconMotion.GEAR,
+                testTag = settingsTestTag
+            )
+        ),
+        modifier = modifier
+    )
 }
 
 object CreamInkCollapsingTopBarDefaults {
@@ -648,6 +754,229 @@ fun CreamInkAdaptiveButtonRow(
                 p1.placeRelative(0, 0)
                 p2.placeRelative(0, p1.height + vGapPx)
             }
+        }
+    }
+}
+
+/**
+ * Action descriptor for [CreamInkSegmentedButtonBar].
+ */
+data class CreamInkSegmentedButtonItem(
+    val label: String,
+    val onClick: () -> Unit,
+    val icon: ImageVector? = null,
+    val isPrimary: Boolean = false,
+    val enabled: Boolean = true,
+    val testTag: String? = null
+)
+
+/**
+ * Material 3 expressive connected pill action bar styled for Cream Ink.
+ *
+ * - Outer corners are fully rounded ([outerRadius]) and inner adjacent corners are tighter
+ *   ([innerRadius]), separated by [horizontalSpacing] (default 3.dp).
+ * - If only 1 item is provided, all 4 corners are fully rounded.
+ * - Primary items use high-contrast `onBackground` fill with `background` content.
+ * - Secondary items use a subtle tonal plate fill with `onSurface` content and a 1.dp hairline border.
+ * - Adaptively falls back to full-width stacked pill buttons ([verticalSpacing] = 8.dp) when
+ *   narrow widths or large font scales prevent a comfortable single-row fit.
+ */
+@Composable
+fun CreamInkSegmentedButtonBar(
+    items: List<CreamInkSegmentedButtonItem>,
+    modifier: Modifier = Modifier,
+    outerRadius: Dp = 24.dp,
+    innerRadius: Dp = 7.dp,
+    horizontalSpacing: Dp = 3.dp,
+    verticalSpacing: Dp = 8.dp,
+    minHeight: Dp = 48.dp,
+    onCard: Boolean = false,
+    fillMaxWidth: Boolean = true,
+    horizontalPadding: Dp = 16.dp
+) {
+    if (items.isEmpty()) return
+
+    val density = LocalDensity.current
+    val hGapPx = with(density) { horizontalSpacing.roundToPx() }
+    val vGapPx = with(density) { verticalSpacing.roundToPx() }
+
+    SubcomposeLayout(modifier = if (fillMaxWidth) modifier.fillMaxWidth() else modifier) { constraints ->
+        val maxW = constraints.maxWidth
+        val count = items.size
+
+        // Subcompose horizontal variant first to measure exact natural single-line widths.
+        val horizontalMeasurables = subcompose("segmented_horizontal") {
+            items.forEachIndexed { index, item ->
+                val shape = segmentedButtonShape(
+                    index = index,
+                    count = count,
+                    outerRadius = outerRadius,
+                    innerRadius = innerRadius
+                )
+                CreamInkSegmentedButtonSegment(
+                    item = item,
+                    shape = shape,
+                    minHeight = minHeight,
+                    onCard = onCard,
+                    horizontalPadding = horizontalPadding
+                )
+            }
+        }
+
+        val naturalWidths = horizontalMeasurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
+        val totalGapPx = hGapPx * (count - 1).coerceAtLeast(0)
+        val totalNaturalPx = naturalWidths.sum() + totalGapPx
+        val fitsSideBySide = count == 1 || (maxW != Constraints.Infinity && totalNaturalPx <= maxW)
+
+        if (fitsSideBySide) {
+            val widths = if (!fillMaxWidth || maxW == Constraints.Infinity || count == 1) {
+                if (!fillMaxWidth || maxW == Constraints.Infinity) naturalWidths else listOf(maxW)
+            } else {
+                val availableForItems = (maxW - totalGapPx).coerceAtLeast(0)
+                val equalShare = availableForItems / count
+                if (naturalWidths.all { it <= equalShare }) {
+                    List(count) { i ->
+                        if (i == count - 1) availableForItems - equalShare * (count - 1) else equalShare
+                    }
+                } else {
+                    val slack = (availableForItems - naturalWidths.sum()).coerceAtLeast(0)
+                    val perItemSlack = slack / count
+                    var allocated = 0
+                    List(count) { i ->
+                        val w = if (i == count - 1) {
+                            (availableForItems - allocated).coerceAtLeast(naturalWidths[i])
+                        } else {
+                            naturalWidths[i] + perItemSlack
+                        }
+                        allocated += w
+                        w
+                    }
+                }
+            }
+
+            val placeables = horizontalMeasurables.mapIndexed { i, measurable ->
+                measurable.measure(constraints.copy(minWidth = widths[i], maxWidth = widths[i]))
+            }
+            val rowH = placeables.maxOf { it.height }
+            val outW = if (fillMaxWidth && maxW != Constraints.Infinity) maxW else totalNaturalPx
+            layout(outW, rowH) {
+                var x = 0
+                placeables.forEach { p ->
+                    p.placeRelative(x, (rowH - p.height) / 2)
+                    x += p.width + hGapPx
+                }
+            }
+        } else {
+            val stackedShape = RoundedCornerShape(outerRadius)
+            val stackedMeasurables = subcompose("segmented_stacked") {
+                items.forEach { item ->
+                    CreamInkSegmentedButtonSegment(
+                        item = item,
+                        shape = stackedShape,
+                        minHeight = minHeight,
+                        onCard = onCard,
+                        horizontalPadding = horizontalPadding
+                    )
+                }
+            }
+            val fullConstraints = if (maxW != Constraints.Infinity) {
+                constraints.copy(minWidth = maxW, maxWidth = maxW)
+            } else {
+                constraints
+            }
+            val placeables = stackedMeasurables.map { it.measure(fullConstraints) }
+            val totalH = placeables.sumOf { it.height } + vGapPx * (placeables.size - 1).coerceAtLeast(0)
+            val outW = if (maxW != Constraints.Infinity) maxW else placeables.maxOf { it.width }
+            layout(outW, totalH) {
+                var y = 0
+                placeables.forEach { p ->
+                    p.placeRelative(0, y)
+                    y += p.height + vGapPx
+                }
+            }
+        }
+    }
+}
+
+private fun segmentedButtonShape(
+    index: Int,
+    count: Int,
+    outerRadius: Dp,
+    innerRadius: Dp
+): RoundedCornerShape {
+    if (count <= 1) return RoundedCornerShape(outerRadius)
+    return when (index) {
+        0 -> RoundedCornerShape(
+            topStart = outerRadius,
+            bottomStart = outerRadius,
+            topEnd = innerRadius,
+            bottomEnd = innerRadius
+        )
+        count - 1 -> RoundedCornerShape(
+            topStart = innerRadius,
+            bottomStart = innerRadius,
+            topEnd = outerRadius,
+            bottomEnd = outerRadius
+        )
+        else -> RoundedCornerShape(innerRadius)
+    }
+}
+
+@Composable
+private fun CreamInkSegmentedButtonSegment(
+    item: CreamInkSegmentedButtonItem,
+    shape: RoundedCornerShape,
+    minHeight: Dp,
+    onCard: Boolean,
+    horizontalPadding: Dp = 16.dp
+) {
+    val cs = MaterialTheme.colorScheme
+    val containerColor = when {
+        !item.enabled -> cs.surfaceContainerHigh
+        item.isPrimary -> cs.onBackground
+        else -> creamInkTonalPlateColor(onCard = onCard)
+    }
+    val contentColor = when {
+        !item.enabled -> cs.onSurfaceVariant.copy(alpha = 0.55f)
+        item.isPrimary -> cs.background
+        else -> cs.onSurface
+    }
+    val border = if (item.isPrimary) null else creamInkCardBorder()
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Surface(
+        shape = shape,
+        color = containerColor,
+        contentColor = contentColor,
+        border = border,
+        modifier = Modifier
+            .heightIn(min = minHeight)
+            .yorunePressScale(interactionSource, pressedScale = 0.97f)
+            .clip(shape)
+            .then(if (item.testTag != null) Modifier.testTag(item.testTag) else Modifier)
+            .clickable(
+                enabled = item.enabled,
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = item.onClick
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (item.icon != null) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            CreamInkButtonLabel(text = item.label)
         }
     }
 }

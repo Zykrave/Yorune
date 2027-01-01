@@ -214,6 +214,7 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     val settings: StateFlow<YoruneSettings> = _settings.asStateFlow()
 
     private val _isSettingsLoaded = MutableStateFlow(false)
+    val isSettingsLoaded: StateFlow<Boolean> = _isSettingsLoaded.asStateFlow()
     private val _isInitialStateReady = MutableStateFlow(false)
     val isInitialStateReady: StateFlow<Boolean> = _isInitialStateReady.asStateFlow()
 

@@ -65,7 +65,8 @@ enum class SongViewStyle(val label: String, val isAvailable: Boolean) {
     MOSAIC("Mosaic", isAvailable = true),
     THREE_COLUMN("Three Column Grid", isAvailable = true),
     STACKED_DECK("Stacked Deck", isAvailable = true),
-    WHEEL("Wheel", isAvailable = true);
+    WHEEL("Wheel", isAvailable = true),
+    ARC_TIMELINE("Arc Timeline", isAvailable = true);
 
     companion object {
         val availableEntries: List<SongViewStyle>
@@ -161,6 +162,7 @@ data class YoruneSettings(
     val customBackgroundUri: String = "",
 
     // Navigation & Home
+    val startTab: NavTab = NavTab.HOME,
     val navOrderCsv: String = NavTab.entries.joinToString(",") { it.route },
     val hiddenNavCsv: String = "",
     val homeOrderCsv: String = HomeSection.entries.joinToString(",") { it.id },
@@ -173,6 +175,11 @@ data class YoruneSettings(
     val hideNavBarOnScroll: Boolean = true,
     val songViewStyle: SongViewStyle = SongViewStyle.LIST,
     val followPlayingSong: Boolean = true,
+    val showAudioSpecs: Boolean = false,
+    val showHdAudioBadge: Boolean = false,
+    val showTrackDuration: Boolean = true,
+    val showPlayCount: Boolean = false,
+    val showNowPlayingAudioSpecs: Boolean = false,
     val hideShortSongsEnabled: Boolean = false,
     val hideShortSongsMinutes: Int = 1,
     val hideShortSongsSeconds: Int = 0,
@@ -198,6 +205,7 @@ data class YoruneSettings(
     val repeatMode: Int = 0, // Matches Player.REPEAT_MODE_OFF (0), ONE (1), ALL (2)
     val artworkRotation: Boolean = false,
     val artworkParallax: Boolean = true,
+    val swipeArtworkToSkip: Boolean = true,
     val ambientGlow: Boolean = false,
     val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
     val autoDetectLyrics: Boolean = true,
@@ -241,8 +249,12 @@ data class YoruneSettings(
 
     // Misc
     val languageCode: String = "en",
-    val splashEnabled: Boolean = true
+    val splashEnabled: Boolean = true,
+    val seenNewSettingsIdsCsv: String = "",
+    val lastSeenSettingsVersionCode: Int = -1
 ) {
+    val seenNewSettingsIds: Set<String>
+        get() = seenNewSettingsIdsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
     fun activeAccentFor(isDark: Boolean): AccentPreset =
         if (!usePerThemeAccent) accentPreset
         else if (isDark) darkAccentPreset else lightAccentPreset
@@ -300,6 +312,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val LAUNCHER_ICON = stringPreferencesKey("launcher_icon")
         val CUSTOM_BG_URI = stringPreferencesKey("custom_bg_uri")
 
+        val START_TAB = stringPreferencesKey("start_tab")
         val NAV_ORDER = stringPreferencesKey("nav_order")
         val HIDDEN_NAV = stringPreferencesKey("hidden_nav")
         val HOME_ORDER = stringPreferencesKey("home_order")
@@ -312,6 +325,11 @@ class YorunePreferencesRepository(private val context: Context) {
         val HIDE_NAV_ON_SCROLL = booleanPreferencesKey("hide_nav_on_scroll")
         val SONG_VIEW_STYLE = stringPreferencesKey("song_view_style")
         val FOLLOW_PLAYING_SONG = booleanPreferencesKey("follow_playing_song")
+        val SHOW_AUDIO_SPECS = booleanPreferencesKey("show_audio_specs")
+        val SHOW_HD_AUDIO_BADGE = booleanPreferencesKey("show_hd_audio_badge")
+        val SHOW_TRACK_DURATION = booleanPreferencesKey("show_track_duration")
+        val SHOW_PLAY_COUNT = booleanPreferencesKey("show_play_count")
+        val SHOW_NOW_PLAYING_AUDIO_SPECS = booleanPreferencesKey("show_now_playing_audio_specs")
         val HIDE_SHORT_SONGS_ENABLED = booleanPreferencesKey("hide_short_songs_enabled")
         val HIDE_SHORT_SONGS_MINUTES = intPreferencesKey("hide_short_songs_minutes")
         val HIDE_SHORT_SONGS_SECONDS = intPreferencesKey("hide_short_songs_seconds")
@@ -336,6 +354,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val REPEAT_MODE = intPreferencesKey("repeat_mode")
         val ARTWORK_ROTATION = booleanPreferencesKey("artwork_rotation")
         val ARTWORK_PARALLAX = booleanPreferencesKey("artwork_parallax")
+        val SWIPE_ARTWORK_TO_SKIP = booleanPreferencesKey("swipe_artwork_to_skip")
         val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
         val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
         val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
@@ -376,6 +395,8 @@ class YorunePreferencesRepository(private val context: Context) {
 
         val LANG_CODE = stringPreferencesKey("lang_code")
         val SPLASH_ENABLED = booleanPreferencesKey("splash_enabled")
+        val SEEN_NEW_SETTINGS_IDS = stringPreferencesKey("seen_new_settings_ids")
+        val LAST_SEEN_SETTINGS_VERSION_CODE = intPreferencesKey("last_seen_settings_version_code")
     }
 
     val settingsFlow: Flow<YoruneSettings> = context.yoruneDataStore.data.map { p ->
@@ -404,6 +425,7 @@ class YorunePreferencesRepository(private val context: Context) {
             motionEdgeFadeStrength = (p[Keys.MOTION_EDGE_FADE_STRENGTH] ?: 1).let { if (it in 0..2) it else 1 },
             launcherIconStyle = p[Keys.LAUNCHER_ICON] ?: "DARK",
             customBackgroundUri = p[Keys.CUSTOM_BG_URI] ?: "",
+            startTab = parseEnum(p[Keys.START_TAB], NavTab.HOME),
             navOrderCsv = p[Keys.NAV_ORDER] ?: NavTab.entries.joinToString(",") { it.route },
             hiddenNavCsv = p[Keys.HIDDEN_NAV] ?: "",
             homeOrderCsv = p[Keys.HOME_ORDER] ?: HomeSection.entries.joinToString(",") { it.id },
@@ -416,6 +438,11 @@ class YorunePreferencesRepository(private val context: Context) {
             hideNavBarOnScroll = p[Keys.HIDE_NAV_ON_SCROLL] ?: true,
             songViewStyle = SongViewStyle.fromStored(p[Keys.SONG_VIEW_STYLE]),
             followPlayingSong = p[Keys.FOLLOW_PLAYING_SONG] ?: true,
+            showAudioSpecs = p[Keys.SHOW_AUDIO_SPECS] ?: false,
+            showHdAudioBadge = p[Keys.SHOW_HD_AUDIO_BADGE] ?: false,
+            showTrackDuration = p[Keys.SHOW_TRACK_DURATION] ?: true,
+            showPlayCount = p[Keys.SHOW_PLAY_COUNT] ?: false,
+            showNowPlayingAudioSpecs = p[Keys.SHOW_NOW_PLAYING_AUDIO_SPECS] ?: false,
             hideShortSongsEnabled = p[Keys.HIDE_SHORT_SONGS_ENABLED] ?: false,
             hideShortSongsMinutes = (p[Keys.HIDE_SHORT_SONGS_MINUTES] ?: 1).coerceIn(0, 999),
             hideShortSongsSeconds = (p[Keys.HIDE_SHORT_SONGS_SECONDS] ?: 0).coerceIn(0, 59),
@@ -439,6 +466,7 @@ class YorunePreferencesRepository(private val context: Context) {
             repeatMode = (p[Keys.REPEAT_MODE] ?: 0).let { if (it in 0..2) it else 0 },
             artworkRotation = p[Keys.ARTWORK_ROTATION] ?: false,
             artworkParallax = p[Keys.ARTWORK_PARALLAX] ?: true,
+            swipeArtworkToSkip = p[Keys.SWIPE_ARTWORK_TO_SKIP] ?: true,
             ambientGlow = p[Keys.AMBIENT_GLOW] ?: false,
             lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
             autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
@@ -474,7 +502,9 @@ class YorunePreferencesRepository(private val context: Context) {
             lastDismissedReleaseTag = p[Keys.DISMISSED_TAG] ?: "",
             lastDismissedReleaseAt = p[Keys.DISMISSED_AT] ?: 0L,
             languageCode = p[Keys.LANG_CODE] ?: "en",
-            splashEnabled = p[Keys.SPLASH_ENABLED] ?: true
+            splashEnabled = p[Keys.SPLASH_ENABLED] ?: true,
+            seenNewSettingsIdsCsv = p[Keys.SEEN_NEW_SETTINGS_IDS] ?: "",
+            lastSeenSettingsVersionCode = p[Keys.LAST_SEEN_SETTINGS_VERSION_CODE] ?: -1
         )
     }
 
@@ -513,6 +543,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.MOTION_EDGE_FADE_STRENGTH] = s.motionEdgeFadeStrength.let { if (it in 0..2) it else 1 }
             p[Keys.LAUNCHER_ICON] = s.launcherIconStyle
             p[Keys.CUSTOM_BG_URI] = s.customBackgroundUri
+            p[Keys.START_TAB] = s.startTab.name
             p[Keys.NAV_ORDER] = s.navOrderCsv
             p[Keys.HIDDEN_NAV] = s.hiddenNavCsv
             p[Keys.HOME_ORDER] = s.homeOrderCsv
@@ -525,6 +556,11 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.HIDE_NAV_ON_SCROLL] = s.hideNavBarOnScroll
             p[Keys.SONG_VIEW_STYLE] = (if (s.songViewStyle.isAvailable) s.songViewStyle else SongViewStyle.LIST).name
             p[Keys.FOLLOW_PLAYING_SONG] = s.followPlayingSong
+            p[Keys.SHOW_AUDIO_SPECS] = s.showAudioSpecs
+            p[Keys.SHOW_HD_AUDIO_BADGE] = s.showHdAudioBadge
+            p[Keys.SHOW_TRACK_DURATION] = s.showTrackDuration
+            p[Keys.SHOW_PLAY_COUNT] = s.showPlayCount
+            p[Keys.SHOW_NOW_PLAYING_AUDIO_SPECS] = s.showNowPlayingAudioSpecs
             p[Keys.HIDE_SHORT_SONGS_ENABLED] = s.hideShortSongsEnabled
             p[Keys.HIDE_SHORT_SONGS_MINUTES] = s.hideShortSongsMinutes.coerceIn(0, 999)
             p[Keys.HIDE_SHORT_SONGS_SECONDS] = s.hideShortSongsSeconds.coerceIn(0, 59)
@@ -548,6 +584,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.REPEAT_MODE] = s.repeatMode.let { if (it in 0..2) it else 0 }
             p[Keys.ARTWORK_ROTATION] = s.artworkRotation
             p[Keys.ARTWORK_PARALLAX] = s.artworkParallax
+            p[Keys.SWIPE_ARTWORK_TO_SKIP] = s.swipeArtworkToSkip
             p[Keys.AMBIENT_GLOW] = s.ambientGlow
             p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
             p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
@@ -584,6 +621,8 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.DISMISSED_AT] = s.lastDismissedReleaseAt
             p[Keys.LANG_CODE] = s.languageCode
             p[Keys.SPLASH_ENABLED] = s.splashEnabled
+            p[Keys.SEEN_NEW_SETTINGS_IDS] = s.seenNewSettingsIdsCsv
+            p[Keys.LAST_SEEN_SETTINGS_VERSION_CODE] = s.lastSeenSettingsVersionCode
         }
         WidgetStateStore.saveThemeFromSettings(context, s)
     }
@@ -624,6 +663,34 @@ class YorunePreferencesRepository(private val context: Context) {
                 ambientGlow = false
             )
         }
+    }
+
+    suspend fun setShowAudioSpecs(enabled: Boolean) {
+        update { it.copy(showAudioSpecs = enabled) }
+    }
+
+    suspend fun setShowHdAudioBadge(enabled: Boolean) {
+        update { it.copy(showHdAudioBadge = enabled) }
+    }
+
+    suspend fun setShowTrackDuration(enabled: Boolean) {
+        update { it.copy(showTrackDuration = enabled) }
+    }
+
+    suspend fun setShowPlayCount(enabled: Boolean) {
+        update { it.copy(showPlayCount = enabled) }
+    }
+
+    suspend fun setShowNowPlayingAudioSpecs(enabled: Boolean) {
+        update { it.copy(showNowPlayingAudioSpecs = enabled) }
+    }
+
+    suspend fun setSwipeArtworkToSkip(enabled: Boolean) {
+        update { it.copy(swipeArtworkToSkip = enabled) }
+    }
+
+    suspend fun setStartTab(tab: NavTab) {
+        update { it.copy(startTab = tab) }
     }
 
     suspend fun setSongViewStyle(style: SongViewStyle) {

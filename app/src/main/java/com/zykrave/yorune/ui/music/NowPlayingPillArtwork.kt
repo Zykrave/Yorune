@@ -53,7 +53,8 @@ fun NowPlayingPillArtwork(
     maxArtHeightDp: Dp,
     onSwipeToNext: () -> Unit,
     onSwipeToPrevious: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    swipeToSkipEnabled: Boolean = true
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -136,7 +137,7 @@ fun NowPlayingPillArtwork(
             HorizontalPager(
                 state = pagerState,
                 beyondViewportPageCount = 1,
-                userScrollEnabled = window.size > 1,
+                userScrollEnabled = swipeToSkipEnabled && window.size > 1,
                 key = { page -> "${window[page].first}_${window[page].second?.uri.orEmpty()}" },
                 modifier = Modifier.fillMaxSize()
             ) { page ->

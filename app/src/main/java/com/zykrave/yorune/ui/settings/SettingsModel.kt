@@ -674,3 +674,40 @@ fun searchSettingsEntries(query: String): List<SettingsSearchEntry> {
         tokens.all { token -> haystack.contains(token) }
     }
 }
+
+/**
+ * Registry entry for a newly introduced setting that should show a subtle "New" badge
+ * after an app update until the user visits its section.
+ */
+data class SettingHighlight(
+    val id: String,
+    val section: SettingsSection,
+    val addedInVersionCode: Int
+)
+
+/**
+ * Add new setting highlights here when shipping a new release.
+ * Current BuildConfig.VERSION_CODE is 7; bump these to match the release versionCode (8).
+ */
+val SETTINGS_HIGHLIGHTS: List<SettingHighlight> = listOf(
+    SettingHighlight(id = "start_tab", section = SettingsSection.NAVIGATION, addedInVersionCode = 8),
+    SettingHighlight(id = "swipe_artwork_to_skip", section = SettingsSection.MUSIC_PLAYBACK, addedInVersionCode = 8),
+    SettingHighlight(id = "show_now_playing_audio_specs", section = SettingsSection.MUSIC_PLAYBACK, addedInVersionCode = 8),
+    SettingHighlight(id = "show_track_duration", section = SettingsSection.APPEARANCE, addedInVersionCode = 8),
+    SettingHighlight(id = "show_audio_specs", section = SettingsSection.APPEARANCE, addedInVersionCode = 8),
+    SettingHighlight(id = "show_hd_audio_badge", section = SettingsSection.APPEARANCE, addedInVersionCode = 8),
+    SettingHighlight(id = "show_play_count", section = SettingsSection.APPEARANCE, addedInVersionCode = 8)
+)
+
+/**
+ * Returns the set of highlight IDs that should currently show a "New" badge.
+ * On fresh installs (`lastSeenSettingsVersionCode == -1`), returns empty so new users aren't flooded.
+ */
+fun unseenHighlightIds(settings: YoruneSettings): Set<String> {
+    val lastSeen = settings.lastSeenSettingsVersionCode
+    if (lastSeen < 0) return emptySet()
+    val seen = settings.seenNewSettingsIds
+    return SETTINGS_HIGHLIGHTS
+        .filter { it.addedInVersionCode > lastSeen && it.id !in seen }
+        .mapTo(linkedSetOf()) { it.id }
+}

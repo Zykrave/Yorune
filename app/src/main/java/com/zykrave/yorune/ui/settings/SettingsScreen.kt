@@ -39,6 +39,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,6 +122,57 @@ fun SettingsScreen(
 
     val activeSection = remember(activeSectionName) {
         activeSectionName?.let { name -> SettingsSection.entries.firstOrNull { it.name == name } }
+    }
+
+    // Fresh install guard: mark current version & existing highlights as seen so new users aren't flooded.
+    LaunchedEffect(settings.lastSeenSettingsVersionCode) {
+        if (settings.lastSeenSettingsVersionCode < 0) {
+            val allExisting = SETTINGS_HIGHLIGHTS.map { it.id }.toSet()
+            viewModel.updateSettings { s ->
+                s.copy(
+                    lastSeenSettingsVersionCode = com.zykrave.yorune.BuildConfig.VERSION_CODE,
+                    seenNewSettingsIdsCsv = (s.seenNewSettingsIds + allExisting).joinToString(",")
+                )
+            }
+        }
+    }
+
+    val liveUnseenHighlightIds = remember(settings.lastSeenSettingsVersionCode, settings.seenNewSettingsIdsCsv) {
+        unseenHighlightIds(settings)
+    }
+
+    // Snapshot unseen IDs for the currently open sub-screen so badges remain visible during this visit,
+    // while immediately persisting them as seen in DataStore so the hub badge clears when returning.
+    var activeSectionHighlightSnapshot by remember(activeSection) {
+        mutableStateOf(
+            if (activeSection == null) emptySet()
+            else SETTINGS_HIGHLIGHTS
+                .filter { it.section == activeSection && it.id in liveUnseenHighlightIds }
+                .mapTo(linkedSetOf()) { it.id }
+        )
+    }
+    LaunchedEffect(activeSection) {
+        val section = activeSection ?: return@LaunchedEffect
+        val toMark = SETTINGS_HIGHLIGHTS
+            .filter { it.section == section && it.id in liveUnseenHighlightIds }
+            .mapTo(linkedSetOf()) { it.id }
+        if (toMark.isNotEmpty()) {
+            activeSectionHighlightSnapshot = toMark
+            viewModel.updateSettings { s ->
+                val merged = s.seenNewSettingsIds + toMark
+                val allCurrentSeen = SETTINGS_HIGHLIGHTS
+                    .filter { it.addedInVersionCode <= com.zykrave.yorune.BuildConfig.VERSION_CODE }
+                    .all { it.id in merged }
+                s.copy(
+                    seenNewSettingsIdsCsv = merged.joinToString(","),
+                    lastSeenSettingsVersionCode = if (allCurrentSeen) {
+                        maxOf(s.lastSeenSettingsVersionCode, com.zykrave.yorune.BuildConfig.VERSION_CODE)
+                    } else {
+                        s.lastSeenSettingsVersionCode
+                    }
+                )
+            }
+        }
     }
 
     // Back from a sub-screen returns to the Settings Hub; back from the Hub closes Settings
@@ -270,7 +322,8 @@ fun SettingsScreen(
                             )
                         },
                         onBack = closeSubScreen,
-                        bottomPadding = bottomPadding
+                        bottomPadding = bottomPadding,
+                        unseenHighlightIds = activeSectionHighlightSnapshot
                     )
 
                     SettingsSection.HOME_SCREEN -> HomeScreenSubScreen(
@@ -303,7 +356,8 @@ fun SettingsScreen(
                             )
                         },
                         onBack = closeSubScreen,
-                        bottomPadding = bottomPadding
+                        bottomPadding = bottomPadding,
+                        unseenHighlightIds = activeSectionHighlightSnapshot
                     )
 
                     SettingsSection.MUSIC_PLAYBACK -> MusicPlaybackSubScreen(
@@ -320,7 +374,8 @@ fun SettingsScreen(
                             )
                         },
                         onBack = closeSubScreen,
-                        bottomPadding = bottomPadding
+                        bottomPadding = bottomPadding,
+                        unseenHighlightIds = activeSectionHighlightSnapshot
                     )
 
                     SettingsSection.EQUALIZER_AUDIO -> EqualizerAudioSubScreen(
@@ -973,11 +1028,18 @@ private fun SettingsHubContent(
                             ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     sections.forEachIndexed { idx, section ->
+                                        val hubUnseen = remember(hubContext.settings.lastSeenSettingsVersionCode, hubContext.settings.seenNewSettingsIdsCsv) {
+                                            unseenHighlightIds(hubContext.settings)
+                                        }
+                                        val hasNew = SETTINGS_HIGHLIGHTS.any {
+                                            it.section == section && it.id in hubUnseen
+                                        }
                                         SettingsHubRow(
                                             icon = section.icon,
                                             title = section.title,
                                             subtitle = buildSectionSubtitle(section, hubContext),
                                             onClick = { onOpenSection(section, null) },
+                                            badgeLabel = if (hasNew) "New" else null,
                                             modifier = Modifier.testTag("settings_hub_row_${section.id}")
                                         )
                                         if (idx < sections.lastIndex) {

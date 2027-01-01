@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,13 +40,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -55,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -101,14 +103,19 @@ import com.zykrave.yorune.data.media.LyricsParser
 import com.zykrave.yorune.data.media.SuggestedLyricsFolder
 import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.RepeatMode
+import com.zykrave.yorune.ui.common.CreamInkAudioQualityBadge
 import com.zykrave.yorune.ui.common.CreamInkEmptyState
 import com.zykrave.yorune.ui.common.EqualizerResponseCurveAndFaders
 import com.zykrave.yorune.ui.common.EqualizerToneCards
 import com.zykrave.yorune.ui.common.MediaArtworkBox
+import com.zykrave.yorune.ui.common.formatAudioSpecsLabel
 import com.zykrave.yorune.ui.common.formatDuration
+import com.zykrave.yorune.ui.common.isHdAudioTrack
 import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
 import com.zykrave.yorune.ui.theme.CreamInkBackIconPlate
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonItem
 import com.zykrave.yorune.ui.theme.CreamInkChipMinHeight
 import com.zykrave.yorune.ui.theme.CreamInkHeroOverlayIconButton
 import com.zykrave.yorune.ui.theme.CreamInkHeroStatusBarEffect
@@ -116,6 +123,7 @@ import com.zykrave.yorune.ui.theme.CreamInkPlainIconButton
 import com.zykrave.yorune.ui.theme.CreamInkPlayIconPlate
 import com.zykrave.yorune.ui.theme.CreamInkSparkleMark
 import com.zykrave.yorune.ui.theme.CreamInkTextField
+import com.zykrave.yorune.ui.theme.CreamInkTopBarIconPlate
 import com.zykrave.yorune.ui.theme.CreamInkVerticalEdgeLabel
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
@@ -329,6 +337,7 @@ fun NowPlayingScreen(
                             maxArtHeightDp = containerMaxHeight,
                             immersiveHero = true,
                             parallaxEnabled = false,
+                            swipeToSkipEnabled = settings.swipeArtworkToSkip,
                             parallaxOffsetPx = { 0f },
                             onTogglePlayPause = { viewModel.playback.togglePlayPause() },
                             onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
@@ -537,7 +546,7 @@ fun NowPlayingScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Box {
-                                CreamInkPlainIconButton(
+                                CreamInkTopBarIconPlate(
                                     icon = YoruneIcons.MoreVert,
                                     contentDescription = "More options",
                                     onClick = { showMoreMenu = true },
@@ -649,7 +658,7 @@ fun NowPlayingScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Box {
-                                CreamInkPlainIconButton(
+                                CreamInkTopBarIconPlate(
                                     icon = YoruneIcons.MoreVert,
                                     contentDescription = "More options",
                                     onClick = { showMoreMenu = true },
@@ -799,6 +808,7 @@ fun NowPlayingScreen(
                                             maxArtHeightDp = innerArtHeight,
                                             immersiveHero = false,
                                             parallaxEnabled = false,
+                                            swipeToSkipEnabled = settings.swipeArtworkToSkip,
                                             parallaxOffsetPx = { 0f },
                                             onTogglePlayPause = { viewModel.playback.togglePlayPause() },
                                             onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
@@ -879,6 +889,7 @@ fun NowPlayingScreen(
                                     maxArtHeightDp = heroArtHeight,
                                     immersiveHero = false,
                                     parallaxEnabled = false,
+                                    swipeToSkipEnabled = settings.swipeArtworkToSkip,
                                     parallaxOffsetPx = { 0f },
                                     onTogglePlayPause = { viewModel.playback.togglePlayPause() },
                                     onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
@@ -920,6 +931,7 @@ fun NowPlayingScreen(
                                     maxArtHeightDp = heroArtHeight - 48.dp,
                                     onSkipPrevious = { viewModel.playback.skipToPreviousTrack() },
                                     onSkipNext = { viewModel.playback.skipToNextTrack() },
+                                    swipeToSkipEnabled = settings.swipeArtworkToSkip,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(top = 48.dp)
@@ -938,6 +950,7 @@ fun NowPlayingScreen(
                                         maxArtHeightDp = pillMaxArtHeight,
                                         onSwipeToNext = { viewModel.playback.skipToNextTrack() },
                                         onSwipeToPrevious = { viewModel.playback.skipToPreviousTrack() },
+                                        swipeToSkipEnabled = settings.swipeArtworkToSkip,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                     NowPlayingArcSeekBar(
@@ -968,6 +981,7 @@ fun NowPlayingScreen(
                                     maxArtHeightDp = heroArtHeight,
                                     immersiveHero = true,
                                     parallaxEnabled = settings.artworkParallax,
+                                    swipeToSkipEnabled = settings.swipeArtworkToSkip,
                                     parallaxOffsetPx = { scrollState.value.toFloat() },
                                     onTogglePlayPause = { viewModel.playback.togglePlayPause() },
                                     onSeekBy = { deltaMs -> viewModel.playback.seekBy(deltaMs) },
@@ -1202,6 +1216,50 @@ fun NowPlayingScreen(
 
                 if (!isCurvedPillMode) {
                     Spacer(modifier = Modifier.height(if (isCompactHeight) 12.dp else 16.dp))
+
+                    val nowPlayingTrack = liveTrack
+                    if (settings.showNowPlayingAudioSpecs && nowPlayingTrack != null) {
+                        val specsLabel = remember(nowPlayingTrack.mimeType, nowPlayingTrack.displayName, nowPlayingTrack.bitrateKbps) {
+                            formatAudioSpecsLabel(nowPlayingTrack)
+                        }
+                        val isHd = remember(nowPlayingTrack.mimeType, nowPlayingTrack.displayName, nowPlayingTrack.bitrateKbps) {
+                            isHdAudioTrack(nowPlayingTrack)
+                        }
+                        if (specsLabel != null || isHd) {
+                            Box(
+                                modifier = contentWidthModifier.padding(bottom = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (isFullBleedMode) Color.White.copy(alpha = 0.14f) else creamInkTonalPlateColor(),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (isFullBleedMode) Color.White.copy(alpha = 0.25f) else colors.outlineSubtle
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        if (isHd) {
+                                            CreamInkAudioQualityBadge(label = "HQ")
+                                        }
+                                        if (specsLabel != null) {
+                                            Text(
+                                                text = specsLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isFullBleedMode) Color.White.copy(alpha = 0.9f) else bodySecondaryColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     Box(modifier = progressRevealModifier) {
                         WavyProgressSection(
@@ -1480,9 +1538,12 @@ fun NowPlayingScreen(
             dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outlineSubtle) }
         ) {
             Column(modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+                val hasQueue = playbackState.queue.isNotEmpty()
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -1493,14 +1554,29 @@ fun NowPlayingScreen(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    Row {
-                        TextButton(onClick = { showSaveDialog = true }, colors = yoruneTextButtonColors()) {
-                            CreamInkButtonLabel("Save")
-                        }
-                        TextButton(onClick = { viewModel.playback.clearQueue() }, colors = yoruneTextButtonColors()) {
-                            CreamInkButtonLabel("Clear")
-                        }
-                    }
+                    CreamInkSegmentedButtonBar(
+                        items = listOf(
+                            CreamInkSegmentedButtonItem(
+                                label = "Save",
+                                isPrimary = false,
+                                enabled = hasQueue,
+                                onClick = { showSaveDialog = true }
+                            ),
+                            CreamInkSegmentedButtonItem(
+                                label = "Clear",
+                                isPrimary = false,
+                                enabled = hasQueue,
+                                onClick = { viewModel.playback.clearQueue() }
+                            )
+                        ),
+                        outerRadius = 20.dp,
+                        innerRadius = 6.dp,
+                        horizontalSpacing = 2.dp,
+                        minHeight = 40.dp,
+                        onCard = true,
+                        fillMaxWidth = false,
+                        horizontalPadding = 14.dp
+                    )
                 }
                 val queueListState = rememberLazyListState()
                 LazyColumn(
@@ -1765,32 +1841,21 @@ fun NowPlayingScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                CreamInkAdaptiveButtonRow(
-                    horizontalSpacing = 12.dp,
-                    verticalSpacing = 10.dp,
-                    primaryButton = {
-                        OutlinedButton(
-                            onClick = { viewModel.equalizer.reset() },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneOutlinedButtonColors(),
-                            border = yoruneOutlinedButtonBorder(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            CreamInkButtonLabel("Reset")
-                        }
-                    },
-                    secondaryButton = {
-                        Button(
-                            onClick = { showSaveProfileDialog = true },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneButtonColors(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(YoruneIcons.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CreamInkButtonLabel("Save Profile")
-                        }
-                    }
+                CreamInkSegmentedButtonBar(
+                    items = listOf(
+                        CreamInkSegmentedButtonItem(
+                            label = "Reset",
+                            isPrimary = false,
+                            onClick = { viewModel.equalizer.reset() }
+                        ),
+                        CreamInkSegmentedButtonItem(
+                            label = "Save Profile",
+                            icon = YoruneIcons.Save,
+                            isPrimary = true,
+                            onClick = { showSaveProfileDialog = true }
+                        )
+                    ),
+                    onCard = true
                 )
             }
         }
@@ -2295,38 +2360,27 @@ private fun LyricsBottomSheet(
                         .height(220.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                CreamInkAdaptiveButtonRow(
-                    horizontalSpacing = 8.dp,
-                    verticalSpacing = 8.dp,
-                    primaryButton = {
-                        OutlinedButton(
+                CreamInkSegmentedButtonBar(
+                    items = listOf(
+                        CreamInkSegmentedButtonItem(
+                            label = "Stamp ${formatDuration(positionMs)}",
+                            icon = YoruneIcons.Add,
+                            isPrimary = false,
                             onClick = {
                                 val stamp = LyricsParser.formatTimestamp(positionMs)
                                 draftLrc = if (draftLrc.isBlank()) "$stamp " else "$draftLrc\n$stamp "
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneOutlinedButtonColors(),
-                            border = yoruneOutlinedButtonBorder(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(YoruneIcons.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            CreamInkButtonLabel("Stamp ${formatDuration(positionMs)}")
-                        }
-                    },
-                    secondaryButton = {
-                        Button(
+                            }
+                        ),
+                        CreamInkSegmentedButtonItem(
+                            label = "Save LRC",
+                            isPrimary = true,
                             onClick = {
                                 onSaveLyrics(liveTrack.uri, draftLrc, offsetMs, "editor")
                                 isEditing = false
-                            },
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneButtonColors(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            CreamInkButtonLabel("Save LRC")
-                        }
-                    }
+                            }
+                        )
+                    ),
+                    onCard = true
                 )
             } else {
                 if (parsedLyrics.isEmpty()) {
@@ -3081,78 +3135,153 @@ private fun NowPlayingOverflowMenu(
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
+    val menuShape = RoundedCornerShape(22.dp)
+    val borderColor = if (extras.isDark) colors.outlineStrong else colors.outlineSubtle
+
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(extras.cardRadius),
+        offset = androidx.compose.ui.unit.DpOffset(0.dp, 6.dp),
+        shape = menuShape,
         containerColor = colors.cardSurface,
-        border = creamInkModalBorder()
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = 10.dp,
+        modifier = Modifier
+            .widthIn(min = 248.dp, max = 300.dp)
+            .padding(vertical = 4.dp)
     ) {
-        DropdownMenuItem(
-            text = { Text("Layout: ${currentLayout.label}") },
-            colors = yoruneMenuItemColors(),
-            onClick = {
-                onDismiss()
-                onOpenLayoutPicker()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text("Progress & Flow Styles") },
-            leadingIcon = { Icon(YoruneIcons.Equalizer, contentDescription = null) },
-            colors = yoruneMenuItemColors(),
-            onClick = {
-                onDismiss()
-                onOpenAnimationStyles()
-            }
-        )
-        DropdownMenuItem(
-            text = { Text("Audio Output") },
-            leadingIcon = { Icon(YoruneIcons.Speaker, contentDescription = null) },
-            colors = yoruneMenuItemColors(),
-            onClick = {
-                onOpenAudioOutput()
-                onDismiss()
-            }
-        )
-        if (liveTrack != null) {
-            DropdownMenuItem(
-                text = { Text("Share Track") },
-                leadingIcon = { Icon(YoruneIcons.Share, contentDescription = null) },
-                colors = yoruneMenuItemColors(),
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            NowPlayingOverflowRow(
+                icon = YoruneIcons.GridView,
+                title = "Layout",
+                subtitle = currentLayout.label,
                 onClick = {
-                    onShareTrack(liveTrack)
+                    onDismiss()
+                    onOpenLayoutPicker()
+                }
+            )
+            NowPlayingOverflowRow(
+                icon = YoruneIcons.Equalizer,
+                title = "Progress & Flow Styles",
+                onClick = {
+                    onDismiss()
+                    onOpenAnimationStyles()
+                }
+            )
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                thickness = 1.dp,
+                color = colors.outlineSubtle.copy(alpha = 0.7f)
+            )
+
+            NowPlayingOverflowRow(
+                icon = YoruneIcons.Speaker,
+                title = "Audio Output",
+                onClick = {
+                    onOpenAudioOutput()
                     onDismiss()
                 }
             )
-            DropdownMenuItem(
-                text = { Text("Change cover") },
-                leadingIcon = { Icon(YoruneIcons.Image, contentDescription = null) },
-                colors = yoruneMenuItemColors(),
-                onClick = {
-                    onChangeCover(liveTrack)
-                    onDismiss()
-                }
-            )
-            if (hasCustomCover) {
-                DropdownMenuItem(
-                    text = { Text("Remove custom cover") },
-                    leadingIcon = { Icon(YoruneIcons.Delete, contentDescription = null) },
-                    colors = yoruneMenuItemColors(),
+            if (liveTrack != null) {
+                NowPlayingOverflowRow(
+                    icon = YoruneIcons.Share,
+                    title = "Share Track",
                     onClick = {
-                        onRemoveCustomCover(liveTrack)
+                        onShareTrack(liveTrack)
                         onDismiss()
                     }
                 )
-            }
-            if (showOpenFileLocation) {
-                DropdownMenuItem(
-                    text = { Text("Open file location") },
-                    leadingIcon = { Icon(YoruneIcons.Folder, contentDescription = null) },
-                    colors = yoruneMenuItemColors(),
+                NowPlayingOverflowRow(
+                    icon = YoruneIcons.Image,
+                    title = "Change cover",
                     onClick = {
-                        onOpenFileLocation(liveTrack)
+                        onChangeCover(liveTrack)
                         onDismiss()
                     }
+                )
+                if (hasCustomCover) {
+                    NowPlayingOverflowRow(
+                        icon = YoruneIcons.Delete,
+                        title = "Remove custom cover",
+                        iconTint = MaterialTheme.colorScheme.error,
+                        titleColor = MaterialTheme.colorScheme.error,
+                        onClick = {
+                            onRemoveCustomCover(liveTrack)
+                            onDismiss()
+                        }
+                    )
+                }
+                if (showOpenFileLocation) {
+                    NowPlayingOverflowRow(
+                        icon = YoruneIcons.Folder,
+                        title = "Open file location",
+                        onClick = {
+                            onOpenFileLocation(liveTrack)
+                            onDismiss()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingOverflowRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    onClick: () -> Unit,
+    subtitle: String? = null,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    val colors = LocalYoruneColors.current
+    val rowShape = RoundedCornerShape(14.dp)
+    val iconBoxShape = RoundedCornerShape(10.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(rowShape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(iconBoxShape)
+                .background(creamInkTonalPlateColor(onCard = true)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                color = titleColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

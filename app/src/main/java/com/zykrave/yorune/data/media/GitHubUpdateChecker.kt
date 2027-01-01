@@ -37,9 +37,23 @@ data class GitHubAssetDto(
 )
 
 interface GitHubReleasesApi {
-    @Headers("Accept: application/vnd.github+json", "User-Agent: Yorune-Android")
+    @Headers(
+        "Accept: application/vnd.github+json",
+        "User-Agent: Yorune-Android",
+        "Cache-Control: no-cache, no-store",
+        "Pragma: no-cache"
+    )
     @GET
     suspend fun getLatestRelease(@Url url: String): Response<GitHubReleaseDto>
+
+    @Headers(
+        "Accept: application/vnd.github+json",
+        "User-Agent: Yorune-Android",
+        "Cache-Control: no-cache, no-store",
+        "Pragma: no-cache"
+    )
+    @GET
+    suspend fun getReleases(@Url url: String): Response<List<GitHubReleaseDto>>
 }
 
 data class AvailableRelease(
@@ -68,6 +82,7 @@ class GitHubUpdateChecker(
     private val api: GitHubReleasesApi by lazy {
         apiProvider?.invoke() ?: run {
             val client = OkHttpClient.Builder()
+                .cache(null)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
                 .build()
@@ -90,6 +105,9 @@ class GitHubUpdateChecker(
 
         val REPO_SLUG: String
             get() = "${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}"
+
+        val RELEASES_API_URL: String
+            get() = "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases?per_page=20"
 
         val LATEST_RELEASE_API_URL: String
             get() = "https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases/latest"
@@ -118,13 +136,19 @@ class GitHubUpdateChecker(
             return cleaned.split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
         }
 
+        /**
+         * Shows the update reminder whenever [releaseTag] differs semantically from
+         * [lastDismissedTag] (e.g., a newer release published the same day or `v1.4.2` vs `1.4.2`),
+         * or after the 7-day cooldown has elapsed for the exact dismissed version.
+         */
         fun shouldShowReminder(
             releaseTag: String,
             lastDismissedTag: String,
             lastDismissedAt: Long,
             nowMs: Long = System.currentTimeMillis()
         ): Boolean {
-            if (releaseTag != lastDismissedTag) return true
+            if (lastDismissedTag.isBlank()) return true
+            if (compareVersions(releaseTag, lastDismissedTag) != 0) return true
             return (nowMs - lastDismissedAt) >= REMIND_COOLDOWN_MS
         }
 
@@ -167,6 +191,33 @@ class GitHubUpdateChecker(
 
             return null
         }
+
+        /**
+         * Picks the highest non-draft, non-prerelease semantic version strictly newer than
+         * [currentVersion], regardless of publish date or API array ordering.
+         */
+        fun selectHighestNewerRelease(
+            releases: List<GitHubReleaseDto>,
+            currentVersion: String,
+            supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
+        ): AvailableRelease? {
+            val best = releases
+                .filter { !it.draft && !it.prerelease && it.tagName.isNotBlank() }
+                .filter { compareVersions(it.tagName, currentVersion) > 0 }
+                .maxWithOrNull { a, b -> compareVersions(a.tagName, b.tagName) }
+                ?: return null
+
+            val apkAsset = selectApkAsset(best.assets, supportedAbis)
+            return AvailableRelease(
+                versionTag = best.tagName,
+                title = best.name?.takeIf { it.isNotBlank() } ?: "Yorune ${best.tagName}",
+                publishedAt = best.publishedAt?.substringBefore('T') ?: "",
+                changelog = best.body?.takeIf { it.isNotBlank() } ?: "No release notes provided.",
+                releasePageUrl = RELEASES_PAGE_URL,
+                apkDownloadUrl = apkAsset?.downloadUrl,
+                apkSizeBytes = apkAsset?.size ?: 0L
+            )
+        }
     }
 
     suspend fun checkLatestRelease(
@@ -174,33 +225,20 @@ class GitHubUpdateChecker(
         supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty()
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
-            val response = api.getLatestRelease(LATEST_RELEASE_API_URL)
-            if (response.code() == 404) {
+            val listResponse = api.getReleases(RELEASES_API_URL)
+            if (listResponse.code() == 404) {
                 return@withContext UpdateCheckResult.UpToDate(currentVersion)
             }
-            if (!response.isSuccessful) {
-                return@withContext UpdateCheckResult.Error(MSG_CHECK_FAILED)
+            if (listResponse.isSuccessful) {
+                val releases = listResponse.body().orEmpty()
+                val best = selectHighestNewerRelease(releases, currentVersion, supportedAbis)
+                return@withContext if (best != null) {
+                    UpdateCheckResult.UpdateAvailable(best)
+                } else {
+                    UpdateCheckResult.UpToDate(currentVersion)
+                }
             }
-            val dto = response.body() ?: return@withContext UpdateCheckResult.Error(MSG_CHECK_FAILED)
-            if (dto.draft || dto.prerelease || dto.tagName.isBlank()) {
-                return@withContext UpdateCheckResult.UpToDate(currentVersion)
-            }
-            if (compareVersions(dto.tagName, currentVersion) > 0) {
-                val apkAsset = selectApkAsset(dto.assets, supportedAbis)
-                UpdateCheckResult.UpdateAvailable(
-                    AvailableRelease(
-                        versionTag = dto.tagName,
-                        title = dto.name?.takeIf { it.isNotBlank() } ?: "Yorune ${dto.tagName}",
-                        publishedAt = dto.publishedAt?.substringBefore('T') ?: "",
-                        changelog = dto.body?.takeIf { it.isNotBlank() } ?: "No release notes provided.",
-                        releasePageUrl = RELEASES_PAGE_URL,
-                        apkDownloadUrl = apkAsset?.downloadUrl,
-                        apkSizeBytes = apkAsset?.size ?: 0L
-                    )
-                )
-            } else {
-                UpdateCheckResult.UpToDate(currentVersion)
-            }
+            return@withContext UpdateCheckResult.Error(MSG_CHECK_FAILED)
         } catch (_: Exception) {
             UpdateCheckResult.Error(MSG_CHECK_FAILED)
         }

@@ -56,6 +56,8 @@ import com.zykrave.yorune.ui.theme.CreamInkBrushStroke
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
 import com.zykrave.yorune.ui.theme.CreamInkPlainIconButton
 import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedIconBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedIconItem
 import com.zykrave.yorune.ui.theme.CreamInkTextField
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
@@ -174,22 +176,28 @@ fun FileManagerScreen(
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (currentDirUri != null) {
-                    CreamInkPlainIconButton(
-                        icon = YoruneIcons.CreateNewFolder,
-                        contentDescription = "New folder",
-                        onClick = { showCreateFolderDialog = true },
-                        tint = colors.onBackground,
-                        motion = YoruneIconMotion.BOUNCE
+                val fileBarItems = buildList {
+                    if (currentDirUri != null) {
+                        add(
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.CreateNewFolder,
+                                contentDescription = "New folder",
+                                onClick = { showCreateFolderDialog = true },
+                                motion = YoruneIconMotion.BOUNCE
+                            )
+                        )
+                    }
+                    add(
+                        CreamInkSegmentedIconItem(
+                            icon = YoruneIcons.Refresh,
+                            contentDescription = "Refresh",
+                            onClick = { refreshDir() },
+                            motion = YoruneIconMotion.SPIN
+                        )
                     )
                 }
-                CreamInkPlainIconButton(
-                    icon = YoruneIcons.Refresh,
-                    contentDescription = "Refresh",
-                    onClick = { refreshDir() },
-                    tint = colors.onBackground,
-                    motion = YoruneIconMotion.SPIN
-                )
+                CreamInkSegmentedIconBar(items = fileBarItems)
+                Spacer(modifier = Modifier.width(4.dp))
                 TextButton(colors = yoruneTextButtonColors(), onClick = onPickSafFolder) {
                     CreamInkButtonLabel("+ Storage")
                 }

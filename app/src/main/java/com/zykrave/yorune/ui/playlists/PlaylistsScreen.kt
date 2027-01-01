@@ -45,7 +45,6 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,9 +73,10 @@ import com.zykrave.yorune.ui.navigation.BindNavBarToLazyList
 import com.zykrave.yorune.ui.navigation.LocalNavBarVisibility
 import com.zykrave.yorune.ui.navigation.ShowNavBarWhenModalCloses
 import androidx.compose.ui.graphics.Color
-import com.zykrave.yorune.ui.theme.CreamInkAdaptiveButtonRow
 import com.zykrave.yorune.ui.theme.CreamInkBrushStroke
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedButtonItem
 import com.zykrave.yorune.ui.theme.CreamInkCollapsingTopBar
 import com.zykrave.yorune.ui.theme.CreamInkCollapsingTopBarDefaults
 import com.zykrave.yorune.ui.theme.CreamInkHeroOverlayIconButton
@@ -101,8 +101,6 @@ import com.zykrave.yorune.ui.theme.yoruneCheckboxColors
 import com.zykrave.yorune.ui.theme.yoruneEdgeFade
 import com.zykrave.yorune.ui.theme.yoruneIconMotion
 import com.zykrave.yorune.ui.theme.yoruneItemEntrance
-import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonBorder
-import com.zykrave.yorune.ui.theme.yoruneOutlinedButtonColors
 import com.zykrave.yorune.ui.theme.yorunePressScale
 import com.zykrave.yorune.ui.theme.yoruneTextButtonColors
 import com.zykrave.yorune.ui.music.YoruneLocatePlayingButton
@@ -726,53 +724,29 @@ private fun PlaylistDetailView(
         }
 
         item(key = "playlist_actions", contentType = "playlist_actions") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CreamInkAdaptiveButtonRow(
-                    primaryButton = {
-                        Button(
-                            onClick = onPlayAll,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneButtonColors(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(YoruneIcons.PlaySolid, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            CreamInkButtonLabel("Play")
-                        }
-                    },
-                    secondaryButton = {
-                        OutlinedButton(
-                            onClick = onShuffle,
-                            shape = RoundedCornerShape(999.dp),
-                            colors = yoruneOutlinedButtonColors(),
-                            border = yoruneOutlinedButtonBorder(),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Icon(YoruneIcons.Shuffle, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            CreamInkButtonLabel("Shuffle")
-                        }
-                    }
-                )
-                OutlinedButton(
-                    onClick = { showAddTracksDialog = true },
-                    shape = RoundedCornerShape(999.dp),
-                    colors = yoruneOutlinedButtonColors(),
-                    border = yoruneOutlinedButtonBorder(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                ) {
-                    Icon(YoruneIcons.Add, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    CreamInkButtonLabel("Add Songs")
-                }
-            }
+            CreamInkSegmentedButtonBar(
+                items = listOf(
+                    CreamInkSegmentedButtonItem(
+                        label = "Play",
+                        icon = YoruneIcons.PlaySolid,
+                        isPrimary = true,
+                        onClick = onPlayAll
+                    ),
+                    CreamInkSegmentedButtonItem(
+                        label = "Shuffle",
+                        icon = YoruneIcons.Shuffle,
+                        isPrimary = false,
+                        onClick = onShuffle
+                    ),
+                    CreamInkSegmentedButtonItem(
+                        label = "Add Songs",
+                        icon = YoruneIcons.Add,
+                        isPrimary = false,
+                        onClick = { showAddTracksDialog = true }
+                    )
+                ),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
+            )
         }
 
         itemsIndexed(

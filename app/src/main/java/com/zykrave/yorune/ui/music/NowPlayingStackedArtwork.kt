@@ -78,7 +78,8 @@ fun NowPlayingStackedArtwork(
     maxArtHeightDp: Dp,
     onSkipPrevious: () -> Unit,
     onSkipNext: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    swipeToSkipEnabled: Boolean = true
 ) {
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
@@ -162,11 +163,11 @@ fun NowPlayingStackedArtwork(
                 .fillMaxWidth()
                 .weight(1f)
                 .testTag("now_playing_stacked_artwork")
-                .pointerInput(queueSize, loops, reducedMotion) {
+                .pointerInput(queueSize, loops, reducedMotion, swipeToSkipEnabled) {
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        if (queueSize <= 1) return@awaitEachGesture
+                        if (!swipeToSkipEnabled || queueSize <= 1) return@awaitEachGesture
 
                         val downPos = down.position
                         var axisLockedVertical = false

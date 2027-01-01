@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -87,10 +88,10 @@ import com.zykrave.yorune.ui.theme.CreamInkChipMinHeight
 import com.zykrave.yorune.ui.theme.CreamInkCollapsingTopBar
 import com.zykrave.yorune.ui.theme.CreamInkCollapsingTopBarDefaults
 import com.zykrave.yorune.ui.theme.CreamInkMediaListSkeleton
-import com.zykrave.yorune.ui.theme.CreamInkPlainIconButton
 import com.zykrave.yorune.ui.theme.CreamInkScrollDivider
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedIconBar
+import com.zykrave.yorune.ui.theme.CreamInkSegmentedIconItem
 import com.zykrave.yorune.ui.theme.CreamInkTextField
-import com.zykrave.yorune.ui.theme.CreamInkTopBarSearchAndSettingsActions
 import com.zykrave.yorune.ui.theme.LocalYoruneColors
 import com.zykrave.yorune.ui.theme.LocalYoruneExtras
 import com.zykrave.yorune.ui.theme.YoruneIconMotion
@@ -339,45 +340,35 @@ fun VideoLibraryScreen(
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.weight(1f)
                     )
-                    val favSelInteraction = remember { MutableInteractionSource() }
-                    IconButton(
-                        onClick = {
-                            triggerHaptic()
-                            selectedUris.forEach { uri ->
-                                allVideos.find { it.uri == uri }?.let { viewModel.toggleVideoFavorite(it) }
-                            }
-                            selectedUris.clear()
-                        },
-                        interactionSource = favSelInteraction,
-                        modifier = Modifier
-                            .yorunePressScale(favSelInteraction, pressedScale = 0.92f)
-                            .size(48.dp)
-                    ) {
-                        Icon(
-                            YoruneIcons.FavoriteBorder,
-                            contentDescription = "Favorite selected",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.yoruneIconMotion(favSelInteraction, YoruneIconMotion.BOUNCE)
-                        )
-                    }
-                    val delSelInteraction = remember { MutableInteractionSource() }
-                    IconButton(
-                        onClick = {
-                            selectedUris.forEach { viewModel.deleteVideoFromLibrary(it) }
-                            selectedUris.clear()
-                        },
-                        interactionSource = delSelInteraction,
-                        modifier = Modifier
-                            .yorunePressScale(delSelInteraction, pressedScale = 0.92f)
-                            .size(48.dp)
-                    ) {
-                        Icon(
-                            YoruneIcons.Delete,
-                            contentDescription = "Remove selected",
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.yoruneIconMotion(delSelInteraction, YoruneIconMotion.WIGGLE)
-                        )
-                    }
+                    CreamInkSegmentedIconBar(
+                        items = listOf(
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.FavoriteBorder,
+                                contentDescription = "Favorite selected",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                motion = YoruneIconMotion.BOUNCE,
+                                onClick = {
+                                    triggerHaptic()
+                                    selectedUris.forEach { uri ->
+                                        allVideos.find { it.uri == uri }?.let { viewModel.toggleVideoFavorite(it) }
+                                    }
+                                    selectedUris.clear()
+                                }
+                            ),
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.Delete,
+                                contentDescription = "Remove selected",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                motion = YoruneIconMotion.WIGGLE,
+                                onClick = {
+                                    selectedUris.forEach { viewModel.deleteVideoFromLibrary(it) }
+                                    selectedUris.clear()
+                                }
+                            )
+                        ),
+                        containerColorOverride = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f),
+                        borderOverride = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f))
+                    )
                 }
             } else if (openedFolderPath != null) {
                 Row(
@@ -418,46 +409,50 @@ fun VideoLibraryScreen(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    val sortVideosCd = stringResource(id = R.string.cd_sort_videos)
+                    val folderOptionsCd = stringResource(id = R.string.cd_folder_options)
+                    val folderBarItems = buildList {
                         if (isSortableView) {
-                            Box {
-                                CreamInkPlainIconButton(
+                            add(
+                                CreamInkSegmentedIconItem(
                                     icon = YoruneIcons.Sort,
-                                    contentDescription = stringResource(id = R.string.cd_sort_videos),
+                                    contentDescription = sortVideosCd,
                                     onClick = { showSortMenu = true },
-                                    tint = colors.onBackground,
                                     motion = YoruneIconMotion.BOUNCE,
-                                    modifier = Modifier.testTag("video_sort_button")
+                                    testTag = "video_sort_button",
+                                    overlayContent = {
+                                        VideoSortDropdownMenu(
+                                            expanded = showSortMenu,
+                                            selectedOption = sortOption,
+                                            onSelect = { viewModel.setVideoSortOption(it) },
+                                            onDismiss = { showSortMenu = false }
+                                        )
+                                    }
                                 )
-                                VideoSortDropdownMenu(
-                                    expanded = showSortMenu,
-                                    selectedOption = sortOption,
-                                    onSelect = { viewModel.setVideoSortOption(it) },
-                                    onDismiss = { showSortMenu = false }
-                                )
-                            }
+                            )
                         }
-
-                        CreamInkPlainIconButton(
-                            icon = if (isGrid) YoruneIcons.ViewList else YoruneIcons.GridView,
-                            contentDescription = "Switch grid or list layout",
-                            onClick = { viewModel.setVideoLibraryGridView(!isGrid) },
-                            tint = colors.onBackground,
-                            motion = YoruneIconMotion.FLIP,
-                            modifier = Modifier.testTag("video_layout_toggle_button")
+                        add(
+                            CreamInkSegmentedIconItem(
+                                icon = if (isGrid) YoruneIcons.ViewList else YoruneIcons.GridView,
+                                contentDescription = "Switch grid or list layout",
+                                onClick = { viewModel.setVideoLibraryGridView(!isGrid) },
+                                motion = YoruneIconMotion.FLIP,
+                                testTag = "video_layout_toggle_button"
+                            )
                         )
-
                         if (currentFolder != null) {
-                            CreamInkPlainIconButton(
-                                icon = YoruneIcons.MoreVert,
-                                contentDescription = stringResource(id = R.string.cd_folder_options),
-                                onClick = { contextFolder = currentFolder },
-                                tint = colors.onBackground,
-                                motion = YoruneIconMotion.BOUNCE,
-                                modifier = Modifier.testTag("video_folder_page_more_button")
+                            add(
+                                CreamInkSegmentedIconItem(
+                                    icon = YoruneIcons.MoreVert,
+                                    contentDescription = folderOptionsCd,
+                                    onClick = { contextFolder = currentFolder },
+                                    motion = YoruneIconMotion.BOUNCE,
+                                    testTag = "video_folder_page_more_button"
+                                )
                             )
                         }
                     }
+                    CreamInkSegmentedIconBar(items = folderBarItems)
                 }
                 CreamInkScrollDivider(visible = showOpenedFolderDivider)
             }
@@ -897,48 +892,67 @@ fun VideoLibraryScreen(
                 collapseFraction = activeCollapseFraction,
                 modifier = Modifier.align(Alignment.TopCenter),
                 actions = {
-                    if (isSortableView) {
-                        Box {
-                            CreamInkPlainIconButton(
-                                icon = YoruneIcons.Sort,
-                                contentDescription = stringResource(id = R.string.cd_sort_videos),
-                                onClick = { showSortMenu = true },
-                                tint = colors.onBackground,
-                                motion = YoruneIconMotion.BOUNCE,
-                                modifier = Modifier.testTag("video_sort_button")
-                            )
-                            VideoSortDropdownMenu(
-                                expanded = showSortMenu,
-                                selectedOption = sortOption,
-                                onSelect = { viewModel.setVideoSortOption(it) },
-                                onDismiss = { showSortMenu = false }
+                    val sortCd = stringResource(id = R.string.cd_sort_videos)
+                    val settingsCd = stringResource(id = R.string.cd_settings)
+                    val rootBarItems = buildList {
+                        if (isSortableView) {
+                            add(
+                                CreamInkSegmentedIconItem(
+                                    icon = YoruneIcons.Sort,
+                                    contentDescription = sortCd,
+                                    onClick = { showSortMenu = true },
+                                    motion = YoruneIconMotion.BOUNCE,
+                                    testTag = "video_sort_button",
+                                    overlayContent = {
+                                        VideoSortDropdownMenu(
+                                            expanded = showSortMenu,
+                                            selectedOption = sortOption,
+                                            onSelect = { viewModel.setVideoSortOption(it) },
+                                            onDismiss = { showSortMenu = false }
+                                        )
+                                    }
+                                )
                             )
                         }
+                        add(
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.Refresh,
+                                contentDescription = "Rescan videos",
+                                onClick = { viewModel.scanLibrary() },
+                                motion = YoruneIconMotion.SPIN,
+                                continuousSpin = scanStatus.isScanning,
+                                testTag = "video_rescan_button"
+                            )
+                        )
+                        add(
+                            CreamInkSegmentedIconItem(
+                                icon = if (isGrid) YoruneIcons.ViewList else YoruneIcons.GridView,
+                                contentDescription = "Switch grid or list layout",
+                                onClick = { viewModel.setVideoLibraryGridView(!isGrid) },
+                                motion = YoruneIconMotion.FLIP,
+                                testTag = "video_layout_toggle_button"
+                            )
+                        )
+                        add(
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.Search,
+                                contentDescription = "Search videos",
+                                onClick = onOpenSearch,
+                                motion = YoruneIconMotion.TILT,
+                                testTag = "video_search_button"
+                            )
+                        )
+                        add(
+                            CreamInkSegmentedIconItem(
+                                icon = YoruneIcons.Settings,
+                                contentDescription = settingsCd,
+                                onClick = onOpenSettings,
+                                motion = YoruneIconMotion.GEAR,
+                                testTag = "video_settings_button"
+                            )
+                        )
                     }
-                    CreamInkPlainIconButton(
-                        icon = YoruneIcons.Refresh,
-                        contentDescription = "Rescan videos",
-                        onClick = { viewModel.scanLibrary() },
-                        tint = colors.onBackground,
-                        motion = YoruneIconMotion.SPIN,
-                        continuousSpin = scanStatus.isScanning,
-                        modifier = Modifier.testTag("video_rescan_button")
-                    )
-                    CreamInkPlainIconButton(
-                        icon = if (isGrid) YoruneIcons.ViewList else YoruneIcons.GridView,
-                        contentDescription = "Switch grid or list layout",
-                        onClick = { viewModel.setVideoLibraryGridView(!isGrid) },
-                        tint = colors.onBackground,
-                        motion = YoruneIconMotion.FLIP,
-                        modifier = Modifier.testTag("video_layout_toggle_button")
-                    )
-                    CreamInkTopBarSearchAndSettingsActions(
-                        onOpenSearch = onOpenSearch,
-                        onOpenSettings = onOpenSettings,
-                        searchContentDescription = "Search videos",
-                        searchTestTag = "video_search_button",
-                        settingsTestTag = "video_settings_button"
-                    )
+                    CreamInkSegmentedIconBar(items = rootBarItems)
                 },
                 pinnedSubContent = {
                     LazyRow(

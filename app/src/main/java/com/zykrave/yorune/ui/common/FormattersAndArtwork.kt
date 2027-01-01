@@ -17,12 +17,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -49,6 +51,7 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import coil.size.Precision
 import com.zykrave.yorune.R
+import com.zykrave.yorune.data.local.AudioTrackEntity
 import com.zykrave.yorune.data.media.AudioArtworkRequest
 import com.zykrave.yorune.data.media.VideoThumbnailRequest
 import com.zykrave.yorune.ui.theme.CreamInkButtonLabel
@@ -83,6 +86,78 @@ fun formatDuration(ms: Long): String {
         append(':')
         if (seconds < 10L) append('0')
         append(seconds)
+    }
+}
+
+private val LOSSLESS_FORMAT_TAGS = setOf("FLAC", "ALAC", "WAV", "AIFF", "DSD", "APE", "PCM")
+
+/**
+ * Resolves a short uppercase audio format label (e.g., "FLAC", "MP3", "AAC") from MIME type
+ * or file extension, or returns null when blank/unrecognized.
+ */
+fun formatAudioFormatTag(mimeType: String, displayName: String = ""): String? {
+    val mime = mimeType.trim().lowercase()
+    val ext = displayName.substringAfterLast('.', "").trim().lowercase()
+    return when {
+        mime.contains("flac") || ext == "flac" -> "FLAC"
+        mime.contains("alac") || ext == "alac" -> "ALAC"
+        mime.contains("wav") || mime.contains("x-wav") || ext == "wav" -> "WAV"
+        mime.contains("aiff") || ext == "aiff" || ext == "aif" -> "AIFF"
+        mime.contains("dsd") || mime.contains("dsf") || ext == "dsf" || ext == "dff" -> "DSD"
+        mime.contains("ape") || ext == "ape" -> "APE"
+        mime.contains("opus") || ext == "opus" -> "OPUS"
+        mime.contains("ogg") || mime.contains("vorbis") || ext == "ogg" -> "OGG"
+        mime.contains("aac") || ext == "aac" -> "AAC"
+        mime.contains("mp4") || mime.contains("m4a") || ext == "m4a" -> "M4A"
+        mime.contains("wma") || ext == "wma" -> "WMA"
+        mime.contains("mpeg") || mime.contains("mp3") || ext == "mp3" -> "MP3"
+        mime.startsWith("audio/") -> mime.removePrefix("audio/").removePrefix("x-").uppercase().takeIf { it.isNotBlank() && it.length <= 6 }
+        else -> null
+    }
+}
+
+/**
+ * Returns true for lossless formats (FLAC, ALAC, WAV, AIFF, DSD, APE, PCM) or high-bitrate tracks (>= 320 kbps).
+ */
+fun isHdAudioTrack(track: AudioTrackEntity): Boolean {
+    val formatTag = formatAudioFormatTag(track.mimeType, track.displayName)
+    return (formatTag != null && formatTag in LOSSLESS_FORMAT_TAGS) || track.bitrateKbps >= 320
+}
+
+/**
+ * Formats compact technical specs (e.g. "FLAC • 1024 kbps" or "MP3 • 320 kbps"), omitting missing values.
+ */
+fun formatAudioSpecsLabel(track: AudioTrackEntity): String? {
+    val parts = buildList {
+        formatAudioFormatTag(track.mimeType, track.displayName)?.let { add(it) }
+        if (track.bitrateKbps > 0) add("${track.bitrateKbps} kbps")
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" • ")
+}
+
+/**
+ * Compact Cream Ink pill badge for HD / HQ audio quality indicators.
+ */
+@Composable
+fun CreamInkAudioQualityBadge(
+    label: String = "HQ",
+    modifier: Modifier = Modifier
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    Surface(
+        shape = CircleShape,
+        color = accent.copy(alpha = 0.14f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+        modifier = modifier
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = accent,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+        )
     }
 }
 
