@@ -678,10 +678,12 @@ fun MusicLibraryScreen(
                                 onPickSafFolder = onPickSafFolder,
                                 openingKey = "wheel_${activeCategory.name}"
                             )
-                            SongViewStyle.ARC_TIMELINE -> SongArcTimelineContent(
+                            SongViewStyle.ARC_RAIL -> SongArcRailContent(
                                 tracks = list,
                                 playingUri = playbackState.currentTrack?.uri,
                                 isPlaying = playbackState.isPlaying,
+                                positionMsFlow = viewModel.playbackPositionMs,
+                                durationMs = playbackState.durationMs,
                                 selectedUris = selectedUris,
                                 onTrackClick = { idx ->
                                     triggerHaptic()
@@ -1410,7 +1412,7 @@ private fun songViewStyleIcon(style: SongViewStyle): androidx.compose.ui.graphic
     SongViewStyle.COVER_FLOW -> YoruneIcons.ViewCarousel
     SongViewStyle.STACKED_DECK -> YoruneIcons.Layers
     SongViewStyle.WHEEL -> YoruneIcons.GraphicEq
-    SongViewStyle.ARC_TIMELINE -> YoruneIcons.History
+    SongViewStyle.ARC_RAIL -> YoruneIcons.MyLocation
 }
 
 @Composable

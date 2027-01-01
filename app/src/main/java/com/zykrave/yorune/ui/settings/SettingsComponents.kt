@@ -1,7 +1,13 @@
 package com.zykrave.yorune.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -35,13 +41,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -59,6 +72,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -309,6 +323,10 @@ fun SettingsSectionCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     highlighted: Boolean = false,
+    isCollapsible: Boolean = false,
+    isExpanded: Boolean = true,
+    onToggleExpanded: (() -> Unit)? = null,
+    collapsedSummary: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val extras = LocalYoruneExtras.current
@@ -320,6 +338,22 @@ fun SettingsSectionCard(
         animationSpec = tween(durationMillis = if (extras.reducedMotion) 0 else 280),
         label = "settings_card_highlight_container"
     )
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        animationSpec = tween(durationMillis = if (extras.reducedMotion) 0 else 220),
+        label = "settings_card_chevron_rotation"
+    )
+
+    val effectiveExpanded = !isCollapsible || isExpanded
+    val headerModifier = if (isCollapsible && onToggleExpanded != null) {
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onToggleExpanded)
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+    } else {
+        Modifier.fillMaxWidth()
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -331,29 +365,258 @@ fun SettingsSectionCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = colors.accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                .then(
+                    if (isCollapsible) {
+                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                    } else {
+                        Modifier.padding(16.dp)
+                    }
                 )
-                CreamInkBrushStroke(width = 32.dp, height = 3.dp)
-                if (!subtitle.isNullOrBlank()) {
+        ) {
+            Row(
+                modifier = headerModifier,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.mutedText,
-                        maxLines = 2,
+                        text = title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.accent,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                    CreamInkBrushStroke(width = 32.dp, height = 3.dp)
+                    val shownSubtitle = if (isCollapsible && !effectiveExpanded && !collapsedSummary.isNullOrBlank()) {
+                        collapsedSummary
+                    } else {
+                        subtitle
+                    }
+                    if (!shownSubtitle.isNullOrBlank()) {
+                        Text(
+                            text = shownSubtitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.mutedText,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp, bottom = 2.dp)
+                        )
+                    }
+                }
+                if (isCollapsible) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = YoruneIcons.KeyboardArrowDown,
+                        contentDescription = if (effectiveExpanded) "Collapse section" else "Expand section",
+                        tint = colors.mutedText,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .graphicsLayer { rotationZ = chevronRotation }
                     )
                 }
             }
-            content()
+            if (isCollapsible) {
+                AnimatedVisibility(
+                    visible = effectiveExpanded,
+                    enter = if (extras.reducedMotion) fadeIn(tween(1))
+                    else expandVertically(tween(220)) + fadeIn(tween(180)),
+                    exit = if (extras.reducedMotion) fadeOut(tween(1))
+                    else shrinkVertically(tween(200)) + fadeOut(tween(140))
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.height(12.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    content = content
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Compact single-line picker row displaying the label, current selection in a subtle Cream Ink
+ * pill badge, and a trailing chevron. Tapping opens a rounded Cream Ink [ModalBottomSheet].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> SettingsPickerRow(
+    title: String,
+    options: List<T>,
+    selected: T,
+    labelProvider: (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    optionTestTag: ((T) -> String)? = null,
+    isNew: Boolean = false
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val cs = MaterialTheme.colorScheme
+    var showSheet by remember { mutableStateOf(false) }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .yorunePressScale(interactionSource, pressedScale = 0.985f)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = Role.Button,
+                onClick = { showSheet = true }
+            )
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isNew) {
+                    CreamInkNewBadge()
+                }
+            }
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mutedText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Surface(
+            shape = CircleShape,
+            color = creamInkTonalPlateColor(onCard = true),
+            border = creamInkCardBorder()
+        ) {
+            Text(
+                text = labelProvider(selected),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurface,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Icon(
+            imageVector = Icons.Rounded.ChevronRight,
+            contentDescription = null,
+            tint = colors.mutedText,
+            modifier = Modifier.size(18.dp)
+        )
+    }
+
+    if (showSheet) {
+        val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
+        ModalBottomSheet(
+            onDismissRequest = { showSheet = false },
+            shape = sheetShape,
+            containerColor = colors.cardSurface,
+            contentColor = colors.onSurface,
+            scrimColor = colors.scrim,
+            dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outlineSubtle) }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.mutedText,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    itemsIndexed(options, key = { idx, _ -> idx }) { _, option ->
+                        val isSelected = option == selected
+                        val rowShape = RoundedCornerShape(14.dp)
+                        Surface(
+                            shape = rowShape,
+                            color = if (isSelected) cs.primary.copy(alpha = 0.12f) else Color.Transparent,
+                            border = if (isSelected) BorderStroke(1.dp, cs.primary.copy(alpha = 0.35f)) else null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(if (optionTestTag != null) Modifier.testTag(optionTestTag(option)) else Modifier)
+                                .clip(rowShape)
+                                .clickable {
+                                    onSelect(option)
+                                    showSheet = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = null,
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = cs.primary,
+                                        unselectedColor = colors.mutedText
+                                    )
+                                )
+                                Text(
+                                    text = labelProvider(option),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (isSelected) cs.primary else colors.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

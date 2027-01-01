@@ -1,16 +1,29 @@
 package com.zykrave.yorune.playback
 
+import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
+import androidx.core.content.ContextCompat
+import com.zykrave.yorune.YoruneApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
@@ -51,6 +64,45 @@ class LibVlcVideoController(
     private var layoutChangeListener: View.OnLayoutChangeListener? = null
 
     private val isReleased = AtomicBoolean(false)
+    private val noisyScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var noisyPrefJob: Job? = null
+    private var noisyReceiverRegistered = false
+    @Volatile
+    private var pauseOnHeadphoneDisconnect: Boolean = true
+
+    private val becomingNoisyReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY &&
+                pauseOnHeadphoneDisconnect &&
+                _isPlaying.value
+            ) {
+                pause()
+            }
+        }
+    }
+
+    init {
+        val prefs = (appContext as? YoruneApplication)?.preferences
+        if (prefs != null) {
+            noisyPrefJob = noisyScope.launch {
+                prefs.settingsFlow
+                    .map { it.pauseOnHeadphoneDisconnect }
+                    .distinctUntilChanged()
+                    .collect { enabled ->
+                        pauseOnHeadphoneDisconnect = enabled
+                    }
+            }
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                appContext,
+                becomingNoisyReceiver,
+                IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            noisyReceiverRegistered = true
+        }
+    }
 
     @Volatile
     private var pendingStartPositionMs: Long = 0L
@@ -375,6 +427,13 @@ class LibVlcVideoController(
      */
     fun release() {
         if (!isReleased.compareAndSet(false, true)) return
+
+        noisyPrefJob?.cancel()
+        noisyPrefJob = null
+        if (noisyReceiverRegistered) {
+            noisyReceiverRegistered = false
+            runCatching { appContext.unregisterReceiver(becomingNoisyReceiver) }
+        }
 
         // Always detach views on the main thread before releasing native libVLC resources.
         runOnMainThread {

@@ -7,6 +7,7 @@ import android.animation.ObjectAnimator
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -69,6 +70,8 @@ class MainActivity : ComponentActivity() {
     private val pendingResumeVideoPositionMs = mutableStateOf<Long?>(null)
     private val pendingOpenNowPlaying = mutableStateOf(false)
     private val pendingOpenTab = mutableStateOf<String?>(null)
+    private val pendingExternalUri = mutableStateOf<Uri?>(null)
+    private val pendingExternalMimeType = mutableStateOf<String?>(null)
     private val isInPipModeState = mutableStateOf(false)
     private val setupState = mutableStateOf(SetupState.LOADING)
     private val onboardingStore by lazy { OnboardingStore(applicationContext) }
@@ -151,7 +154,9 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.auto(transparentArgb, transparentArgb),
             navigationBarStyle = SystemBarStyle.auto(transparentArgb, transparentArgb)
         )
-        consumeIntent(intent)
+        if (savedInstanceState == null) {
+            consumeIntent(intent)
+        }
         lifecycleScope.launch {
             setupState.value = onboardingStore.loadAndPersistInitialState()
         }
@@ -213,27 +218,9 @@ class MainActivity : ComponentActivity() {
                 dynamicArtworkAccent = dynamicArtworkColor,
                 customAccentColor = settings.activeCustomAccentFor(isDark)?.let { Color(it) }
             ) {
-                when (setupState.value) {
-                    SetupState.LOADING -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.background)
-                        )
-                    }
-                    SetupState.SHOW_WELCOME -> {
-                        val finishSetup: () -> Unit = {
-                            setupState.value = SetupState.COMPLETED
-                            lifecycleScope.launch {
-                                onboardingStore.markSetupCompleted()
-                            }
-                        }
-                        OnboardingFlow(
-                            viewModel = viewModel,
-                            onFinish = finishSetup
-                        )
-                    }
-                    SetupState.COMPLETED -> {
+                val hasExternalOpen = pendingExternalUri.value != null
+                when {
+                    hasExternalOpen || setupState.value == SetupState.COMPLETED -> {
                         YoruneShell(
                             viewModel = viewModel,
                             pendingResumeVideoUri = pendingResumeVideoUri.value,
@@ -246,6 +233,12 @@ class MainActivity : ComponentActivity() {
                             onConsumeOpenNowPlaying = { pendingOpenNowPlaying.value = false },
                             pendingOpenTab = pendingOpenTab.value,
                             onConsumeOpenTab = { pendingOpenTab.value = null },
+                            pendingExternalUri = pendingExternalUri.value,
+                            pendingExternalMimeType = pendingExternalMimeType.value,
+                            onConsumeExternalUri = {
+                                pendingExternalUri.value = null
+                                pendingExternalMimeType.value = null
+                            },
                             isInPipMode = isInPipModeState.value,
                             onExitApp = {
                                 if (settings.stopPlaybackOnAppClose) {
@@ -253,6 +246,25 @@ class MainActivity : ComponentActivity() {
                                 }
                                 finishAffinity()
                             }
+                        )
+                    }
+                    setupState.value == SetupState.LOADING -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
+                        )
+                    }
+                    else -> {
+                        val finishSetup: () -> Unit = {
+                            setupState.value = SetupState.COMPLETED
+                            lifecycleScope.launch {
+                                onboardingStore.markSetupCompleted()
+                            }
+                        }
+                        OnboardingFlow(
+                            viewModel = viewModel,
+                            onFinish = finishSetup
                         )
                     }
                 }
@@ -328,6 +340,26 @@ class MainActivity : ComponentActivity() {
 
     private fun consumeIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data
+            if (uri != null && (uri.scheme.equals("content", ignoreCase = true) || uri.scheme.equals("file", ignoreCase = true))) {
+                // Keep URI read permission available for our process and MediaSessionService.
+                if (uri.scheme.equals("content", ignoreCase = true)) {
+                    runCatching {
+                        val takeFlags = intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        if (takeFlags != 0) {
+                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    }
+                    runCatching {
+                        grantUriPermission(packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
+                pendingExternalUri.value = uri
+                pendingExternalMimeType.value = intent.type
+                return
+            }
+        }
         val resumeUri = intent.getStringExtra(YoruneWidgetUpdater.EXTRA_RESUME_VIDEO_URI)
         if (!resumeUri.isNullOrBlank()) {
             val savedPos = intent.getLongExtra(YoruneWidgetUpdater.EXTRA_RESUME_VIDEO_POSITION_MS, -1L)

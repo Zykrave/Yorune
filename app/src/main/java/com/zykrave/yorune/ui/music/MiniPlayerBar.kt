@@ -72,7 +72,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
 import kotlin.math.sin
 
-val MINI_PLAYER_HEIGHT = 68.dp
+val MINI_PLAYER_HEIGHT = 64.dp
 
 /**
  * Compact Cream Ink floating Mini-Player with 28dp floating bar radius, 1.5dp hairline border,

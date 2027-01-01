@@ -10,18 +10,26 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +55,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -70,8 +79,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -83,7 +95,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.roundToInt
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -198,6 +213,9 @@ fun YoruneShell(
     onConsumeOpenNowPlaying: () -> Unit = {},
     pendingOpenTab: String? = null,
     onConsumeOpenTab: () -> Unit = {},
+    pendingExternalUri: android.net.Uri? = null,
+    pendingExternalMimeType: String? = null,
+    onConsumeExternalUri: () -> Unit = {},
     isInPipMode: Boolean = false,
     onExitApp: () -> Unit
 ) {
@@ -312,6 +330,123 @@ fun YoruneShell(
         }
     }
 
+    // External "Open with" ACTION_VIEW handler (audio -> Now Playing, video -> Video Player)
+    LaunchedEffect(pendingExternalUri, pendingExternalMimeType) {
+        val uri = pendingExternalUri ?: return@LaunchedEffect
+        val result = withContext(Dispatchers.IO) {
+            if (!com.zykrave.yorune.playback.isUriAccessible(context, uri.toString())) {
+                return@withContext null
+            }
+            val resolvedMime = (pendingExternalMimeType?.takeIf { it.isNotBlank() && it != "*/*" }
+                ?: runCatching { context.contentResolver.getType(uri) }.getOrNull()
+                ?: "").lowercase()
+            val displayName = runCatching {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()
+                ?: uri.lastPathSegment?.substringAfterLast('/')
+                ?: "Media"
+            val ext = displayName.substringAfterLast('.', "").lowercase()
+            val isVideo = resolvedMime.startsWith("video/") ||
+                ext in setOf("mp4", "mkv", "webm", "avi", "mov", "flv", "wmv", "3gp", "m4v", "ts")
+
+            val retriever = android.media.MediaMetadataRetriever()
+            var title = displayName.substringBeforeLast('.').ifBlank { displayName }
+            var artist = "Unknown Artist"
+            var album = "External"
+            var durationMs = 0L
+            var artworkUri: String? = null
+            var width = 0
+            var height = 0
+
+            try {
+                retriever.setDataSource(context, uri)
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_TITLE)
+                    ?.takeIf { it.isNotBlank() }?.let { title = it }
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ARTIST)
+                    ?.takeIf { it.isNotBlank() }?.let { artist = it }
+                retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUM)
+                    ?.takeIf { it.isNotBlank() }?.let { album = it }
+                durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+                    ?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+                if (isVideo) {
+                    width = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                        ?.toIntOrNull() ?: 0
+                    height = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                        ?.toIntOrNull() ?: 0
+                } else {
+                    val artBytes = retriever.embeddedPicture
+                    if (artBytes != null && artBytes.isNotEmpty()) {
+                        val artFile = java.io.File(context.cacheDir, "external_open_cover.img")
+                        runCatching {
+                            artFile.writeBytes(artBytes)
+                            artworkUri = Uri.fromFile(artFile).toString()
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Keep filename fallback metadata and fallback cover.
+            } finally {
+                runCatching { retriever.release() }
+            }
+
+            if (isVideo) {
+                val videoItem = com.zykrave.yorune.data.local.VideoItemEntity(
+                    uri = uri.toString(),
+                    displayName = displayName,
+                    title = title,
+                    durationMs = durationMs,
+                    width = width,
+                    height = height,
+                    mimeType = resolvedMime.ifBlank { "video/*" }
+                )
+                videoItem
+            } else {
+                com.zykrave.yorune.data.local.AudioTrackEntity(
+                    uri = uri.toString(),
+                    displayName = displayName,
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    durationMs = durationMs,
+                    mimeType = resolvedMime.ifBlank { "audio/*" },
+                    artworkUri = artworkUri
+                )
+            }
+        }
+
+        if (result == null) {
+            viewModel.showToast("Can't open this file")
+        } else if (result is com.zykrave.yorune.data.local.VideoItemEntity) {
+            if (playbackState.isPlaying) {
+                viewModel.playback.pauseForVideoPlayback()
+            }
+            showSettings = false
+            playerSheetState.collapseImmediate()
+            viewModel.openVideoSession(
+                video = result,
+                initialPositionOverrideMs = 0L,
+                playlistOverride = listOf(result)
+            )
+        } else if (result is com.zykrave.yorune.data.local.AudioTrackEntity) {
+            showSettings = false
+            viewModel.closeVideoSession()
+            viewModel.playback.playExternalTrack(result)
+            playerSheetState.expand(
+                reducedMotion = reducedMotion,
+                animationSpeed = settings.animationSpeed
+            )
+        }
+        onConsumeExternalUri()
+    }
+
     // Deep-link from Video Widget ("Resume") without subscribing root shell to allVideos emissions
     LaunchedEffect(pendingResumeVideoUri) {
         if (!pendingResumeVideoUri.isNullOrBlank()) {
@@ -404,7 +539,7 @@ fun YoruneShell(
 
     val navBarBottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
-    var measuredBottomNavHeight by remember { mutableStateOf(62.dp) }
+    var measuredBottomNavHeight by remember { mutableStateOf(58.dp) }
     val navBarBottomMargin = 12.dp
     val miniPlayerNavGap = 8.dp
     val compactMiniBottomOffset = navBarBottomInset + navBarBottomMargin + measuredBottomNavHeight + miniPlayerNavGap
@@ -980,6 +1115,9 @@ private fun BottomDockScrim(
     )
 }
 
+private val FLOATING_BAR_HORIZONTAL_MARGIN = 16.dp
+private val FLOATING_BAR_MAX_WIDTH = 460.dp
+
 @Composable
 private fun CreamInkBottomNavBar(
     tabs: List<NavTab>,
@@ -989,180 +1127,196 @@ private fun CreamInkBottomNavBar(
     onSelectTab: (NavTab) -> Unit,
     onBarHeightMeasured: (Int) -> Unit = {}
 ) {
+    if (tabs.isEmpty()) return
     val extras = LocalYoruneExtras.current
     val colors = LocalYoruneColors.current
-    val barInnerPadding = 6.dp
-    val barShape = MaterialTheme.shapes.extraLarge
-    val pillShape = RoundedCornerShape((extras.modalRadius - barInnerPadding).coerceAtLeast(0.dp))
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val cs = MaterialTheme.colorScheme
+    val barBorderColor = if (extras.isDark) colors.outlineStrong else colors.outlineSubtle
+    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val latestTabs by rememberUpdatedState(tabs)
+    val latestOnSelectTab by rememberUpdatedState(onSelectTab)
+    val latestHapticEnabled by rememberUpdatedState(extras.hapticFeedback)
+    var isDragging by remember { mutableStateOf(false) }
+    var dragSlotFloat by remember { mutableFloatStateOf(selectedIndex.toFloat()) }
+    var hoveredSlot by remember { mutableIntStateOf(selectedIndex) }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+            .padding(
+                start = FLOATING_BAR_HORIZONTAL_MARGIN,
+                end = FLOATING_BAR_HORIZONTAL_MARGIN,
+                bottom = 12.dp
+            ),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             color = colors.cardSurface,
             contentColor = colors.onSurface,
-            shape = barShape,
+            shape = CircleShape,
             shadowElevation = if (extras.enableShadows) 8.dp else 0.dp,
             tonalElevation = 0.dp,
-            border = creamInkModalBorder(),
+            border = BorderStroke(1.dp, barBorderColor),
             modifier = Modifier
-                .widthIn(max = 460.dp)
+                .widthIn(max = FLOATING_BAR_MAX_WIDTH)
                 .fillMaxWidth()
+                .height(58.dp)
                 .onSizeChanged { size -> onBarHeightMeasured(size.height) }
                 .testTag("cream_ink_bottom_nav")
         ) {
-            Row(
+            BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = barInnerPadding, vertical = barInnerPadding),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .fillMaxSize()
+                    .padding(5.dp)
             ) {
-                // Equal fixed weight slots prevent layout thrashing across neighbors on tab switches;
-                // active pill scale/alpha and tint animate purely in graphicsLayer/draw phase.
-                tabs.forEach { tab ->
-                    val isSelected = tab == selectedTab
-                    val activeProgress = animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0f,
-                        animationSpec = if (reducedMotion) {
-                            CreamInkMotion.fadeTween(extras.animationSpeed, baseMs = 180)
-                        } else {
-                            CreamInkMotion.movementSpring(extras.animationSpeed)
-                        },
-                        label = "nav_pill_active_${tab.route}"
-                    )
-                    val targetIconTint = if (isSelected) primaryColor else onSurfaceVariant
-                    val iconTint by animateColorAsState(
-                        targetValue = targetIconTint,
-                        animationSpec = CreamInkMotion.fadeTween(extras.animationSpeed, baseMs = 200),
-                        label = "nav_icon_tint_${tab.route}"
-                    )
-                    val tabLabel = navLabelFor(tab)
-                    val tabDescription = navContentDescriptionFor(tab)
-                    val tabInteractionSource = remember(tab) { MutableInteractionSource() }
-                    val allowHop = !reducedMotion && extras.enableComplexAnimations && !extras.isLowPerformance
-                    val hopPx = with(LocalDensity.current) { 4.dp.toPx() }
-                    val hopOffsetY = remember(tab) { Animatable(0f) }
-                    val hopScale = remember(tab) { Animatable(1f) }
-                    var wasSelected by remember(tab) { mutableStateOf(isSelected) }
+                val slotWidth = maxWidth / tabs.size
+                val slotWidthPx = with(density) { slotWidth.toPx() }.coerceAtLeast(1f)
+                val animatedOffsetX by animateDpAsState(
+                    targetValue = slotWidth * selectedIndex,
+                    animationSpec = if (reducedMotion) {
+                        snap()
+                    } else {
+                        spring(dampingRatio = 0.8f, stiffness = 420f)
+                    },
+                    label = "nav_sliding_pill_offset"
+                )
+                val activeDisplayTab = if (isDragging && hoveredSlot in tabs.indices) {
+                    tabs[hoveredSlot]
+                } else {
+                    selectedTab
+                }
 
-                    LaunchedEffect(isSelected, allowHop, extras.animationSpeed, hopPx) {
-                        val becameSelected = !wasSelected && isSelected
-                        wasSelected = isSelected
-                        if (!allowHop) {
-                            hopOffsetY.snapTo(0f)
-                            hopScale.snapTo(1f)
-                            return@LaunchedEffect
-                        }
-                        if (becameSelected) {
-                            val hopSpec = CreamInkMotion.navHopSpring(extras.animationSpeed)
-                            hopOffsetY.snapTo(-hopPx)
-                            hopScale.snapTo(1.15f)
-                            launch { hopOffsetY.animateTo(0f, hopSpec) }
-                            hopScale.animateTo(1f, hopSpec)
-                        } else if (!isSelected) {
-                            hopOffsetY.snapTo(0f)
-                            hopScale.snapTo(1f)
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 50.dp)
-                            .clip(pillShape)
-                            .then(
-                                if (interactive) {
-                                    Modifier.selectable(
-                                        selected = isSelected,
-                                        interactionSource = tabInteractionSource,
-                                        indication = LocalIndication.current,
-                                        onClick = { onSelectTab(tab) },
-                                        role = Role.Tab
-                                    )
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .semantics {
-                                contentDescription = tabDescription
+                // Single sliding pill indicator locked to touch while dragging, spring-snapped otherwise
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            val px = if (isDragging) {
+                                (dragSlotFloat * slotWidthPx).roundToInt()
+                            } else {
+                                animatedOffsetX.roundToPx()
                             }
-                            .testTag("nav_tab_${tab.route}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        // Active pill backdrop animated purely via graphicsLayer
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .graphicsLayer {
-                                    val p = activeProgress.value.coerceIn(0f, 1f)
-                                    alpha = p
-                                    val s = if (reducedMotion) 1f else 0.90f + 0.10f * p
-                                    scaleX = s
-                                    scaleY = s
-                                }
-                                .clip(pillShape)
-                                .background(primaryContainer)
-                                .border(
-                                    width = 0.8.dp,
-                                    color = primaryColor.copy(alpha = 0.30f),
-                                    shape = pillShape
-                                )
+                            IntOffset(x = px, y = 0)
+                        }
+                        .width(slotWidth)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(cs.primaryContainer)
+                        .border(
+                            width = 1.dp,
+                            color = cs.primary.copy(alpha = 0.28f),
+                            shape = CircleShape
                         )
+                )
 
-                        Column(
-                            modifier = Modifier
-                                .yorunePressScale(tabInteractionSource, pressedScale = 0.92f)
-                                .padding(horizontal = 6.dp, vertical = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Icon(
-                                imageVector = navIconFor(tab),
-                                contentDescription = if (isSelected) null else tabDescription,
-                                tint = if (reducedMotion) targetIconTint else iconTint,
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .graphicsLayer {
-                                        if (!reducedMotion) {
-                                            val s = (1f + 0.06f * activeProgress.value.coerceIn(0f, 1f)) *
-                                                (if (allowHop) hopScale.value else 1f)
-                                            scaleX = s
-                                            scaleY = s
-                                            if (allowHop) {
-                                                translationY = hopOffsetY.value
-                                            }
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(interactive, tabs.size, slotWidthPx) {
+                            if (!interactive || latestTabs.size <= 1) return@pointerInput
+                            detectHorizontalDragGestures(
+                                onDragStart = { startOffset ->
+                                    val maxIdx = (latestTabs.size - 1).toFloat()
+                                    val initial = ((startOffset.x / slotWidthPx) - 0.5f).coerceIn(0f, maxIdx)
+                                    val initialSlot = initial.roundToInt().coerceIn(0, latestTabs.lastIndex)
+                                    isDragging = true
+                                    dragSlotFloat = initial
+                                    hoveredSlot = initialSlot
+                                    if (latestHapticEnabled && initialSlot != selectedIndex) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val maxIdx = (latestTabs.size - 1).toFloat()
+                                    val nextFloat = (dragSlotFloat + dragAmount / slotWidthPx).coerceIn(0f, maxIdx)
+                                    dragSlotFloat = nextFloat
+                                    val nextSlot = nextFloat.roundToInt().coerceIn(0, latestTabs.lastIndex)
+                                    if (nextSlot != hoveredSlot) {
+                                        hoveredSlot = nextSlot
+                                        if (latestHapticEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                     }
+                                },
+                                onDragEnd = {
+                                    val targetIdx = hoveredSlot.coerceIn(0, latestTabs.lastIndex)
+                                    val targetTab = latestTabs[targetIdx]
+                                    isDragging = false
+                                    latestOnSelectTab(targetTab)
+                                },
+                                onDragCancel = {
+                                    isDragging = false
+                                }
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = tabLabel,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (isSelected) onPrimaryContainer else onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .padding(top = 2.dp)
-                                    .graphicsLayer {
-                                        val p = activeProgress.value.coerceIn(0f, 1f)
-                                        alpha = p
-                                        scaleX = if (reducedMotion) 1f else 0.4f + 0.6f * p
+                        },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    tabs.forEach { tab ->
+                        val isSelected = tab == activeDisplayTab
+                        val tabLabel = navLabelFor(tab)
+                        val tabDescription = navContentDescriptionFor(tab)
+                        val tabInteractionSource = remember(tab) { MutableInteractionSource() }
+
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .yorunePressScale(tabInteractionSource, pressedScale = 0.94f)
+                                .then(
+                                    if (interactive) {
+                                        Modifier.selectable(
+                                            selected = tab == selectedTab,
+                                            interactionSource = tabInteractionSource,
+                                            indication = LocalIndication.current,
+                                            onClick = { onSelectTab(tab) },
+                                            role = Role.Tab
+                                        )
+                                    } else {
+                                        Modifier
                                     }
-                            ) {
-                                CreamInkBrushStroke(width = 20.dp, height = 2.5.dp)
+                                )
+                                .semantics {
+                                    contentDescription = tabDescription
+                                }
+                                .testTag("nav_tab_${tab.route}"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AnimatedContent(
+                                targetState = isSelected,
+                                transitionSpec = {
+                                    if (reducedMotion) {
+                                        fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                                    } else {
+                                        (fadeIn(tween(160)) + scaleIn(initialScale = 0.88f, animationSpec = tween(160))) togetherWith
+                                            (fadeOut(tween(130)) + scaleOut(targetScale = 0.88f, animationSpec = tween(130)))
+                                    }
+                                },
+                                label = "nav_slot_content_${tab.route}"
+                            ) { active ->
+                                if (active) {
+                                    Text(
+                                        text = tabLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = cs.onPrimaryContainer,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 6.dp)
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = navIconFor(tab),
+                                        contentDescription = tabDescription,
+                                        tint = cs.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             }
                         }
                     }

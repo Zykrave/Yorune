@@ -230,14 +230,6 @@ object CreamInkMotion {
         )
     }
 
-    fun navHopSpring(animationSpeed: Float): SpringSpec<Float> {
-        val speed = clampedSpeed(animationSpeed)
-        return spring(
-            dampingRatio = 0.45f,
-            stiffness = 360f * speed * speed
-        )
-    }
-
     fun playPauseSpring(animationSpeed: Float): SpringSpec<Float> {
         val speed = clampedSpeed(animationSpeed)
         return spring(

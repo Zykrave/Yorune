@@ -5,16 +5,19 @@ import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.Immutable
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import java.io.File
 import com.zykrave.yorune.data.local.AudioTrackEntity
 import com.zykrave.yorune.data.local.PlaybackHistoryEntity
 import com.zykrave.yorune.data.local.YoruneDatabase
@@ -130,6 +133,8 @@ class AudioPlaybackManager(
     private var mediaController: MediaController? = null
     private var sleepTimerJob: Job? = null
     private var crossfadeJob: Job? = null
+    private var volumeFadeJob: Job? = null
+    private var consecutivePlaybackErrors: Int = 0
     private var positionTickerJob: Job? = null
     private var lastHistoryTickMs: Long = 0L
     private var accumulatedListenMs: Long = 0L
@@ -177,6 +182,7 @@ class AudioPlaybackManager(
         override fun onPlaybackStateChanged(playbackState: Int) {
             val ctrl = mediaController ?: return
             if (playbackState == Player.STATE_READY) {
+                consecutivePlaybackErrors = 0
                 val dur = ctrl.duration.coerceAtLeast(0L).takeIf { it > 0 }
                     ?: _state.value.currentTrack?.durationMs ?: 0L
                 val (prev, next) = resolveNeighborTracks(
@@ -266,6 +272,28 @@ class AudioPlaybackManager(
                 }
             }
         }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val ctrl = mediaController
+            cancelVolumeFadeAndRestoreVolume(ctrl)
+            val queueSize = _state.value.queue.size
+            val canAutoSkip = ctrl != null && queueSize > 1 && ctrl.hasNextMediaItem() &&
+                consecutivePlaybackErrors < queueSize - 1
+            if (canAutoSkip) {
+                consecutivePlaybackErrors++
+                ContextCompat.getMainExecutor(context).execute {
+                    Toast.makeText(context, "Skipped unreadable track", Toast.LENGTH_SHORT).show()
+                }
+                ctrl.seekToNextMediaItem()
+                ctrl.prepare()
+                ctrl.play()
+            } else {
+                consecutivePlaybackErrors = 0
+                ContextCompat.getMainExecutor(context).execute {
+                    Toast.makeText(context, "Can't play this file", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     @Volatile
@@ -347,6 +375,7 @@ class AudioPlaybackManager(
 
     fun playTrackList(tracks: List<AudioTrackEntity>, startIndex: Int = 0, startPositionMs: Long = 0L) {
         if (tracks.isEmpty()) return
+        consecutivePlaybackErrors = 0
         lastStoppedSnapshot = null
         zeroVolumeMonitor.notifyManualUserAction()
         val resolvedTracks = tracks.map { customCoverStore.applyToTrack(it) }
@@ -373,10 +402,15 @@ class AudioPlaybackManager(
 
         ensureControllerConnected { ctrl ->
             val items = resolvedTracks.map { it.toMediaItem() }
-            ctrl.setMediaItems(items, safeIdx, startPositionMs)
-            ctrl.prepare()
-            ctrl.play()
-            refreshNeighborsFromPlayer()
+            fadeOutThenSwitchAndFadeIn(
+                ctrl = ctrl,
+                switchAction = {
+                    ctrl.setMediaItems(items, safeIdx, startPositionMs)
+                    ctrl.prepare()
+                    refreshNeighborsFromPlayer()
+                },
+                shouldPlayAfter = true
+            )
         }
 
         scope.launch(Dispatchers.IO) {
@@ -391,6 +425,38 @@ class AudioPlaybackManager(
                     miniPlayerDismissed = false
                 )
             }
+        }
+        pushWidgetUpdate()
+    }
+
+    /**
+     * Plays an external audio URI opened via Android "Open with" without modifying the Room
+     * library or persistent queue.
+     */
+    fun playExternalTrack(track: AudioTrackEntity) {
+        lastStoppedSnapshot = null
+        zeroVolumeMonitor.notifyManualUserAction()
+        _positionMs.value = 0L
+        _state.value = _state.value.copy(
+            queue = listOf(track),
+            currentIndex = 0,
+            currentTrack = track,
+            previousTrack = null,
+            nextTrack = null,
+            positionMs = 0L,
+            durationMs = track.durationMs,
+            pausedByZeroVolume = false
+        )
+        ensureControllerConnected { ctrl ->
+            fadeOutThenSwitchAndFadeIn(
+                ctrl = ctrl,
+                switchAction = {
+                    ctrl.setMediaItems(listOf(track.toMediaItem()), 0, 0L)
+                    ctrl.prepare()
+                    refreshNeighborsFromPlayer()
+                },
+                shouldPlayAfter = true
+            )
         }
         pushWidgetUpdate()
     }
@@ -530,6 +596,7 @@ class AudioPlaybackManager(
 
         zeroVolumeMonitor.notifyManualUserAction()
         flushListeningSession()
+        cancelVolumeFadeAndRestoreVolume(mediaController)
         mediaController?.pause()
         mediaController?.stop()
 
@@ -664,18 +731,19 @@ class AudioPlaybackManager(
             return
         }
         if (ctrl.isPlaying) {
-            ctrl.pause()
+            fadeOutThenPause(ctrl)
         } else {
             if (ctrl.mediaItemCount == 0 && s.queue.isNotEmpty()) {
                 playTrackList(s.queue, s.currentIndex.coerceAtLeast(0), _positionMs.value)
             } else {
-                ctrl.play()
+                fadeInPlay(ctrl)
             }
         }
     }
 
     fun pauseForVideoPlayback() {
         zeroVolumeMonitor.notifyManualUserAction()
+        cancelVolumeFadeAndRestoreVolume(mediaController)
         mediaController?.pause()
     }
 
@@ -711,8 +779,11 @@ class AudioPlaybackManager(
         val s = _state.value
         if (ctrl != null && ctrl.mediaItemCount > 0) {
             if (ctrl.hasNextMediaItem()) {
-                ctrl.seekToNextMediaItem()
-                ctrl.play()
+                fadeOutThenSwitchAndFadeIn(
+                    ctrl = ctrl,
+                    switchAction = { ctrl.seekToNextMediaItem() },
+                    shouldPlayAfter = true
+                )
             }
         } else if (s.queue.size > 1) {
             val nextIdx = when {
@@ -732,8 +803,11 @@ class AudioPlaybackManager(
         val s = _state.value
         if (ctrl != null && ctrl.mediaItemCount > 0) {
             if (ctrl.hasPreviousMediaItem()) {
-                ctrl.seekToPreviousMediaItem()
-                ctrl.play()
+                fadeOutThenSwitchAndFadeIn(
+                    ctrl = ctrl,
+                    switchAction = { ctrl.seekToPreviousMediaItem() },
+                    shouldPlayAfter = true
+                )
             } else {
                 ctrl.seekTo(0L)
                 _positionMs.value = 0L
@@ -761,9 +835,14 @@ class AudioPlaybackManager(
             val nextIdx = ctrl.nextMediaItemIndex
             if (nextIdx != C.INDEX_UNSET && nextIdx != ctrl.currentMediaItemIndex) {
                 val shouldPlay = ctrl.isPlaying || ctrl.playWhenReady
-                ctrl.seekToNextMediaItem()
-                if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
-                if (shouldPlay) ctrl.play()
+                fadeOutThenSwitchAndFadeIn(
+                    ctrl = ctrl,
+                    switchAction = {
+                        ctrl.seekToNextMediaItem()
+                        if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
+                    },
+                    shouldPlayAfter = shouldPlay
+                )
             }
         } else if (s.queue.size > 1) {
             val nextIdx = when {
@@ -800,9 +879,14 @@ class AudioPlaybackManager(
             val prevIdx = ctrl.previousMediaItemIndex
             if (prevIdx != C.INDEX_UNSET && prevIdx != ctrl.currentMediaItemIndex) {
                 val shouldPlay = ctrl.isPlaying || ctrl.playWhenReady
-                ctrl.seekToPreviousMediaItem()
-                if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
-                if (shouldPlay) ctrl.play()
+                fadeOutThenSwitchAndFadeIn(
+                    ctrl = ctrl,
+                    switchAction = {
+                        ctrl.seekToPreviousMediaItem()
+                        if (ctrl.playbackState == Player.STATE_IDLE) ctrl.prepare()
+                    },
+                    shouldPlayAfter = shouldPlay
+                )
             }
         } else if (s.queue.size > 1) {
             val prevIdx = when {
@@ -961,6 +1045,7 @@ class AudioPlaybackManager(
         flushListeningSession()
         sleepTimerJob?.cancel()
         crossfadeJob?.cancel()
+        cancelVolumeFadeAndRestoreVolume(mediaController)
         positionTickerJob?.cancel()
         zeroVolumeMonitor.stop()
         val checkpointPos = mediaController?.currentPosition?.coerceAtLeast(0L) ?: _positionMs.value
@@ -1067,7 +1152,138 @@ class AudioPlaybackManager(
         }
     }
 
+    private fun cancelVolumeFadeAndRestoreVolume(ctrl: MediaController? = mediaController) {
+        volumeFadeJob?.cancel()
+        volumeFadeJob = null
+        if (ctrl != null && ctrl.volume < 0.99f) {
+            ctrl.volume = 1f
+        }
+    }
+
+    private fun isInCrossfadeWindow(ctrl: MediaController): Boolean {
+        if (!cachedCrossfadeEnabled || cachedLowRamMode || !ctrl.hasNextMediaItem()) return false
+        val dur = ctrl.duration
+        if (dur <= 10_000L) return false
+        val pos = ctrl.currentPosition.coerceAtLeast(0L)
+        val remaining = dur - pos
+        val fadeWindowMs = cachedCrossfadeSeconds * 1000L
+        return remaining in 1..fadeWindowMs || pos in 0..fadeWindowMs
+    }
+
+    /**
+     * Smooth ease-out volume fade-in on start/resume (~220ms) to avoid pops/clicks.
+     */
+    private fun fadeInPlay(ctrl: MediaController, durationMs: Long = MICRO_FADE_IN_MS) {
+        volumeFadeJob?.cancel()
+        val targetVol = 1f
+        volumeFadeJob = scope.launch {
+            try {
+                ctrl.volume = 0f
+                ctrl.play()
+                val startTime = System.nanoTime()
+                val durationNs = durationMs * 1_000_000L
+                while (true) {
+                    val elapsedNs = System.nanoTime() - startTime
+                    val t = (elapsedNs.toFloat() / durationNs.toFloat()).coerceIn(0f, 1f)
+                    val eased = 1f - (1f - t) * (1f - t)
+                    ctrl.volume = targetVol * eased
+                    if (t >= 1f) break
+                    delay(MICRO_FADE_STEP_MS)
+                }
+                ctrl.volume = targetVol
+            } finally {
+                volumeFadeJob = null
+            }
+        }
+    }
+
+    /**
+     * Smooth fade-out (~160ms) before pausing, then restores target volume so the player
+     * is never left muted. Cancelled immediately on rapid Play → Pause → Play taps.
+     */
+    private fun fadeOutThenPause(ctrl: MediaController, durationMs: Long = MICRO_FADE_OUT_MS) {
+        volumeFadeJob?.cancel()
+        val startVol = ctrl.volume.coerceIn(0f, 1f)
+        volumeFadeJob = scope.launch {
+            try {
+                if (startVol > 0.01f) {
+                    val startTime = System.nanoTime()
+                    val durationNs = durationMs * 1_000_000L
+                    while (true) {
+                        val elapsedNs = System.nanoTime() - startTime
+                        val t = (elapsedNs.toFloat() / durationNs.toFloat()).coerceIn(0f, 1f)
+                        ctrl.volume = startVol * (1f - t)
+                        if (t >= 1f) break
+                        delay(MICRO_FADE_STEP_MS)
+                    }
+                }
+                ctrl.pause()
+                ctrl.volume = 1f
+            } finally {
+                volumeFadeJob = null
+            }
+        }
+    }
+
+    /**
+     * Smooth quick fade-out (~130ms) before switching tracks, followed by fade-in (~220ms).
+     * Steps aside when full crossfade is actively handling the transition.
+     */
+    private fun fadeOutThenSwitchAndFadeIn(
+        ctrl: MediaController,
+        switchAction: () -> Unit,
+        shouldPlayAfter: Boolean
+    ) {
+        if (!ctrl.isPlaying || isInCrossfadeWindow(ctrl)) {
+            volumeFadeJob?.cancel()
+            volumeFadeJob = null
+            switchAction()
+            if (shouldPlayAfter) {
+                fadeInPlay(ctrl)
+            } else {
+                ctrl.volume = 1f
+            }
+            return
+        }
+        volumeFadeJob?.cancel()
+        val startVol = ctrl.volume.coerceIn(0f, 1f)
+        volumeFadeJob = scope.launch {
+            try {
+                if (startVol > 0.01f) {
+                    val startTime = System.nanoTime()
+                    val outNs = MICRO_SKIP_FADE_OUT_MS * 1_000_000L
+                    while (true) {
+                        val elapsedNs = System.nanoTime() - startTime
+                        val t = (elapsedNs.toFloat() / outNs.toFloat()).coerceIn(0f, 1f)
+                        ctrl.volume = startVol * (1f - t)
+                        if (t >= 1f) break
+                        delay(MICRO_FADE_STEP_MS)
+                    }
+                }
+                switchAction()
+                if (shouldPlayAfter) {
+                    ctrl.volume = 0f
+                    ctrl.play()
+                    val inStart = System.nanoTime()
+                    val inNs = MICRO_FADE_IN_MS * 1_000_000L
+                    while (true) {
+                        val elapsedNs = System.nanoTime() - inStart
+                        val t = (elapsedNs.toFloat() / inNs.toFloat()).coerceIn(0f, 1f)
+                        val eased = 1f - (1f - t) * (1f - t)
+                        ctrl.volume = eased
+                        if (t >= 1f) break
+                        delay(MICRO_FADE_STEP_MS)
+                    }
+                }
+                ctrl.volume = 1f
+            } finally {
+                volumeFadeJob = null
+            }
+        }
+    }
+
     private fun maybeRunCrossfadeEnvelope(ctrl: MediaController, pos: Long, dur: Long) {
+        if (volumeFadeJob?.isActive == true) return
         if (!ctrl.isPlaying || dur <= 10_000L || !ctrl.hasNextMediaItem()) return
         if (!cachedCrossfadeEnabled || cachedLowRamMode) {
             if (ctrl.volume < 0.99f) ctrl.volume = 1f
@@ -1086,6 +1302,13 @@ class AudioPlaybackManager(
             }
             ctrl.volume < 0.99f -> ctrl.volume = 1f
         }
+    }
+
+    companion object {
+        private const val MICRO_FADE_IN_MS = 220L
+        private const val MICRO_FADE_OUT_MS = 160L
+        private const val MICRO_SKIP_FADE_OUT_MS = 130L
+        private const val MICRO_FADE_STEP_MS = 16L
     }
 
     private fun attachEqualizer() {
@@ -1151,6 +1374,7 @@ class AudioPlaybackManager(
             }
             val allByUri = db.audioTrackDao().getAllSnapshot().associateBy { it.uri }
             val resolved = savedQueue.mapNotNull { allByUri[it.trackUri] }
+                .filter { isUriAccessible(context, it.uri) }
                 .map { customCoverStore.applyToTrack(it) }
             if (resolved.isEmpty()) {
                 val s = _state.value
@@ -1271,3 +1495,18 @@ class AudioPlaybackManager(
             .build()
     }
 }
+
+fun isUriAccessible(context: Context, uriStr: String): Boolean = runCatching {
+    val uri = Uri.parse(uriStr)
+    when (uri.scheme?.lowercase()) {
+        "file" -> {
+            val path = uri.path ?: return@runCatching false
+            val f = File(path)
+            f.exists() && f.canRead()
+        }
+        "content" -> {
+            context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+        }
+        else -> false
+    }
+}.getOrDefault(false)

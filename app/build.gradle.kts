@@ -27,8 +27,8 @@ android {
     applicationId = "com.zykrave.yorune"
     minSdk = 29
     targetSdk = 36
-    versionCode = 8
-    versionName = "1.4.5"
+    versionCode = 9
+    versionName = "1.4.6"
 
     buildConfigField("String", "GITHUB_OWNER", "\"Zykrave\"")
     buildConfigField("String", "GITHUB_REPO", "\"Yorune\"")

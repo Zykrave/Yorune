@@ -66,7 +66,7 @@ enum class SongViewStyle(val label: String, val isAvailable: Boolean) {
     THREE_COLUMN("Three Column Grid", isAvailable = true),
     STACKED_DECK("Stacked Deck", isAvailable = true),
     WHEEL("Wheel", isAvailable = true),
-    ARC_TIMELINE("Arc Timeline", isAvailable = true);
+    ARC_RAIL("Arc Rail", isAvailable = true);
 
     companion object {
         val availableEntries: List<SongViewStyle>
@@ -663,34 +663,6 @@ class YorunePreferencesRepository(private val context: Context) {
                 ambientGlow = false
             )
         }
-    }
-
-    suspend fun setShowAudioSpecs(enabled: Boolean) {
-        update { it.copy(showAudioSpecs = enabled) }
-    }
-
-    suspend fun setShowHdAudioBadge(enabled: Boolean) {
-        update { it.copy(showHdAudioBadge = enabled) }
-    }
-
-    suspend fun setShowTrackDuration(enabled: Boolean) {
-        update { it.copy(showTrackDuration = enabled) }
-    }
-
-    suspend fun setShowPlayCount(enabled: Boolean) {
-        update { it.copy(showPlayCount = enabled) }
-    }
-
-    suspend fun setShowNowPlayingAudioSpecs(enabled: Boolean) {
-        update { it.copy(showNowPlayingAudioSpecs = enabled) }
-    }
-
-    suspend fun setSwipeArtworkToSkip(enabled: Boolean) {
-        update { it.copy(swipeArtworkToSkip = enabled) }
-    }
-
-    suspend fun setStartTab(tab: NavTab) {
-        update { it.copy(startTab = tab) }
     }
 
     suspend fun setSongViewStyle(style: SongViewStyle) {

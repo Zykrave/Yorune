@@ -37,11 +37,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,6 +109,11 @@ import kotlin.math.roundToInt
 
 private data class SubtitleColorOption(val label: String, val hex: String)
 
+private val ExpandedCardsSaver = listSaver<Set<String>, String>(
+    save = { it.toList() },
+    restore = { it.toSet() }
+)
+
 private val SUBTITLE_COLOR_OPTIONS = listOf(
     SubtitleColorOption("Pure White", "#FFFFFF"),
     SubtitleColorOption("Warm Cream", "#F2EBDD"),
@@ -130,6 +138,12 @@ fun AppearanceSubScreen(
     val activeAccent = settings.activeAccentFor(extras.isDark)
     val activeCustomArgb = settings.activeCustomAccentFor(extras.isDark)
     var showCustomPicker by remember { mutableStateOf(false) }
+    var expandedCards by rememberSaveable(stateSaver = ExpandedCardsSaver) {
+        mutableStateOf(setOf("theme_mode"))
+    }
+    LaunchedEffect(targetAnchor) {
+        if (targetAnchor != null) expandedCards = expandedCards + targetAnchor
+    }
     val anchors = remember { listOf("theme_mode", "font_family", "shape_motion", "motion_effects", "song_view_style", "reset_appearance") }
 
     SettingsSubScreenScaffold(
@@ -313,23 +327,41 @@ fun AppearanceSubScreen(
         item(key = "font_family") {
             SettingsSectionCard(
                 title = "Typography",
-                highlighted = highlighted == "font_family"
+                highlighted = highlighted == "font_family",
+                isCollapsible = true,
+                isExpanded = "font_family" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("font_family" in expandedCards) expandedCards - "font_family" else expandedCards + "font_family"
+                },
+                collapsedSummary = settings.fontChoice.label
             ) {
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = "Font Family",
                     options = FontChoice.entries,
                     selected = settings.fontChoice,
                     labelProvider = { it.label },
                     onSelect = { fc -> viewModel.updateSettings { it.copy(fontChoice = fc) } },
-                    chipTestTag = { "font_${it.name.lowercase()}" }
+                    optionTestTag = { "font_${it.name.lowercase()}" }
                 )
             }
         }
 
         item(key = "shape_motion") {
+            val shapeSummary = buildString {
+                append("%.1fx corners".format(settings.cornerScale))
+                append(" · ")
+                append("%.2fx speed".format(settings.animationSpeed))
+                if (settings.reducedMotion) append(" · Reduced motion")
+            }
             SettingsSectionCard(
                 title = "Shape & Motion",
-                highlighted = highlighted == "shape_motion"
+                highlighted = highlighted == "shape_motion",
+                isCollapsible = true,
+                isExpanded = "shape_motion" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("shape_motion" in expandedCards) expandedCards - "shape_motion" else expandedCards + "shape_motion"
+                },
+                collapsedSummary = shapeSummary
             ) {
                 SettingsSliderRow(
                     title = "Corner Radius Scale",
@@ -356,9 +388,31 @@ fun AppearanceSubScreen(
         }
 
         item(key = "motion_effects") {
+            val activeMotionCount = listOf(
+                settings.motionMaster,
+                settings.motionScreenTransitions,
+                settings.motionPlayer,
+                settings.motionItemEntrance,
+                settings.motionItemEntranceOnScroll,
+                settings.motionTopBar,
+                settings.motionArtScale,
+                settings.motionEdgeFade
+            ).count { it }
+            val motionSummary = when {
+                settings.reducedMotion -> "Reduced motion on"
+                !settings.motionMaster -> "Effects turned off"
+                activeMotionCount == 8 -> "All 8 effects active"
+                else -> "$activeMotionCount of 8 active"
+            }
             SettingsSectionCard(
                 title = "Motion effects",
-                highlighted = highlighted == "motion_effects"
+                highlighted = highlighted == "motion_effects",
+                isCollapsible = true,
+                isExpanded = "motion_effects" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("motion_effects" in expandedCards) expandedCards - "motion_effects" else expandedCards + "motion_effects"
+                },
+                collapsedSummary = motionSummary
             ) {
                 SettingsSwitchRow(
                     title = "Motion effects",
@@ -450,18 +504,31 @@ fun AppearanceSubScreen(
         }
 
         item(key = "song_view_style") {
+            val activeSongView = if (settings.songViewStyle.isAvailable) settings.songViewStyle else SongViewStyle.LIST
+            val metaTagCount = listOf(
+                settings.showTrackDuration,
+                settings.showAudioSpecs,
+                settings.showHdAudioBadge,
+                settings.showPlayCount
+            ).count { it }
             SettingsSectionCard(
                 title = "Music Library",
                 subtitle = "Default layout for the Music tab Songs list",
-                highlighted = highlighted == "song_view_style"
+                highlighted = highlighted == "song_view_style",
+                isCollapsible = true,
+                isExpanded = "song_view_style" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("song_view_style" in expandedCards) expandedCards - "song_view_style" else expandedCards + "song_view_style"
+                },
+                collapsedSummary = "${activeSongView.label} · ${if (metaTagCount == 1) "1 metadata tag" else "$metaTagCount metadata tags"}"
             ) {
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = "Song view style",
                     options = SongViewStyle.availableEntries,
-                    selected = if (settings.songViewStyle.isAvailable) settings.songViewStyle else SongViewStyle.LIST,
+                    selected = activeSongView,
                     labelProvider = { it.label },
                     onSelect = { style -> viewModel.setSongViewStyle(style) },
-                    chipTestTag = { "song_view_style_${it.name.lowercase()}" }
+                    optionTestTag = { "song_view_style_${it.name.lowercase()}" }
                 )
                 SettingsDivider()
                 SettingsSwitchRow(
@@ -1044,6 +1111,12 @@ fun MusicPlaybackSubScreen(
     unseenHighlightIds: Set<String> = emptySet()
 ) {
     val extras = LocalYoruneExtras.current
+    var expandedCards by rememberSaveable(stateSaver = ExpandedCardsSaver) {
+        mutableStateOf(setOf("transitions_audio"))
+    }
+    LaunchedEffect(targetAnchor) {
+        if (targetAnchor != null) expandedCards = expandedCards + targetAnchor
+    }
     val anchors = remember {
         listOf(
             "zero_volume_pause",
@@ -1069,7 +1142,13 @@ fun MusicPlaybackSubScreen(
             SettingsSectionCard(
                 title = "Zero-Volume Pause",
                 subtitle = "Synced with Video Playback",
-                highlighted = highlighted == "zero_volume_pause"
+                highlighted = highlighted == "zero_volume_pause",
+                isCollapsible = true,
+                isExpanded = "zero_volume_pause" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("zero_volume_pause" in expandedCards) expandedCards - "zero_volume_pause" else expandedCards + "zero_volume_pause"
+                },
+                collapsedSummary = if (settings.zeroVolumeAutoPause) "On · Synced with video" else "Off"
             ) {
                 SettingsSwitchRow(
                     title = "Zero-Volume Auto-Pause & Resume",
@@ -1136,9 +1215,20 @@ fun MusicPlaybackSubScreen(
         }
 
         item(key = "queue_sleep") {
+            val sleepSummary = if (playbackState.sleepTimerRemainingMs > 0L) {
+                "Sleep ${formatDuration(playbackState.sleepTimerRemainingMs)}"
+            } else {
+                "Sleep off"
+            }
             SettingsSectionCard(
                 title = "Queue & Sleep Timer",
-                highlighted = highlighted == "queue_sleep"
+                highlighted = highlighted == "queue_sleep",
+                isCollapsible = true,
+                isExpanded = "queue_sleep" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("queue_sleep" in expandedCards) expandedCards - "queue_sleep" else expandedCards + "queue_sleep"
+                },
+                collapsedSummary = "${if (settings.persistentQueue) "Persistent queue" else "No queue restore"} · $sleepSummary"
             ) {
                 SettingsSwitchRow(
                     title = "Persistent Queue",
@@ -1173,7 +1263,13 @@ fun MusicPlaybackSubScreen(
         item(key = "close_devices") {
             SettingsSectionCard(
                 title = "Headphones & Close Behavior",
-                highlighted = highlighted == "close_devices"
+                highlighted = highlighted == "close_devices",
+                isCollapsible = true,
+                isExpanded = "close_devices" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("close_devices" in expandedCards) expandedCards - "close_devices" else expandedCards + "close_devices"
+                },
+                collapsedSummary = "${if (settings.pauseOnHeadphoneDisconnect) "Pause on disconnect" else "Keep playing"} · ${if (settings.stopPlaybackOnAppClose) "Stop on close" else "Keep alive"}"
             ) {
                 SettingsSwitchRow(
                     title = "Pause on Headphone / BT Disconnect",
@@ -1193,7 +1289,13 @@ fun MusicPlaybackSubScreen(
         item(key = "now_playing_visuals") {
             SettingsSectionCard(
                 title = "Now Playing Visuals",
-                highlighted = highlighted == "now_playing_visuals"
+                highlighted = highlighted == "now_playing_visuals",
+                isCollapsible = true,
+                isExpanded = "now_playing_visuals" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("now_playing_visuals" in expandedCards) expandedCards - "now_playing_visuals" else expandedCards + "now_playing_visuals"
+                },
+                collapsedSummary = "${settings.progressBarStyle.label} progress · ${settings.playerLayout.label}"
             ) {
                 SettingsSwitchRow(
                     title = "Artwork Rotation",
@@ -1228,7 +1330,7 @@ fun MusicPlaybackSubScreen(
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(ambientGlow = v) } }
                 )
                 SettingsDivider()
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = "Now Playing Layout",
                     options = PlayerLayoutStyle.entries,
                     selected = settings.playerLayout,
@@ -1236,7 +1338,7 @@ fun MusicPlaybackSubScreen(
                     onSelect = { lay -> viewModel.updateSettings { it.copy(playerLayout = lay) } }
                 )
                 SettingsDivider()
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = "Progress Bar Style",
                     options = com.zykrave.yorune.data.local.ProgressBarStyle.entries,
                     selected = settings.progressBarStyle,
@@ -1558,6 +1660,12 @@ fun VideoPlaybackSubScreen(
     bottomPadding: PaddingValues
 ) {
     val extras = LocalYoruneExtras.current
+    var expandedCards by rememberSaveable(stateSaver = ExpandedCardsSaver) {
+        mutableStateOf(setOf("video_decoder", "zero_volume_pause", "video_orientation"))
+    }
+    LaunchedEffect(targetAnchor) {
+        if (targetAnchor != null) expandedCards = expandedCards + targetAnchor
+    }
     val anchors = remember {
         listOf(
             "zero_volume_pause",
@@ -1623,36 +1731,43 @@ fun VideoPlaybackSubScreen(
         }
 
         item(key = "video_chapter_skip") {
+            val skipSummary = "Opening: ${settings.videoSkipOpening.label} · Ending: ${settings.videoSkipEnding.label}"
             SettingsSectionCard(
                 title = stringResource(id = R.string.settings_skip_section_title),
                 subtitle = stringResource(id = R.string.settings_skip_section_subtitle),
-                highlighted = highlighted == "video_chapter_skip"
+                highlighted = highlighted == "video_chapter_skip",
+                isCollapsible = true,
+                isExpanded = "video_chapter_skip" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("video_chapter_skip" in expandedCards) expandedCards - "video_chapter_skip" else expandedCards + "video_chapter_skip"
+                },
+                collapsedSummary = skipSummary
             ) {
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = stringResource(id = R.string.settings_skip_opening),
                     options = ChapterSkipMode.entries,
                     selected = settings.videoSkipOpening,
                     labelProvider = { it.label },
                     onSelect = { mode -> viewModel.updateSettings { it.copy(videoSkipOpening = mode) } },
-                    chipTestTag = { "settings_skip_opening_${it.name.lowercase()}" }
+                    optionTestTag = { "settings_skip_opening_${it.name.lowercase()}" }
                 )
                 SettingsDivider()
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = stringResource(id = R.string.settings_skip_ending),
                     options = ChapterSkipMode.entries,
                     selected = settings.videoSkipEnding,
                     labelProvider = { it.label },
                     onSelect = { mode -> viewModel.updateSettings { it.copy(videoSkipEnding = mode) } },
-                    chipTestTag = { "settings_skip_ending_${it.name.lowercase()}" }
+                    optionTestTag = { "settings_skip_ending_${it.name.lowercase()}" }
                 )
                 SettingsDivider()
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = stringResource(id = R.string.settings_skip_preview),
                     options = ChapterSkipMode.entries,
                     selected = settings.videoSkipPreview,
                     labelProvider = { it.label },
                     onSelect = { mode -> viewModel.updateSettings { it.copy(videoSkipPreview = mode) } },
-                    chipTestTag = { "settings_skip_preview_${it.name.lowercase()}" }
+                    optionTestTag = { "settings_skip_preview_${it.name.lowercase()}" }
                 )
             }
         }
@@ -1678,9 +1793,18 @@ fun VideoPlaybackSubScreen(
         }
 
         item(key = "video_subtitles") {
+            val currentSubColor = SUBTITLE_COLOR_OPTIONS.firstOrNull {
+                it.hex.equals(settings.subtitleColorHex, ignoreCase = true)
+            } ?: SUBTITLE_COLOR_OPTIONS.first()
             SettingsSectionCard(
                 title = "Subtitles",
-                highlighted = highlighted == "video_subtitles"
+                highlighted = highlighted == "video_subtitles",
+                isCollapsible = true,
+                isExpanded = "video_subtitles" in expandedCards,
+                onToggleExpanded = {
+                    expandedCards = if ("video_subtitles" in expandedCards) expandedCards - "video_subtitles" else expandedCards + "video_subtitles"
+                },
+                collapsedSummary = "${settings.subtitleFontSizeSp}sp · ${currentSubColor.label} · ${(settings.subtitleBgOpacity * 100f).roundToInt()}% bg"
             ) {
                 SettingsSliderRow(
                     title = "Subtitle Font Size",
@@ -1701,10 +1825,7 @@ fun VideoPlaybackSubScreen(
                     }
                 )
                 SettingsDivider()
-                val currentSubColor = SUBTITLE_COLOR_OPTIONS.firstOrNull {
-                    it.hex.equals(settings.subtitleColorHex, ignoreCase = true)
-                } ?: SUBTITLE_COLOR_OPTIONS.first()
-                SettingsChoiceChipsRow(
+                SettingsPickerRow(
                     title = "Subtitle Text Color",
                     options = SUBTITLE_COLOR_OPTIONS,
                     selected = currentSubColor,
