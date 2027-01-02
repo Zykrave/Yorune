@@ -1976,6 +1976,7 @@ fun LyricsSubScreen(
     val lyricsFolderAvailable by viewModel.lyricsFolderAvailable.collectAsStateWithLifecycle()
     val lyricsFolderCount by viewModel.lyricsFolderCount.collectAsStateWithLifecycle()
     val suggestedLyricsFolder by viewModel.suggestedLyricsFolder.collectAsStateWithLifecycle()
+    var showOnlineLyricsDialog by remember { mutableStateOf(false) }
     val lyricsFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
@@ -2019,7 +2020,13 @@ fun LyricsSubScreen(
                     title = "Fetch lyrics online",
                     subtitle = "Sends song title, artist, album, and duration to LRCLIB when no local lyrics exist",
                     checked = settings.onlineLyricsEnabled,
-                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(onlineLyricsEnabled = v) } }
+                    onCheckedChange = { v ->
+                        if (v) {
+                            showOnlineLyricsDialog = true
+                        } else {
+                            viewModel.updateSettings { it.copy(onlineLyricsEnabled = false) }
+                        }
+                    }
                 )
                 SettingsDivider()
                 val folderUriStr = settings.lyricsFolderUri
@@ -2103,4 +2110,65 @@ fun LyricsSubScreen(
             )
         }
     }
+
+    if (showOnlineLyricsDialog) {
+        OnlineLyricsConsentDialog(
+            onConfirm = {
+                showOnlineLyricsDialog = false
+                viewModel.updateSettings {
+                    it.copy(
+                        onlineLyricsEnabled = true,
+                        onlineLyricsPromptDismissed = true
+                    )
+                }
+            },
+            onDismiss = {
+                showOnlineLyricsDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+fun OnlineLyricsConsentDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val dialogShape = RoundedCornerShape(extras.modalRadius)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+        shape = dialogShape,
+        containerColor = colors.cardSurface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
+        title = { Text("Fetch lyrics online?", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Text(
+                "Yorune will send the song's title, artist, album and length to LRCLIB to find lyrics. " +
+                    "Some songs may have no lyrics because LRCLIB doesn't have them, the file name or tags are unclear, " +
+                    "your file is a different version or length, or there's no internet. " +
+                    "Some lyrics may not scroll or may be slightly out of time."
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(999.dp),
+                colors = yoruneButtonColors()
+            ) {
+                CreamInkButtonLabel("Turn on")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                colors = yoruneTextButtonColors()
+            ) {
+                CreamInkButtonLabel("Cancel")
+            }
+        }
+    )
 }

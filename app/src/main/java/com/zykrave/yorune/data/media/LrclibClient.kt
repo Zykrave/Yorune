@@ -648,8 +648,19 @@ class LrclibClient(
             RegexOption.IGNORE_CASE
         )
 
-        private val ARTIST_TITLE_SEPARATOR_REGEX = Regex("""\s+[-–—]\s+""")
+        private val ARTIST_TITLE_SEPARATOR_REGEX = Regex("""\s+[-–—|]\s+|\s*[:|]\s*""")
         private val ARTIST_TOPIC_SUFFIX_REGEX = Regex("""\s*[-–—]\s*topic\s*$""", RegexOption.IGNORE_CASE)
+        private val CHANNEL_ARTIST_REGEX = Regex(
+            """^(?:7clouds|the\s+vibe\s+guide|trap\s+nation|bass\s+nation|chill\s+nation|ncs|nocopyrightsounds|proximity|majestic\s+casual|mrsuicidesheep|cloudkid|syrebralvibes|unique\s+vibes|koala\s+kontrol|taz\s+network|wave\s+music|audio\s+library)$|\b(?:lyrics?|vevo|official\s+channel|music\s+channel|youtube\s+channel)\b""",
+            RegexOption.IGNORE_CASE
+        )
+        private val HASHTAG_REGEX = Regex("""(?:^|\s)#[\p{L}\p{N}_]+""")
+        private val QUOTED_TAGLINE_REGEX = Regex("""["“”'‘’][^"“”'‘’]{2,80}["“”'‘’]""")
+        private val QUOTED_NOISE_WORDS_REGEX = Regex(
+            """\b(?:lyrics?|official|audio|video|hd|4k|free|download|subscribe|tiktok|trending|viral|status|whatsapp|ringtone|full\s+song|music\s+video|visualizer)\b""",
+            RegexOption.IGNORE_CASE
+        )
+        private val LATIN_COMBINING_MARKS_REGEX = Regex("""[\u0300-\u036F]+""")
         private val MULTI_ARTIST_SEPARATOR_REGEX = Regex(
             """\s*(?:&|,|;|/|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\s+x\s+)\s*""",
             RegexOption.IGNORE_CASE
@@ -778,6 +789,19 @@ class LrclibClient(
             // Strip standalone website domains (e.g., "www.example.com" watermarks)
             value = value.replace(WEBSITE_DOMAIN_REGEX, "")
 
+            // Strip hashtags (e.g., "#lyrics", "#shorts", "#music")
+            value = value.replace(HASHTAG_REGEX, " ")
+
+            // Strip quoted taglines containing noise words (preserve legitimate quoted song titles and version words)
+            value = QUOTED_TAGLINE_REGEX.replace(value) { match ->
+                val inner = match.value.substring(1, match.value.length - 1).trim()
+                if (!VERSION_KEEP_WORDS_REGEX.containsMatchIn(inner) && QUOTED_NOISE_WORDS_REGEX.containsMatchIn(inner)) {
+                    ""
+                } else {
+                    match.value
+                }
+            }
+
             // Strip trailing unbracketed "- Official Audio" / "| Music Video" suffixes
             value = value.replace(TRAILING_NOISE_SUFFIX_REGEX, "")
 
@@ -864,10 +888,20 @@ class LrclibClient(
             }
         }
 
+        fun isLikelyChannelArtist(raw: String): Boolean {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return false
+            return isDownloadSiteName(trimmed) || CHANNEL_ARTIST_REGEX.containsMatchIn(trimmed)
+        }
+
         fun normalizeForMatch(raw: String): String {
-            val nfc = Normalizer.normalize(raw, Normalizer.Form.NFC)
+            // Strip Latin combining accents via NFD while keeping non-Latin marks (e.g., Japanese dakuten, Hindi/Arabic marks) intact
+            val nfd = Normalizer.normalize(raw, Normalizer.Form.NFD)
+            val strippedLatinAccents = nfd.replace(LATIN_COMBINING_MARKS_REGEX, "")
+            val nfc = Normalizer.normalize(strippedLatinAccents, Normalizer.Form.NFC)
             return nfc.lowercase()
                 .replace(APOSTROPHES_REGEX, "")
+                .replace("&", " and ")
                 .replace(MATCH_NON_ALNUM_REGEX, " ")
                 .replace(MULTI_SPACE_REGEX, " ")
                 .trim()
@@ -956,6 +990,7 @@ class LrclibClient(
             val cleanedTitle = cleanSearchTitle(title)
                 .ifBlank { displayName?.let(::cleanSearchTitle).orEmpty() }
             val knownArtist = normalizeKnownTag(artist, UNKNOWN_ARTISTS)
+                ?.takeUnless(::isLikelyChannelArtist)
             val knownAlbum = normalizeKnownTag(album, UNKNOWN_ALBUMS)
 
             val sepMatch = ARTIST_TITLE_SEPARATOR_REGEX.find(cleanedTitle)
@@ -968,14 +1003,16 @@ class LrclibClient(
                             searchTitle = suffix,
                             searchArtist = normalizeKnownTag(prefix, UNKNOWN_ARTISTS),
                             knownAlbum = knownAlbum,
-                            didSplitArtistPrefix = true
+                            didSplitArtistPrefix = true,
+                            rawUnstrippedTitle = title
                         )
                     } else if (artistsMatch(prefix, knownArtist)) {
                         return ResolvedSearchQuery(
                             searchTitle = suffix,
                             searchArtist = knownArtist,
                             knownAlbum = knownAlbum,
-                            didSplitArtistPrefix = true
+                            didSplitArtistPrefix = true,
+                            rawUnstrippedTitle = title
                         )
                     }
                 }
@@ -985,7 +1022,8 @@ class LrclibClient(
                 searchTitle = cleanedTitle,
                 searchArtist = knownArtist,
                 knownAlbum = knownAlbum,
-                didSplitArtistPrefix = false
+                didSplitArtistPrefix = false,
+                rawUnstrippedTitle = title
             )
         }
 

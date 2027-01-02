@@ -815,6 +815,74 @@ class LrclibClientTest {
         assertEquals("Once upon a younger year", plain.rawLyrics)
     }
 
+    // --- General Messy Metadata Rules ---
+
+    @Test
+    fun normalizeForMatch_ignoresAccentsCasePunctuationAmpersandAndKeepsNonLatin() {
+        assertEquals(
+            LrclibClient.normalizeForMatch("Café & Résumé"),
+            LrclibClient.normalizeForMatch("cafe and resume")
+        )
+        assertEquals(
+            LrclibClient.normalizeForMatch("  Señorita!!  "),
+            LrclibClient.normalizeForMatch("senorita")
+        )
+        // Non-Latin scripts stay intact (Japanese dakuten preserved)
+        val jp1 = LrclibClient.normalizeForMatch("がぎぐげご")
+        val jp2 = LrclibClient.normalizeForMatch("かきくけこ")
+        assertTrue(jp1.isNotEmpty())
+        assertFalse(jp1 == jp2)
+    }
+
+    @Test
+    fun cleanSearchTitle_stripsHashtagsAndQuotedTaglines() {
+        assertEquals(
+            "Midnight Rain",
+            LrclibClient.cleanSearchTitle("Midnight Rain \"Official Lyric Video\" #lyrics #music #shorts")
+        )
+        assertEquals(
+            "Midnight Rain (Remix)",
+            LrclibClient.cleanSearchTitle("Midnight Rain (Remix) 'Free Download' #trending")
+        )
+    }
+
+    @Test
+    fun parseArtistTitlePairs_handlesHyphenEnDashPipeAndColon() {
+        assertEquals(
+            listOf("Alone" to "Alan Walker", "Alan Walker" to "Alone"),
+            LrclibClient.parseArtistTitlePairs("Alan Walker – Alone", null)
+        )
+        assertEquals(
+            listOf("Alone" to "Alan Walker", "Alan Walker" to "Alone"),
+            LrclibClient.parseArtistTitlePairs("Alan Walker | Alone", null)
+        )
+        assertEquals(
+            listOf("Alone" to "Alan Walker", "Alan Walker" to "Alone"),
+            LrclibClient.parseArtistTitlePairs("Alan Walker: Alone", null)
+        )
+    }
+
+    @Test
+    fun resolveSearchQuery_ignoresChannelArtistAndTakesArtistFromTitle() {
+        val q1 = LrclibClient.resolveSearchQuery(
+            title = "Alan Walker | Faded",
+            artist = "7clouds",
+            album = "Unknown Album"
+        )
+        assertTrue(q1.didSplitArtistPrefix)
+        assertEquals("Faded", q1.searchTitle)
+        assertEquals("Alan Walker", q1.searchArtist)
+
+        val q2 = LrclibClient.resolveSearchQuery(
+            title = "Imagine Dragons: Believer",
+            artist = "The Vibe Guide",
+            album = "Unknown Album"
+        )
+        assertTrue(q2.didSplitArtistPrefix)
+        assertEquals("Believer", q2.searchTitle)
+        assertEquals("Imagine Dragons", q2.searchArtist)
+    }
+
     private class FakeLrclibApi(
         private val getHandler: suspend (String, String, String, Int) -> Response<LrclibRecordDto> = { _, _, _, _ ->
             Response.error(404, "".toResponseBody(null))

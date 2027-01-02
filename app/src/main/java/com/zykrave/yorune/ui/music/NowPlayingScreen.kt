@@ -101,6 +101,7 @@ import com.zykrave.yorune.data.local.PlayerLayoutStyle
 import com.zykrave.yorune.data.media.LyricLine
 import com.zykrave.yorune.data.media.LyricsParser
 import com.zykrave.yorune.data.media.SuggestedLyricsFolder
+import com.zykrave.yorune.ui.settings.OnlineLyricsConsentDialog
 import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.RepeatMode
 import com.zykrave.yorune.ui.common.CreamInkAudioQualityBadge
@@ -1905,6 +1906,22 @@ fun NowPlayingScreen(
             accent = accent,
             showFolderPrompt = showLyricsFolderPrompt,
             suggestedLyricsFolder = suggestedLyricsFolder,
+            onlineLyricsEnabled = settings.onlineLyricsEnabled,
+            onlineLyricsPromptDismissed = settings.onlineLyricsPromptDismissed,
+            onTurnOnOnlineLyrics = {
+                viewModel.updateSettings {
+                    it.copy(
+                        onlineLyricsEnabled = true,
+                        onlineLyricsPromptDismissed = true
+                    )
+                }
+            },
+            onTurnOffOnlineLyrics = {
+                viewModel.updateSettings { it.copy(onlineLyricsEnabled = false) }
+            },
+            onDismissOnlineLyricsPrompt = {
+                viewModel.updateSettings { it.copy(onlineLyricsPromptDismissed = true) }
+            },
             onChooseLyricsFolder = { uri -> viewModel.setLyricsFolder(uri) },
             onDismissFolderPrompt = { viewModel.dismissLyricsFolderPrompt() },
             onSaveLyrics = { uri, raw, offset, source -> viewModel.saveLyrics(uri, raw, offset, source) },
@@ -2206,6 +2223,11 @@ private fun LyricsBottomSheet(
     accent: Color,
     showFolderPrompt: Boolean,
     suggestedLyricsFolder: SuggestedLyricsFolder?,
+    onlineLyricsEnabled: Boolean,
+    onlineLyricsPromptDismissed: Boolean,
+    onTurnOnOnlineLyrics: () -> Unit,
+    onTurnOffOnlineLyrics: () -> Unit,
+    onDismissOnlineLyricsPrompt: () -> Unit,
     onChooseLyricsFolder: (Uri) -> Unit,
     onDismissFolderPrompt: () -> Unit,
     onSaveLyrics: (String, String, Long, String) -> Unit,
@@ -2222,7 +2244,19 @@ private fun LyricsBottomSheet(
     var draftLrc by remember(liveTrack.uri) { mutableStateOf(lyricsEntity?.rawLrc.orEmpty()) }
     var offsetMs by remember(liveTrack.uri, lyricsEntity?.offsetMs) { mutableLongStateOf(lyricsEntity?.offsetMs ?: 0L) }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
+    var showOnlineLyricsDialog by remember { mutableStateOf(false) }
+    var onlineLyricsDialogFromAutoPrompt by remember { mutableStateOf(false) }
+    var didAutoPromptOnline by remember(liveTrack.uri) { mutableStateOf(false) }
     val activeLyricIndex = LyricsParser.activeLineIndex(parsedLyrics, positionMs, offsetMs)
+
+    LaunchedEffect(liveTrack.uri, onlineLyricsEnabled, onlineLyricsPromptDismissed, parsedLyrics.isEmpty()) {
+        if (!didAutoPromptOnline && !onlineLyricsEnabled && !onlineLyricsPromptDismissed && parsedLyrics.isEmpty()) {
+            kotlinx.coroutines.delay(250L)
+            didAutoPromptOnline = true
+            onlineLyricsDialogFromAutoPrompt = true
+            showOnlineLyricsDialog = true
+        }
+    }
 
     LaunchedEffect(lyricsEntity?.rawLrc) {
         if (!isEditing) {
@@ -2354,6 +2388,35 @@ private fun LyricsBottomSheet(
                         colors = yoruneTextButtonColors()
                     ) { CreamInkButtonLabel("+250ms") }
                 }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Fetch lyrics online",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = onlineLyricsEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled) {
+                            onlineLyricsDialogFromAutoPrompt = false
+                            showOnlineLyricsDialog = true
+                        } else {
+                            onTurnOffOnlineLyrics()
+                        }
+                    },
+                    colors = yoruneSwitchColors()
+                )
             }
 
             if (isEditing) {
@@ -2533,6 +2596,24 @@ private fun LyricsBottomSheet(
                     colors = yoruneTextButtonColors()
                 ) {
                     CreamInkButtonLabel("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showOnlineLyricsDialog) {
+        OnlineLyricsConsentDialog(
+            onConfirm = {
+                showOnlineLyricsDialog = false
+                onlineLyricsDialogFromAutoPrompt = false
+                onTurnOnOnlineLyrics()
+            },
+            onDismiss = {
+                val fromAuto = onlineLyricsDialogFromAutoPrompt
+                showOnlineLyricsDialog = false
+                onlineLyricsDialogFromAutoPrompt = false
+                if (fromAuto) {
+                    onDismissOnlineLyricsPrompt()
                 }
             }
         )
