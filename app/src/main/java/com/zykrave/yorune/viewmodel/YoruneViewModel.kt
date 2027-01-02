@@ -172,6 +172,8 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     val backupManager get() = app.backupRestoreManager
     val updateChecker get() = app.updateChecker
     val lrclibClient get() = app.lrclibClient
+    val libraryLyricsProgress: StateFlow<com.zykrave.yorune.data.media.LibraryLyricsSyncPolicy.LibraryLyricsProgress>
+        get() = app.libraryLyricsStateStore.progress
     val chapterRepository: ChapterRepository get() = app.chapterRepository
     val playback = app.audioPlaybackManager
     val equalizer = app.equalizerController
@@ -908,6 +910,23 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
+            var lastWifiOnly: Boolean? = null
+            settings.map { Triple(it.onlineLyricsEnabled, it.libraryLyricsDownloadEnabled, it.libraryLyricsWifiOnly) }
+                .distinctUntilChanged()
+                .collect { (onlineEnabled, libraryEnabled, wifiOnly) ->
+                    val wifiChanged = lastWifiOnly != null && lastWifiOnly != wifiOnly
+                    lastWifiOnly = wifiOnly
+                    com.zykrave.yorune.data.media.LibraryLyricsScheduler.enqueueIfEnabled(
+                        context = app,
+                        onlineEnabled = onlineEnabled,
+                        libraryEnabled = libraryEnabled,
+                        wifiOnly = wifiOnly,
+                        replaceExisting = wifiChanged
+                    )
+                }
+        }
+
+        viewModelScope.launch {
             combine(
                 settings.map { Triple(it.autoDetectLyrics, it.lyricsFolderUri, it.onlineLyricsEnabled) }.distinctUntilChanged(),
                 playbackState.map { it.currentTrack }.distinctUntilChanged { a, b -> a?.uri == b?.uri },
@@ -1239,6 +1258,14 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
     fun scanLibrary(showNotification: Boolean = true) {
         viewModelScope.launch {
             val res = scanner.scanAll()
+            val s = settings.value
+            com.zykrave.yorune.data.media.LibraryLyricsScheduler.enqueueIfEnabled(
+                context = app,
+                onlineEnabled = s.onlineLyricsEnabled,
+                libraryEnabled = s.libraryLyricsDownloadEnabled,
+                wifiOnly = s.libraryLyricsWifiOnly,
+                replaceExisting = false
+            )
             if (showNotification) showToast(res.lastScanMessage)
         }
     }
@@ -1385,9 +1412,11 @@ class YoruneViewModel(application: Application) : AndroidViewModel(application) 
             prefs.update {
                 it.copy(
                     lyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
-                    onlineLyricsEnabled = false
+                    onlineLyricsEnabled = false,
+                    libraryLyricsDownloadEnabled = false
                 )
             }
+            com.zykrave.yorune.data.media.LibraryLyricsScheduler.cancel(app)
             showToast("Lyrics settings reset")
         }
     }

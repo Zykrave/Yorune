@@ -211,6 +211,8 @@ data class YoruneSettings(
     val autoDetectLyrics: Boolean = true,
     val onlineLyricsEnabled: Boolean = false,
     val onlineLyricsPromptDismissed: Boolean = false,
+    val libraryLyricsDownloadEnabled: Boolean = false,
+    val libraryLyricsWifiOnly: Boolean = true,
     val lyricsFolderUri: String? = null,
     val lyricsFolderPromptDismissed: Boolean = false,
     val lastTrackUri: String = "",
@@ -362,6 +364,8 @@ class YorunePreferencesRepository(private val context: Context) {
         val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
         val ONLINE_LYRICS_ENABLED = booleanPreferencesKey("online_lyrics_enabled")
         val ONLINE_LYRICS_PROMPT_DISMISSED = booleanPreferencesKey("online_lyrics_prompt_dismissed")
+        val LIBRARY_LYRICS_DOWNLOAD_ENABLED = booleanPreferencesKey("library_lyrics_download_enabled")
+        val LIBRARY_LYRICS_WIFI_ONLY = booleanPreferencesKey("library_lyrics_wifi_only")
         val LYRICS_FOLDER_URI = stringPreferencesKey("lyrics_folder_uri")
         val LYRICS_FOLDER_PROMPT_DISMISSED = booleanPreferencesKey("lyrics_folder_prompt_dismissed")
         val LAST_TRACK_URI = stringPreferencesKey("last_track_uri")
@@ -476,6 +480,8 @@ class YorunePreferencesRepository(private val context: Context) {
             autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
             onlineLyricsEnabled = p[Keys.ONLINE_LYRICS_ENABLED] ?: false,
             onlineLyricsPromptDismissed = p[Keys.ONLINE_LYRICS_PROMPT_DISMISSED] ?: false,
+            libraryLyricsDownloadEnabled = p[Keys.LIBRARY_LYRICS_DOWNLOAD_ENABLED] ?: false,
+            libraryLyricsWifiOnly = p[Keys.LIBRARY_LYRICS_WIFI_ONLY] ?: true,
             lyricsFolderUri = p[Keys.LYRICS_FOLDER_URI],
             lyricsFolderPromptDismissed = p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] ?: false,
             lastTrackUri = p[Keys.LAST_TRACK_URI] ?: "",
@@ -596,6 +602,8 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
             p[Keys.ONLINE_LYRICS_ENABLED] = s.onlineLyricsEnabled
             p[Keys.ONLINE_LYRICS_PROMPT_DISMISSED] = s.onlineLyricsPromptDismissed
+            p[Keys.LIBRARY_LYRICS_DOWNLOAD_ENABLED] = s.libraryLyricsDownloadEnabled
+            p[Keys.LIBRARY_LYRICS_WIFI_ONLY] = s.libraryLyricsWifiOnly
             if (s.lyricsFolderUri != null) p[Keys.LYRICS_FOLDER_URI] = s.lyricsFolderUri else p.remove(Keys.LYRICS_FOLDER_URI)
             p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] = s.lyricsFolderPromptDismissed
             p[Keys.LAST_TRACK_URI] = s.lastTrackUri

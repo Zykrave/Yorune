@@ -1976,7 +1976,9 @@ fun LyricsSubScreen(
     val lyricsFolderAvailable by viewModel.lyricsFolderAvailable.collectAsStateWithLifecycle()
     val lyricsFolderCount by viewModel.lyricsFolderCount.collectAsStateWithLifecycle()
     val suggestedLyricsFolder by viewModel.suggestedLyricsFolder.collectAsStateWithLifecycle()
+    val libraryLyricsProgress by viewModel.libraryLyricsProgress.collectAsStateWithLifecycle()
     var showOnlineLyricsDialog by remember { mutableStateOf(false) }
+    var showLibraryLyricsDialog by remember { mutableStateOf(false) }
     val lyricsFolderLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
     ) { treeUri ->
@@ -2024,10 +2026,61 @@ fun LyricsSubScreen(
                         if (v) {
                             showOnlineLyricsDialog = true
                         } else {
-                            viewModel.updateSettings { it.copy(onlineLyricsEnabled = false) }
+                            viewModel.updateSettings {
+                                it.copy(
+                                    onlineLyricsEnabled = false,
+                                    libraryLyricsDownloadEnabled = false
+                                )
+                            }
                         }
                     }
                 )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Download lyrics for library",
+                    subtitle = when {
+                        !settings.onlineLyricsEnabled -> "Turn on Fetch lyrics online first"
+                        else -> "Checks songs in the background one at a time"
+                    },
+                    checked = settings.onlineLyricsEnabled && settings.libraryLyricsDownloadEnabled,
+                    enabled = settings.onlineLyricsEnabled,
+                    onCheckedChange = { v ->
+                        if (v) {
+                            showLibraryLyricsDialog = true
+                        } else {
+                            viewModel.updateSettings { it.copy(libraryLyricsDownloadEnabled = false) }
+                        }
+                    }
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Wi-Fi only",
+                    subtitle = "Pause background downloads on mobile data",
+                    checked = settings.libraryLyricsWifiOnly,
+                    enabled = settings.onlineLyricsEnabled && settings.libraryLyricsDownloadEnabled,
+                    onCheckedChange = { v ->
+                        viewModel.updateSettings { it.copy(libraryLyricsWifiOnly = v) }
+                    }
+                )
+                if (settings.onlineLyricsEnabled && settings.libraryLyricsDownloadEnabled) {
+                    SettingsDivider()
+                    val statusLabel = when (libraryLyricsProgress.status) {
+                        com.zykrave.yorune.data.media.LibraryLyricsSyncPolicy.LibraryLyricsStatus.RUNNING -> "Downloading"
+                        com.zykrave.yorune.data.media.LibraryLyricsSyncPolicy.LibraryLyricsStatus.PAUSED_WAITING -> "Waiting to retry"
+                        com.zykrave.yorune.data.media.LibraryLyricsSyncPolicy.LibraryLyricsStatus.COMPLETED -> "Up to date"
+                        com.zykrave.yorune.data.media.LibraryLyricsSyncPolicy.LibraryLyricsStatus.IDLE -> "Queued"
+                    }
+                    val progressText = if (libraryLyricsProgress.total > 0) {
+                        "${libraryLyricsProgress.done} / ${libraryLyricsProgress.total} · ${libraryLyricsProgress.found} found"
+                    } else {
+                        "Preparing library..."
+                    }
+                    SettingsInfoRow(
+                        title = "Library download progress",
+                        value = statusLabel,
+                        subtitle = progressText
+                    )
+                }
                 SettingsDivider()
                 val folderUriStr = settings.lyricsFolderUri
                 val folderSubtitle = when {
@@ -2127,6 +2180,60 @@ fun LyricsSubScreen(
             }
         )
     }
+
+    if (showLibraryLyricsDialog) {
+        LibraryLyricsConsentDialog(
+            onConfirm = {
+                showLibraryLyricsDialog = false
+                viewModel.updateSettings { it.copy(libraryLyricsDownloadEnabled = true) }
+            },
+            onDismiss = {
+                showLibraryLyricsDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun LibraryLyricsConsentDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val dialogShape = RoundedCornerShape(extras.modalRadius)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+        shape = dialogShape,
+        containerColor = colors.cardSurface,
+        titleContentColor = colors.onSurface,
+        textContentColor = colors.onSurface,
+        title = { Text("Download lyrics for library?", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            Text(
+                "Yorune will send the title, artist, album and length of every song in your library without lyrics to LRCLIB. " +
+                    "This runs in the background and uses internet data. You can keep Wi-Fi only turned on to avoid mobile data usage."
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                shape = RoundedCornerShape(999.dp),
+                colors = yoruneButtonColors()
+            ) {
+                CreamInkButtonLabel("Turn on")
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                colors = yoruneTextButtonColors()
+            ) {
+                CreamInkButtonLabel("Cancel")
+            }
+        }
+    )
 }
 
 @Composable
