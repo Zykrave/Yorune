@@ -96,6 +96,22 @@ sealed class LrclibResult {
     ) : LrclibResult()
 }
 
+data class LrclibSearchEntry(
+    val id: Long,
+    val trackName: String,
+    val artistName: String,
+    val albumName: String,
+    val durationSeconds: Double?,
+    val rawLyrics: String,
+    val isSynced: Boolean
+)
+
+sealed class LrclibManualSearchResult {
+    data class Results(val entries: List<LrclibSearchEntry>) : LrclibManualSearchResult()
+    data object Empty : LrclibManualSearchResult()
+    data class Error(val kind: LrclibErrorKind, val message: String) : LrclibManualSearchResult()
+}
+
 class LrclibClient(
     private val apiProvider: (() -> LrclibApi)? = null,
     private val debugLogger: ((String) -> Unit)? = null
@@ -144,6 +160,67 @@ class LrclibClient(
         durationMs = track.durationMs,
         displayName = track.displayName
     )
+
+    /**
+     * Manual search returning all matching versions (including live and remix) that contain
+     * synced or plain lyrics, sorted by closest duration to [referenceDurationMs] first.
+     * Timestamps are always preserved verbatim.
+     */
+    suspend fun searchAllVersions(
+        trackName: String,
+        artistName: String?,
+        referenceDurationMs: Long
+    ): LrclibManualSearchResult = withContext(Dispatchers.IO) {
+        val cleanTitle = trackName.trim()
+        val cleanArtist = artistName?.trim()?.takeIf { it.isNotEmpty() }
+        if (cleanTitle.isEmpty() && cleanArtist == null) {
+            return@withContext LrclibManualSearchResult.Empty
+        }
+
+        try {
+            val response = if (cleanTitle.isNotEmpty()) {
+                api.searchLyrics(trackName = cleanTitle, artistName = cleanArtist, albumName = null)
+            } else {
+                api.searchByQuery(query = cleanArtist.orEmpty())
+            }
+            if (response.code() == 404) {
+                return@withContext LrclibManualSearchResult.Empty
+            }
+            if (!response.isSuccessful) {
+                val err = httpError(response.code())
+                return@withContext LrclibManualSearchResult.Error(err.kind, err.message)
+            }
+            val refSec = if (referenceDurationMs > 0L) referenceDurationMs / 1000.0 else null
+            val entries = response.body().orEmpty().mapNotNull { record ->
+                val synced = record.syncedLyrics?.trim()?.takeIf { it.isNotEmpty() }
+                val plain = record.plainLyrics?.trim()?.takeIf { it.isNotEmpty() }
+                val raw = synced ?: plain ?: return@mapNotNull null
+                LrclibSearchEntry(
+                    id = record.id,
+                    trackName = (record.trackName ?: record.name).orEmpty().ifBlank { "Untitled" },
+                    artistName = record.artistName.orEmpty().ifBlank { "Unknown Artist" },
+                    albumName = record.albumName.orEmpty(),
+                    durationSeconds = record.duration,
+                    rawLyrics = raw,
+                    isSynced = synced != null
+                )
+            }.sortedWith(
+                compareBy<LrclibSearchEntry> { entry ->
+                    if (refSec != null && entry.durationSeconds != null && entry.durationSeconds > 0.0) {
+                        abs(entry.durationSeconds - refSec)
+                    } else {
+                        Double.MAX_VALUE
+                    }
+                }.thenBy { if (it.isSynced) 0 else 1 }
+            )
+            if (entries.isEmpty()) LrclibManualSearchResult.Empty else LrclibManualSearchResult.Results(entries)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            val err = exceptionToError(e)
+            LrclibManualSearchResult.Error(err.kind, err.message)
+        }
+    }
 
     suspend fun fetchLyrics(
         title: String,

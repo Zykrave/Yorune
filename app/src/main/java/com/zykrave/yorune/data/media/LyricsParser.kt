@@ -107,6 +107,7 @@ object LyricsParser {
 object LyricsSourcePriority {
     const val SOURCE_EDITOR = "editor"
     const val SOURCE_IMPORTED = "imported"
+    const val SOURCE_LRCLIB_MANUAL = "lrclib_manual"
     const val SOURCE_LRC_FOLDER = "lrc_folder"
     const val SOURCE_EMBEDDED = "embedded"
     const val SOURCE_LRCLIB = "lrclib"
@@ -119,14 +120,17 @@ object LyricsSourcePriority {
         SOURCE_LRCLIB -> 1
         SOURCE_EMBEDDED -> 2
         SOURCE_LRC_FOLDER -> 3
-        SOURCE_IMPORTED -> 4
-        SOURCE_EDITOR -> 5
-        else -> 5
+        SOURCE_LRCLIB_MANUAL -> 4
+        SOURCE_IMPORTED -> 5
+        SOURCE_EDITOR -> 6
+        else -> 6
     }
 
     /**
      * Whether [incomingSource] is allowed to overwrite [existingSource].
      * "lrclib" is the lowest priority and may only insert when no row exists.
+     * "lrclib_manual" cannot be overwritten by automatic fetch/embedded/lrc_folder,
+     * but can be replaced by editor or file import.
      */
     fun canReplace(existingSource: String?, incomingSource: String): Boolean {
         if (existingSource == null) return true

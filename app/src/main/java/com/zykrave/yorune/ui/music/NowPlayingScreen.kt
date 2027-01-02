@@ -46,6 +46,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -98,9 +99,15 @@ import com.zykrave.yorune.data.local.LyricsDisplayMode
 import com.zykrave.yorune.data.local.LyricsEntity
 import com.zykrave.yorune.data.local.PerformanceMode
 import com.zykrave.yorune.data.local.PlayerLayoutStyle
+import com.zykrave.yorune.data.media.LrclibClient
+import com.zykrave.yorune.data.media.LrclibManualSearchResult
+import com.zykrave.yorune.data.media.LrclibSearchEntry
 import com.zykrave.yorune.data.media.LyricLine
 import com.zykrave.yorune.data.media.LyricsParser
+import com.zykrave.yorune.data.media.LyricsSourcePriority
 import com.zykrave.yorune.data.media.SuggestedLyricsFolder
+import kotlinx.coroutines.CancellationException
+import kotlin.math.roundToLong
 import com.zykrave.yorune.ui.settings.OnlineLyricsConsentDialog
 import com.zykrave.yorune.playback.EqualizerController
 import com.zykrave.yorune.playback.RepeatMode
@@ -198,6 +205,7 @@ fun NowPlayingScreen(
     var showQueueSheet by remember { mutableStateOf(false) }
     var showEqSheet by remember { mutableStateOf(false) }
     var showLyricsSheet by remember { mutableStateOf(false) }
+    var manualSearchTarget by remember { mutableStateOf<AudioTrackEntity?>(null) }
     var showSpeedSheet by remember { mutableStateOf(false) }
     var showSleepSheet by remember { mutableStateOf(false) }
     var showLayoutSheet by remember { mutableStateOf(false) }
@@ -300,7 +308,7 @@ fun NowPlayingScreen(
                 .padding(horizontal = 24.dp)
 
             val scrollState = rememberScrollState()
-            val anySubSheetOpen = showQueueSheet || showEqSheet || showLyricsSheet ||
+            val anySubSheetOpen = showQueueSheet || showEqSheet || showLyricsSheet || manualSearchTarget != null ||
                 showSpeedSheet || showSleepSheet || showLayoutSheet || showAnimationStylesSheet || showAudioOutputDialog || showMoreMenu
             val canStartCollapse = { scrollState.value == 0 && !anySubSheetOpen }
             val headerDragModifier = headerDragModifierProvider(canStartCollapse)
@@ -1927,7 +1935,28 @@ fun NowPlayingScreen(
             onSaveLyrics = { uri, raw, offset, source -> viewModel.saveLyrics(uri, raw, offset, source) },
             onShowMessage = { msg -> viewModel.showToast(msg) },
             onSeekTo = { ms -> viewModel.playback.seekTo(ms) },
+            onOpenManualSearch = { manualSearchTarget = liveTrack },
             onDismiss = { showLyricsSheet = false }
+        )
+    }
+
+    manualSearchTarget?.let { target ->
+        val targetLyricsFlow = remember(target.uri) { viewModel.observeLyrics(target.uri) }
+        ManualLyricsSearchSheet(
+            target = target,
+            lrclibClient = viewModel.lrclibClient,
+            existingLyricsFlow = targetLyricsFlow,
+            accent = accent,
+            onUseLyrics = { raw ->
+                viewModel.saveLyrics(
+                    trackUri = target.uri,
+                    rawLrc = raw,
+                    offsetMs = 0L,
+                    source = LyricsSourcePriority.SOURCE_LRCLIB_MANUAL
+                )
+            },
+            onShowMessage = { msg -> viewModel.showToast(msg) },
+            onDismiss = { manualSearchTarget = null }
         )
     }
 
@@ -2233,6 +2262,7 @@ private fun LyricsBottomSheet(
     onSaveLyrics: (String, String, Long, String) -> Unit,
     onShowMessage: (String) -> Unit,
     onSeekTo: (Long) -> Unit,
+    onOpenManualSearch: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -2417,6 +2447,21 @@ private fun LyricsBottomSheet(
                     },
                     colors = yoruneSwitchColors()
                 )
+            }
+
+            OutlinedButton(
+                onClick = onOpenManualSearch,
+                shape = RoundedCornerShape(999.dp),
+                colors = yoruneOutlinedButtonColors(),
+                border = yoruneOutlinedButtonBorder(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
+                    .heightIn(min = 44.dp)
+            ) {
+                Icon(YoruneIcons.Search, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                CreamInkButtonLabel("Search lyrics")
             }
 
             if (isEditing) {
@@ -2616,6 +2661,384 @@ private fun LyricsBottomSheet(
                     onDismissOnlineLyricsPrompt()
                 }
             }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ManualLyricsSearchSheet(
+    target: AudioTrackEntity,
+    lrclibClient: LrclibClient,
+    existingLyricsFlow: kotlinx.coroutines.flow.Flow<LyricsEntity?>,
+    accent: Color,
+    onUseLyrics: (String) -> Unit,
+    onShowMessage: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val colors = LocalYoruneColors.current
+    val extras = LocalYoruneExtras.current
+    val existingLyrics by existingLyricsFlow.collectAsStateWithLifecycle(initialValue = null)
+
+    val initialQuery = remember(target.uri) {
+        LrclibClient.resolveSearchQuery(
+            title = target.title,
+            artist = target.artist,
+            album = target.album,
+            displayName = target.displayName
+        )
+    }
+    var songQuery by remember(target.uri) { mutableStateOf(initialQuery.searchTitle) }
+    var artistQuery by remember(target.uri) { mutableStateOf(initialQuery.searchArtist.orEmpty()) }
+    var isLoading by remember(target.uri) { mutableStateOf(false) }
+    var searchState by remember(target.uri) { mutableStateOf<LrclibManualSearchResult?>(null) }
+    var selectedEntry by remember(target.uri) { mutableStateOf<LrclibSearchEntry?>(null) }
+    var pendingReplaceEntry by remember(target.uri) { mutableStateOf<LrclibSearchEntry?>(null) }
+
+    val runSearch: () -> Unit = {
+        val title = songQuery.trim()
+        val artist = artistQuery.trim().takeIf { it.isNotEmpty() }
+        if (title.isNotEmpty() || artist != null) {
+            isLoading = true
+            selectedEntry = null
+            searchState = null
+            scope.launch {
+                try {
+                    searchState = lrclibClient.searchAllVersions(
+                        trackName = title,
+                        artistName = artist,
+                        referenceDurationMs = target.durationMs
+                    )
+                } catch (ce: CancellationException) {
+                    throw ce
+                } finally {
+                    isLoading = false
+                }
+            }
+        }
+    }
+
+    val applyEntry: (LrclibSearchEntry) -> Unit = { entry ->
+        if (!existingLyrics?.rawLrc.isNullOrBlank()) {
+            pendingReplaceEntry = entry
+        } else {
+            onUseLyrics(entry.rawLyrics)
+            onShowMessage("Lyrics saved")
+            onDismiss()
+        }
+    }
+
+    val sheetShape = RoundedCornerShape(topStart = extras.modalRadius, topEnd = extras.modalRadius)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = sheetShape,
+        containerColor = colors.cardSurface,
+        contentColor = colors.onSurface,
+        scrimColor = colors.scrim,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = colors.outlineSubtle) }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            val previewEntry = selectedEntry
+            if (previewEntry != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    IconButton(onClick = { selectedEntry = null }) {
+                        Icon(
+                            YoruneIcons.ArrowBack,
+                            contentDescription = "Back to results",
+                            tint = colors.onSurface
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = previewEntry.trackName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        val meta = buildString {
+                            append(previewEntry.artistName)
+                            if (previewEntry.albumName.isNotBlank()) {
+                                append(" · ")
+                                append(previewEntry.albumName)
+                            }
+                            previewEntry.durationSeconds?.takeIf { it > 0.0 }?.let { sec ->
+                                append(" · ")
+                                append(formatDuration((sec * 1000.0).roundToLong()))
+                            }
+                        }
+                        Text(
+                            text = meta,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colors.mutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    ManualLyricsSyncBadge(isSynced = previewEntry.isSynced, accent = accent)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp)
+                        .creamInkCard(RoundedCornerShape(extras.cardRadius))
+                        .padding(14.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = previewEntry.rawLyrics,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurface
+                    )
+                }
+
+                Button(
+                    onClick = { applyEntry(previewEntry) },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = yoruneButtonColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    CreamInkButtonLabel("Use these lyrics")
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Search lyrics",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.onSurface
+                    )
+                    Text(
+                        text = target.title,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.mutedText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Text(
+                    text = "Only the song and artist you enter here are sent to LRCLIB, even when Fetch lyrics online is off.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.mutedText
+                )
+
+                CreamInkTextField(
+                    value = songQuery,
+                    onValueChange = { songQuery = it },
+                    label = { Text("Song") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                CreamInkTextField(
+                    value = artistQuery,
+                    onValueChange = { artistQuery = it },
+                    label = { Text("Artist") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Button(
+                    onClick = runSearch,
+                    enabled = !isLoading && (songQuery.isNotBlank() || artistQuery.isNotBlank()),
+                    shape = RoundedCornerShape(999.dp),
+                    colors = yoruneButtonColors(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                ) {
+                    Icon(YoruneIcons.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    CreamInkButtonLabel("Search")
+                }
+
+                when {
+                    isLoading -> {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 28.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(
+                                color = accent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "Searching LRCLIB...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.mutedText
+                            )
+                        }
+                    }
+
+                    searchState is LrclibManualSearchResult.Empty -> {
+                        Text(
+                            text = "No matching lyrics found. Try adjusting the song or artist.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.mutedText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp)
+                        )
+                    }
+
+                    searchState is LrclibManualSearchResult.Error -> {
+                        val err = searchState as LrclibManualSearchResult.Error
+                        Text(
+                            text = err.message.ifBlank { "Unable to search LRCLIB right now." },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 24.dp)
+                        )
+                    }
+
+                    searchState is LrclibManualSearchResult.Results -> {
+                        val entries = (searchState as LrclibManualSearchResult.Results).entries
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 320.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(
+                                items = entries,
+                                key = { "${it.id}_${it.isSynced}_${it.durationSeconds ?: -1.0}" }
+                            ) { entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .creamInkCard(RoundedCornerShape(extras.cardRadius))
+                                        .clickable { selectedEntry = entry }
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = entry.trackName,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = colors.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = entry.artistName,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.mutedText,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        val details = buildString {
+                                            if (entry.albumName.isNotBlank()) {
+                                                append(entry.albumName)
+                                            }
+                                            entry.durationSeconds?.takeIf { it > 0.0 }?.let { sec ->
+                                                if (isNotEmpty()) append(" · ")
+                                                append(formatDuration((sec * 1000.0).roundToLong()))
+                                            }
+                                        }
+                                        if (details.isNotEmpty()) {
+                                            Text(
+                                                text = details,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.mutedText,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    ManualLyricsSyncBadge(isSynced = entry.isSynced, accent = accent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingReplaceEntry?.let { entry ->
+        val dialogShape = RoundedCornerShape(extras.modalRadius)
+        AlertDialog(
+            onDismissRequest = { pendingReplaceEntry = null },
+            modifier = Modifier.creamInkModalEdgeBorder(dialogShape),
+            shape = dialogShape,
+            containerColor = colors.cardSurface,
+            titleContentColor = colors.onSurface,
+            textContentColor = colors.onSurface,
+            title = { Text("Replace existing lyrics?", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = { Text("This track already has saved lyrics. Replace them with the selected lyrics?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUseLyrics(entry.rawLyrics)
+                        pendingReplaceEntry = null
+                        onShowMessage("Lyrics saved")
+                        onDismiss()
+                    },
+                    shape = RoundedCornerShape(999.dp),
+                    colors = yoruneButtonColors()
+                ) {
+                    CreamInkButtonLabel("Replace")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingReplaceEntry = null },
+                    colors = yoruneTextButtonColors()
+                ) {
+                    CreamInkButtonLabel("Cancel")
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun ManualLyricsSyncBadge(
+    isSynced: Boolean,
+    accent: Color
+) {
+    val colors = LocalYoruneColors.current
+    val bgColor = if (isSynced) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHighest
+    val fgColor = if (isSynced) MaterialTheme.colorScheme.onPrimaryContainer else colors.mutedText
+    val borderColor = if (isSynced) accent.copy(alpha = 0.35f) else colors.outlineSubtle
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(999.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Text(
+            text = if (isSynced) "Synced" else "Text only",
+            style = MaterialTheme.typography.labelSmall,
+            color = fgColor,
+            maxLines = 1
         )
     }
 }

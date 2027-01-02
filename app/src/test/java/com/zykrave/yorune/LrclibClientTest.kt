@@ -5,6 +5,7 @@ import com.zykrave.yorune.data.local.YoruneSettings
 import com.zykrave.yorune.data.media.LrclibApi
 import com.zykrave.yorune.data.media.LrclibClient
 import com.zykrave.yorune.data.media.LrclibErrorKind
+import com.zykrave.yorune.data.media.LrclibManualSearchResult
 import com.zykrave.yorune.data.media.LrclibRecordDto
 import com.zykrave.yorune.data.media.LrclibResult
 import com.zykrave.yorune.data.media.LyricsParser
@@ -881,6 +882,66 @@ class LrclibClientTest {
         assertTrue(q2.didSplitArtistPrefix)
         assertEquals("Believer", q2.searchTitle)
         assertEquals("Imagine Dragons", q2.searchArtist)
+    }
+
+    // --- Manual Search & lrclib_manual Priority Rules ---
+
+    @Test
+    fun lyricsSourcePriority_lrclibManualBlocksAutoButAllowsEditorAndImport() {
+        val manual = LyricsSourcePriority.SOURCE_LRCLIB_MANUAL
+
+        // Auto fetch, embedded, and lrc_folder must never overwrite lrclib_manual
+        assertFalse(LyricsSourcePriority.canReplace(manual, LyricsSourcePriority.SOURCE_LRCLIB))
+        assertFalse(LyricsSourcePriority.canReplace(manual, LyricsSourcePriority.SOURCE_EMBEDDED))
+        assertFalse(LyricsSourcePriority.canReplace(manual, LyricsSourcePriority.SOURCE_LRC_FOLDER))
+        assertFalse(LyricsSourcePriority.shouldRunLocalAutoDetect(manual))
+
+        // Editor and file import can still replace lrclib_manual
+        assertTrue(LyricsSourcePriority.canReplace(manual, LyricsSourcePriority.SOURCE_EDITOR))
+        assertTrue(LyricsSourcePriority.canReplace(manual, LyricsSourcePriority.SOURCE_IMPORTED))
+
+        // Manual can replace lrclib, embedded, and lrc_folder
+        assertTrue(LyricsSourcePriority.canReplace(LyricsSourcePriority.SOURCE_LRCLIB, manual))
+        assertTrue(LyricsSourcePriority.canReplace(LyricsSourcePriority.SOURCE_EMBEDDED, manual))
+        assertTrue(LyricsSourcePriority.canReplace(LyricsSourcePriority.SOURCE_LRC_FOLDER, manual))
+    }
+
+    @Test
+    fun searchAllVersions_returnsLiveAndRemixSortedClosestDurationFirst() = runTest {
+        val live = LrclibRecordDto(
+            id = 1L,
+            trackName = "Song (Live)",
+            artistName = "Artist",
+            albumName = "Live Album",
+            duration = 210.0,
+            syncedLyrics = "[00:01.00]Live"
+        )
+        val remix = LrclibRecordDto(
+            id = 2L,
+            trackName = "Song (Remix)",
+            artistName = "Artist",
+            albumName = "Remixes",
+            duration = 181.0,
+            plainLyrics = "Remix text"
+        )
+        val studio = LrclibRecordDto(
+            id = 3L,
+            trackName = "Song",
+            artistName = "Artist",
+            albumName = "Album",
+            duration = 180.0,
+            syncedLyrics = "[00:01.00]Studio"
+        )
+        val fake = FakeLrclibApi(
+            searchHandler = { _, _, _ -> Response.success(listOf(live, remix, studio)) }
+        )
+        val res = LrclibClient(apiProvider = { fake }).searchAllVersions("Song", "Artist", 180_000L)
+        assertTrue(res is LrclibManualSearchResult.Results)
+        val entries = (res as LrclibManualSearchResult.Results).entries
+        assertEquals(listOf(3L, 2L, 1L), entries.map { it.id })
+        assertTrue(entries[0].isSynced)
+        assertFalse(entries[1].isSynced)
+        assertTrue(entries[2].isSynced)
     }
 
     private class FakeLrclibApi(
