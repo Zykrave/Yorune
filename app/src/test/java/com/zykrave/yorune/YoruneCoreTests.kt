@@ -716,9 +716,9 @@ class YoruneCoreTests {
         assertFalse(lightResolved.isDark)
         assertEquals(R.drawable.widget_bg_light, lightResolved.backgroundRes)
         assertEquals(R.drawable.widget_card_light, lightResolved.cardRes)
-        assertEquals(0xFF1A1714.toInt(), lightResolved.textArgb)
-        assertEquals(0xFF6E665B.toInt(), lightResolved.mutedTextArgb)
-        assertEquals(0xFFE2D8C6.toInt(), lightResolved.hairlineArgb)
+        assertEquals(0xFF111827.toInt(), lightResolved.textArgb)
+        assertEquals(0xFF56607A.toInt(), lightResolved.mutedTextArgb)
+        assertEquals(0xFFD8DEEA.toInt(), lightResolved.hairlineArgb)
         assertEquals(0xFF096E61.toInt(), lightResolved.accentArgb)
         assertEquals(0xFFFFFFFF.toInt(), lightResolved.onAccentArgb)
 
@@ -729,11 +729,11 @@ class YoruneCoreTests {
         assertTrue(darkResolved.isDark)
         assertEquals(R.drawable.widget_bg_dark, darkResolved.backgroundRes)
         assertEquals(R.drawable.widget_card_dark, darkResolved.cardRes)
-        assertEquals(0xFFF2EBDD.toInt(), darkResolved.textArgb)
-        assertEquals(0xFFA39A8B.toInt(), darkResolved.mutedTextArgb)
-        assertEquals(0xFF36312B.toInt(), darkResolved.hairlineArgb)
+        assertEquals(0xFFE8ECF6.toInt(), darkResolved.textArgb)
+        assertEquals(0xFF9AA3BC.toInt(), darkResolved.mutedTextArgb)
+        assertEquals(0xFF2A3150.toInt(), darkResolved.hairlineArgb)
         assertEquals(0xFFB3A6FF.toInt(), darkResolved.accentArgb)
-        assertEquals(0xFF171512.toInt(), darkResolved.onAccentArgb)
+        assertEquals(0xFF0C1020.toInt(), darkResolved.onAccentArgb)
 
         val amoledSettings = lightSettings.copy(themeMode = ThemeMode.AMOLED, accentPreset = AccentPreset.CRIMSON)
         com.zykrave.yorune.widget.WidgetStateStore.saveThemeFromSettings(context, amoledSettings)
@@ -741,8 +741,8 @@ class YoruneCoreTests {
         assertEquals(ThemeMode.AMOLED, amoledResolved.effectiveMode)
         assertEquals(R.drawable.widget_bg_amoled, amoledResolved.backgroundRes)
         assertEquals(R.drawable.widget_card_amoled, amoledResolved.cardRes)
-        assertEquals(0xFF2A2622.toInt(), amoledResolved.hairlineArgb)
-        assertEquals(0xFFFF8A96.toInt(), amoledResolved.accentArgb)
+        assertEquals(0xFF1F2438.toInt(), amoledResolved.hairlineArgb)
+        assertEquals(0xFF8EA6F8.toInt(), amoledResolved.accentArgb)
 
         // Music state persistence & boot stop
         com.zykrave.yorune.widget.WidgetStateStore.saveMusicState(

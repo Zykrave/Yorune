@@ -57,7 +57,7 @@ fun VinylNightDisc(
 
             // Dark vinyl base
             drawCircle(
-                color = Color(0xFF141210),
+                color = Color(0xFF10131F),
                 radius = radius,
                 center = center
             )
@@ -155,8 +155,8 @@ fun VinylTonearm(
         label = "vinyl_tonearm_angle"
     )
 
-    val armColor = if (extras.isDark) Color(0xFFD8D0C4) else Color(0xFF4A433B)
-    val pivotColor = if (extras.isDark) Color(0xFF36312B) else Color(0xFFC5B8A0)
+    val armColor = if (extras.isDark) Color(0xFFD8DEEA) else Color(0xFF434C6E)
+    val pivotColor = if (extras.isDark) Color(0xFF2A3150) else Color(0xFFB4BDD0)
 
     Canvas(modifier = modifier) {
         val pivot = Offset(size.width * 0.78f, size.height * 0.14f)

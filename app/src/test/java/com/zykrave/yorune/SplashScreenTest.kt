@@ -61,7 +61,7 @@ class SplashScreenTest {
         }
         val lightContext = baseContext.createConfigurationContext(lightConfig)
         assertEquals(
-            Color.parseColor("#F2EBDD"),
+            Color.parseColor("#EEF1F7"),
             ContextCompat.getColor(lightContext, R.color.yorune_splash_bg)
         )
 
@@ -70,7 +70,7 @@ class SplashScreenTest {
         }
         val darkContext = baseContext.createConfigurationContext(darkConfig)
         assertEquals(
-            Color.parseColor("#171512"),
+            Color.parseColor("#0C1020"),
             ContextCompat.getColor(darkContext, R.color.yorune_splash_bg)
         )
     }

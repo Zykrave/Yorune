@@ -1525,7 +1525,7 @@ fun CreamInkHeroOverlayIconButton(
             modifier = Modifier
                 .size(40.dp)
                 .clip(shape)
-                .background(Color(0x7312100E)),
+                .background(Color(0x730C1020)),
             contentAlignment = Alignment.Center
         ) {
             Icon(

@@ -110,7 +110,7 @@
                 android:lineSpacingMultiplier="1.05"
                 android:maxLines="2"
                 android:text="@string/widget_preview_video_title"
-                android:textColor="#F2EBDD"
+                android:textColor="#E8ECF6"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 

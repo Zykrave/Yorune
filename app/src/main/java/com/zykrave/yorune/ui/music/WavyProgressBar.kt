@@ -346,7 +346,7 @@ fun WavyProgressSection(
                 waveStepDp = if (allowEnhancedWave) 2.dp else if (extras.maxArtworkPx >= 1024) 2.dp else 3.5.dp,
                 accentColor = accent,
                 secondaryWaveColor = secondaryWaveColor,
-                thumbCoreColor = if (trackColorOverride != null) Color(0xFF0E0C0A) else colors.background,
+                thumbCoreColor = if (trackColorOverride != null) Color(0xFF080A12) else colors.background,
                 trackColor = trackColor,
                 positionMsState = positionMsState,
                 durationMs = safeDurationMs,

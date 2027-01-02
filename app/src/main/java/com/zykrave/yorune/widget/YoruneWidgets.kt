@@ -555,7 +555,7 @@ object YoruneWidgetUpdater {
                     widthPx = 240,
                     heightPx = 10,
                     progressPermille = state.progressPermille,
-                    trackArgb = 0x55F2EBDD,
+                    trackArgb = 0x55E8ECF6,
                     fillArgb = theme.accentArgb
                 ).also { bitmapsToRecycle += it }
             } else {
@@ -730,7 +730,7 @@ object YoruneWidgetUpdater {
                 permille = state.progressPermille,
                 theme = theme,
                 legacyBitmap = legacyProgress,
-                trackOverrideArgb = 0x66F2EBDD
+                trackOverrideArgb = 0x66E8ECF6
             )
 
             val resumePi = resumeVideoPendingIntent(context, state.videoUri!!, state.positionMs)

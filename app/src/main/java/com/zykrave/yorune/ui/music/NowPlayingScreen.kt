@@ -270,7 +270,7 @@ fun NowPlayingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (isFullBleedMode) Color(0xFF0E0C0A) else colors.background)
+            .background(if (isFullBleedMode) Color(0xFF080A12) else colors.background)
             .then(if (!isFullBleedMode) Modifier.navigationBarsPadding() else Modifier)
             .testTag("now_playing_screen")
     ) {

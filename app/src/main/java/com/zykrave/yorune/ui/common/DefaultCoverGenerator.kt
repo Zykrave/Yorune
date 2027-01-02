@@ -73,14 +73,14 @@ object DefaultCoverGenerator {
     }
 
     val BACKGROUND_COLORS: IntArray = intArrayOf(
-        Color.parseColor("#D1243B"),
-        Color.parseColor("#5B3DF5"),
-        Color.parseColor("#0E9F8E"),
-        Color.parseColor("#2B47E8"),
-        Color.parseColor("#26221D")
+        Color.parseColor("#1E3A8A"),
+        Color.parseColor("#26305A"),
+        Color.parseColor("#2A4A7F"),
+        Color.parseColor("#3451A8"),
+        Color.parseColor("#171D33")
     )
 
-    val ARTWORK_COLOR: Int = Color.parseColor("#F2EBDD")
+    val ARTWORK_COLOR: Int = Color.parseColor("#E8ECF6")
 
     data class Spec(
         val seed: Int,
@@ -679,13 +679,13 @@ private fun DefaultCoverGeneratorPreview() {
 
     Column(
         modifier = Modifier
-            .background(androidx.compose.ui.graphics.Color(0xFF141210))
+            .background(androidx.compose.ui.graphics.Color(0xFF10131F))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = "All 50 (10 designs × 5 colours)",
-            color = androidx.compose.ui.graphics.Color(0xFFF2EBDD),
+            color = androidx.compose.ui.graphics.Color(0xFFE8ECF6),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -714,7 +714,7 @@ private fun DefaultCoverGeneratorPreview() {
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "12 keys sharing one combination (Vinyl · #5B3DF5)",
-            color = androidx.compose.ui.graphics.Color(0xFFF2EBDD),
+            color = androidx.compose.ui.graphics.Color(0xFFE8ECF6),
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
