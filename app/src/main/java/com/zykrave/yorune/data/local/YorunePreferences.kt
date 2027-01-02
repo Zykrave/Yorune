@@ -209,6 +209,7 @@ data class YoruneSettings(
     val ambientGlow: Boolean = false,
     val lyricsDisplayMode: LyricsDisplayMode = LyricsDisplayMode.SEPARATE_VIEW,
     val autoDetectLyrics: Boolean = true,
+    val onlineLyricsEnabled: Boolean = false,
     val lyricsFolderUri: String? = null,
     val lyricsFolderPromptDismissed: Boolean = false,
     val lastTrackUri: String = "",
@@ -358,6 +359,7 @@ class YorunePreferencesRepository(private val context: Context) {
         val AMBIENT_GLOW = booleanPreferencesKey("ambient_glow")
         val LYRICS_MODE = stringPreferencesKey("lyrics_mode")
         val AUTO_DETECT_LYRICS = booleanPreferencesKey("auto_detect_lyrics")
+        val ONLINE_LYRICS_ENABLED = booleanPreferencesKey("online_lyrics_enabled")
         val LYRICS_FOLDER_URI = stringPreferencesKey("lyrics_folder_uri")
         val LYRICS_FOLDER_PROMPT_DISMISSED = booleanPreferencesKey("lyrics_folder_prompt_dismissed")
         val LAST_TRACK_URI = stringPreferencesKey("last_track_uri")
@@ -470,6 +472,7 @@ class YorunePreferencesRepository(private val context: Context) {
             ambientGlow = p[Keys.AMBIENT_GLOW] ?: false,
             lyricsDisplayMode = parseEnum(p[Keys.LYRICS_MODE], LyricsDisplayMode.SEPARATE_VIEW),
             autoDetectLyrics = p[Keys.AUTO_DETECT_LYRICS] ?: true,
+            onlineLyricsEnabled = p[Keys.ONLINE_LYRICS_ENABLED] ?: false,
             lyricsFolderUri = p[Keys.LYRICS_FOLDER_URI],
             lyricsFolderPromptDismissed = p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] ?: false,
             lastTrackUri = p[Keys.LAST_TRACK_URI] ?: "",
@@ -588,6 +591,7 @@ class YorunePreferencesRepository(private val context: Context) {
             p[Keys.AMBIENT_GLOW] = s.ambientGlow
             p[Keys.LYRICS_MODE] = s.lyricsDisplayMode.name
             p[Keys.AUTO_DETECT_LYRICS] = s.autoDetectLyrics
+            p[Keys.ONLINE_LYRICS_ENABLED] = s.onlineLyricsEnabled
             if (s.lyricsFolderUri != null) p[Keys.LYRICS_FOLDER_URI] = s.lyricsFolderUri else p.remove(Keys.LYRICS_FOLDER_URI)
             p[Keys.LYRICS_FOLDER_PROMPT_DISMISSED] = s.lyricsFolderPromptDismissed
             p[Keys.LAST_TRACK_URI] = s.lastTrackUri

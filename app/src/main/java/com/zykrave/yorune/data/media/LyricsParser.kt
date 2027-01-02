@@ -9,16 +9,29 @@ data class LyricLine(
 
 object LyricsParser {
     private val TIMESTAMP_REGEX = Regex("""\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?]""")
+    private val OFFSET_TAG_REGEX = Regex("""^\[offset:\s*([+-]?\d+)\s*]$""", RegexOption.IGNORE_CASE)
+
+    fun parseOffsetTagMs(raw: String): Long {
+        if (raw.isBlank()) return 0L
+        raw.lineSequence().forEach { line ->
+            val match = OFFSET_TAG_REGEX.matchEntire(line.trim())
+            if (match != null) {
+                return match.groupValues[1].toLongOrNull() ?: 0L
+            }
+        }
+        return 0L
+    }
 
     fun parse(raw: String): List<LyricLine> {
         if (raw.isBlank()) return emptyList()
+        val fileOffsetMs = parseOffsetTagMs(raw)
         val lines = mutableListOf<LyricLine>()
         raw.lineSequence().forEach { line ->
             val trimmed = line.trim()
             if (trimmed.isEmpty()) return@forEach
             val matches = TIMESTAMP_REGEX.findAll(trimmed).toList()
             if (matches.isEmpty()) {
-                // Skip pure metadata header tags like [ar:...], [ti:...]
+                // Skip pure metadata header tags like [ar:...], [ti:...], [offset:...]
                 if (!trimmed.startsWith("[") || !trimmed.endsWith("]")) {
                     lines.add(LyricLine(timestampMs = null, text = trimmed))
                 }
@@ -34,9 +47,10 @@ object LyricsParser {
                         3 -> fracStr.toLongOrNull() ?: 0L
                         else -> 0L
                     }
+                    val rawTs = (minutes * 60_000L) + (seconds * 1_000L) + millis
                     lines.add(
                         LyricLine(
-                            timestampMs = (minutes * 60_000L) + (seconds * 1_000L) + millis,
+                            timestampMs = (rawTs - fileOffsetMs).coerceAtLeast(0L),
                             text = lyricText.ifEmpty { "···" }
                         )
                     )
@@ -87,5 +101,49 @@ object LyricsParser {
             }
         }
         return serialize(shifted)
+    }
+}
+
+object LyricsSourcePriority {
+    const val SOURCE_EDITOR = "editor"
+    const val SOURCE_IMPORTED = "imported"
+    const val SOURCE_LRC_FOLDER = "lrc_folder"
+    const val SOURCE_EMBEDDED = "embedded"
+    const val SOURCE_LRCLIB = "lrclib"
+
+    /**
+     * Rank for lyrics sources (higher wins).
+     * Unknown/legacy sources (e.g. "local") are treated as highest priority so they are never clobbered.
+     */
+    fun rank(source: String): Int = when (source) {
+        SOURCE_LRCLIB -> 1
+        SOURCE_EMBEDDED -> 2
+        SOURCE_LRC_FOLDER -> 3
+        SOURCE_IMPORTED -> 4
+        SOURCE_EDITOR -> 5
+        else -> 5
+    }
+
+    /**
+     * Whether [incomingSource] is allowed to overwrite [existingSource].
+     * "lrclib" is the lowest priority and may only insert when no row exists.
+     */
+    fun canReplace(existingSource: String?, incomingSource: String): Boolean {
+        if (existingSource == null) return true
+        if (incomingSource == SOURCE_LRCLIB) return false
+        return if (incomingSource == SOURCE_EDITOR || incomingSource == SOURCE_IMPORTED) {
+            true
+        } else {
+            rank(incomingSource) > rank(existingSource)
+        }
+    }
+
+    /**
+     * Whether local auto-detection (lrc_folder / embedded) should still run for [existingSource].
+     */
+    fun shouldRunLocalAutoDetect(existingSource: String?): Boolean {
+        return existingSource == null ||
+            existingSource == SOURCE_EMBEDDED ||
+            existingSource == SOURCE_LRCLIB
     }
 }

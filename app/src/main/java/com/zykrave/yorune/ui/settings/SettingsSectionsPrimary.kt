@@ -2015,6 +2015,13 @@ fun LyricsSubScreen(
                     onCheckedChange = { v -> viewModel.updateSettings { it.copy(autoDetectLyrics = v) } }
                 )
                 SettingsDivider()
+                SettingsSwitchRow(
+                    title = "Fetch lyrics online",
+                    subtitle = "Sends song title, artist, album, and duration to LRCLIB when no local lyrics exist",
+                    checked = settings.onlineLyricsEnabled,
+                    onCheckedChange = { v -> viewModel.updateSettings { it.copy(onlineLyricsEnabled = v) } }
+                )
+                SettingsDivider()
                 val folderUriStr = settings.lyricsFolderUri
                 val folderSubtitle = when {
                     folderUriStr.isNullOrBlank() -> suggestedLyricsFolder?.let { "Not set - suggested: ${it.displayName}" } ?: "Not set"
@@ -2089,7 +2096,7 @@ fun LyricsSubScreen(
         item(key = "reset_lyrics") {
             SettingsResetCard(
                 buttonLabel = "Reset Lyrics Settings",
-                description = "Restores lyrics display mode to Separate View. Saved track lyrics are preserved.",
+                description = "Restores lyrics display mode to Separate View and turns off online lyrics. Saved track lyrics are preserved.",
                 onResetClick = onRequestReset,
                 testTag = "settings_reset_lyrics",
                 highlighted = highlighted == "reset_lyrics"

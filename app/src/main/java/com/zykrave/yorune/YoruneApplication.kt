@@ -17,6 +17,7 @@ import com.zykrave.yorune.data.media.ChapterRepository
 import com.zykrave.yorune.data.media.CustomCoverStore
 import com.zykrave.yorune.data.media.FileManagerRepository
 import com.zykrave.yorune.data.media.GitHubUpdateChecker
+import com.zykrave.yorune.data.media.LrclibClient
 import com.zykrave.yorune.data.media.MediaScanner
 import com.zykrave.yorune.data.media.SmartVideoThumbnailFetcher
 import com.zykrave.yorune.data.media.VideoThumbnailKeyer
@@ -41,6 +42,7 @@ class YoruneApplication : Application(), ImageLoaderFactory {
         BackupRestoreManager(this, database, preferences)
     }
     val updateChecker: GitHubUpdateChecker by lazy { GitHubUpdateChecker() }
+    val lrclibClient: LrclibClient by lazy { LrclibClient() }
     val chapterRepository: ChapterRepository by lazy { ChapterRepository(this) }
     lateinit var equalizerController: EqualizerController
         private set

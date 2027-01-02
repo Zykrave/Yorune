@@ -2220,7 +2220,7 @@ private fun LyricsBottomSheet(
     val positionMs by positionMsFlow.collectAsStateWithLifecycle()
     var isEditing by remember { mutableStateOf(false) }
     var draftLrc by remember(liveTrack.uri) { mutableStateOf(lyricsEntity?.rawLrc.orEmpty()) }
-    var offsetMs by remember(lyricsEntity?.offsetMs) { mutableLongStateOf(lyricsEntity?.offsetMs ?: 0L) }
+    var offsetMs by remember(liveTrack.uri, lyricsEntity?.offsetMs) { mutableLongStateOf(lyricsEntity?.offsetMs ?: 0L) }
     var pendingImportText by remember { mutableStateOf<String?>(null) }
     val activeLyricIndex = LyricsParser.activeLineIndex(parsedLyrics, positionMs, offsetMs)
 
@@ -2331,18 +2331,25 @@ private fun LyricsBottomSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                val canAdjustOffset = lyricsEntity != null && lyricsEntity.rawLrc.isNotBlank()
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
+                        enabled = canAdjustOffset,
                         onClick = {
-                            offsetMs -= 250L
-                            onSaveLyrics(liveTrack.uri, draftLrc, offsetMs, lyricsEntity?.source ?: "editor")
+                            val entity = lyricsEntity ?: return@TextButton
+                            val nextOffset = offsetMs - 250L
+                            offsetMs = nextOffset
+                            onSaveLyrics(liveTrack.uri, entity.rawLrc, nextOffset, entity.source)
                         },
                         colors = yoruneTextButtonColors()
                     ) { CreamInkButtonLabel("-250ms") }
                     TextButton(
+                        enabled = canAdjustOffset,
                         onClick = {
-                            offsetMs += 250L
-                            onSaveLyrics(liveTrack.uri, draftLrc, offsetMs, lyricsEntity?.source ?: "editor")
+                            val entity = lyricsEntity ?: return@TextButton
+                            val nextOffset = offsetMs + 250L
+                            offsetMs = nextOffset
+                            onSaveLyrics(liveTrack.uri, entity.rawLrc, nextOffset, entity.source)
                         },
                         colors = yoruneTextButtonColors()
                     ) { CreamInkButtonLabel("+250ms") }
@@ -2461,6 +2468,11 @@ private fun LyricsBottomSheet(
                     }
                 } else {
                     val lyricsListState = rememberLazyListState()
+                    LaunchedEffect(activeLyricIndex) {
+                        if (activeLyricIndex >= 0 && !lyricsListState.isScrollInProgress) {
+                            lyricsListState.animateScrollToItem((activeLyricIndex - 1).coerceAtLeast(0))
+                        }
+                    }
                     LazyColumn(
                         state = lyricsListState,
                         modifier = Modifier.height(320.dp),
