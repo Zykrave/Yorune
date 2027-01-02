@@ -62,7 +62,12 @@ val CreamRedSpark = Color(0xFFE5383B)
 // Shared Accent On-Colors
 val AccentOnLight = Color(0xFFFFFFFF)
 val AccentOnDark = Color(0xFF0C1020)
-val AccentOnAmoled = Color(0xFF080A12)
+val AccentOnAmoled = Color(0xFF000000)
+
+// Default accent (CRIMSON) tonal container tokens
+val CreamLightTonal = Color(0xFFDCE3F5)
+val CreamDarkTonal = Color(0xFF26305A)
+val CreamAmoledTonal = Color(0xFF26305A)
 
 // Video Player Canvas (true black for letterbox / video surface)
 val VideoPlayerCanvas = Color(0xFF000000)

@@ -232,9 +232,13 @@ fun resolveCreamInkTheme(
         ThemeMode.AMOLED, ThemeMode.SYSTEM -> AccentOnAmoled
     }
 
+    val isDefaultAccent = dynamicArtworkAccent == null &&
+        customAccentColor == null &&
+        accentPreset == AccentPreset.CRIMSON
+
     return when (effectiveMode) {
         ThemeMode.LIGHT -> {
-            val primaryContainer = lerp(CreamLightSurface, primary, 0.12f)
+            val primaryContainer = if (isDefaultAccent) CreamLightTonal else lerp(CreamLightSurface, primary, 0.12f)
             val scheme = lightColorScheme(
                 primary = primary,
                 onPrimary = onPrimary,
@@ -301,7 +305,7 @@ fun resolveCreamInkTheme(
         }
 
         ThemeMode.DARK -> {
-            val primaryContainer = lerp(CreamDarkCardSurface, primary, 0.14f)
+            val primaryContainer = if (isDefaultAccent) CreamDarkTonal else lerp(CreamDarkCardSurface, primary, 0.14f)
             val scheme = darkColorScheme(
                 primary = primary,
                 onPrimary = onPrimary,
@@ -368,7 +372,7 @@ fun resolveCreamInkTheme(
         }
 
         ThemeMode.AMOLED, ThemeMode.SYSTEM -> {
-            val primaryContainer = lerp(CreamAmoledCardSurface, primary, 0.14f)
+            val primaryContainer = if (isDefaultAccent) CreamAmoledTonal else lerp(CreamAmoledCardSurface, primary, 0.14f)
             val scheme = darkColorScheme(
                 primary = primary,
                 onPrimary = onPrimary,
